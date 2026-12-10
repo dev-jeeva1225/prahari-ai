@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Plus, ShieldHalf, Trash2 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { CheckCircle2, History, Pencil, Plus, ShieldHalf, Trash2 } from 'lucide-react'
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { z } from 'zod'
 import { useMe } from '@/auth/useAuth'
 import { Dialog } from '@/components/Dialog'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Input, Label, PageHeader, Skeleton, Toggle } from '@/components/ui/primitives'
+import { useToast } from '@/components/ui/use-toast'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
@@ -53,11 +54,13 @@ export function PoliciesPage() {
   const audit = useQuery({ queryKey: ['audit-events'], queryFn: () => api.get('/api/v1/audit-events', z.array(AuditEventSchema)) })
   const [editing, setEditing] = useState<{ id: string | null; input: PolicyInput } | null>(null)
   const [purgeOpen, setPurgeOpen] = useState(false)
+  const { toast } = useToast()
 
   const purge = useMutation({
     mutationFn: () => api.delete('/api/v1/cache', z.object({ purged: z.number() })),
-    onSuccess: () => {
+    onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['audit-events'] })
+      toast({ title: 'Cache purged', description: `${r.purged} entries removed.`, tone: 'success' })
     },
   })
 
@@ -80,7 +83,8 @@ export function PoliciesPage() {
         }
       />
       {purge.isSuccess && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+        <p role="status" className="mb-4 flex animate-in items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden />
           Purged {purge.data.purged} cache entries.
         </p>
       )}
@@ -88,23 +92,25 @@ export function PoliciesPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {policies.isPending ? (
-            <Skeleton className="h-40" />
+            <Skeleton className="h-44 rounded-xl" />
           ) : policies.isError ? (
             <Card>
               <ErrorState error={policies.error} onRetry={() => void policies.refetch()} />
             </Card>
           ) : policies.data.length === 0 ? (
             <Card>
-              <EmptyState title="No policies" />
+              <EmptyState icon={ShieldHalf} title="No policies" />
             </Card>
           ) : (
-            policies.data.map((p) => (
-              <Card key={p.id} className="p-5">
+            policies.data.map((p, i) => (
+              <Card key={p.id} interactive className="animate-in p-5" style={{ '--i': i } as CSSProperties}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <ShieldHalf className="size-4 text-brand-600" aria-hidden />
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-500/20 dark:bg-brand-500/10 dark:text-brand-400" aria-hidden>
+                      <ShieldHalf className="size-4.5" />
+                    </span>
                     <h2 className="font-semibold">{p.name}</h2>
-                    <Badge tone={p.piiMode === 'REDACT' ? 'green' : p.piiMode === 'BLOCK' ? 'amber' : 'red'}>PII: {p.piiMode.toLowerCase()}</Badge>
+                    <Badge dot tone={p.piiMode === 'REDACT' ? 'green' : p.piiMode === 'BLOCK' ? 'amber' : 'red'}>PII: {p.piiMode.toLowerCase()}</Badge>
                   </div>
                   {canWrite && (
                     <Button
@@ -115,12 +121,24 @@ export function PoliciesPage() {
                         setEditing({ id, input })
                       }}
                     >
-                      Edit
+                      <Pencil className="size-3.5" aria-hidden /> Edit
                     </Button>
                   )}
                 </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-                  <Fact label="PII types">{p.piiTypes.length === PiiTypes.length ? 'All' : p.piiTypes.map((t) => piiLabels[t]).join(', ') || 'None'}</Fact>
+                <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-zinc-100 pt-4 text-sm sm:grid-cols-3 dark:border-zinc-800">
+                  <Fact label="PII types">
+                    {p.piiTypes.length === PiiTypes.length ? (
+                      'All'
+                    ) : p.piiTypes.length === 0 ? (
+                      'None'
+                    ) : (
+                      <span className="flex flex-wrap gap-1">
+                        {p.piiTypes.map((t) => (
+                          <Badge key={t} tone="violet">{piiLabels[t]}</Badge>
+                        ))}
+                      </span>
+                    )}
+                  </Fact>
                   <Fact label="Cache">{p.cacheEnabled ? (p.semanticCacheEnabled ? 'Exact + semantic' : 'Exact only') : 'Off'}</Fact>
                   <Fact label="Similarity threshold">{p.similarityThreshold.toFixed(2)}</Fact>
                   <Fact label="Cache TTL">{formatTtl(p.cacheTtlSeconds)}</Fact>
@@ -135,7 +153,7 @@ export function PoliciesPage() {
           )}
         </div>
 
-        <Card className="h-fit">
+        <Card className="h-fit animate-in lg:sticky lg:top-6" style={{ '--i': 2 } as CSSProperties}>
           <CardHeader title={<span className="flex items-center gap-2"><History className="size-4" aria-hidden /> Audit trail</span>} description="Every administrative change, newest first." />
           {audit.isPending ? (
             <div className="p-5">
@@ -144,11 +162,23 @@ export function PoliciesPage() {
           ) : audit.isError ? (
             <ErrorState error={audit.error} />
           ) : audit.data.length === 0 ? (
-            <EmptyState title="No changes yet" />
+            <EmptyState icon={History} title="No changes yet" />
           ) : (
-            <ul className="max-h-[32rem] divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
-              {audit.data.map((e) => (
-                <li key={e.id} className="px-5 py-3 text-sm">
+            <ol className="max-h-[32rem] overflow-y-auto px-5 py-4">
+              {audit.data.map((e, i) => (
+                <li key={e.id} className="relative pb-4 pl-6 text-sm last:pb-0">
+                  {i < audit.data.length - 1 && <span className="absolute top-3 bottom-0 left-[5px] w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden />}
+                  <span
+                    className={cn(
+                      'absolute top-1.5 left-0 size-[11px] rounded-full border-2 bg-white dark:bg-zinc-900',
+                      e.action.includes('revoke') || e.action.includes('purge') || e.action.includes('delete')
+                        ? 'border-rose-400'
+                        : e.action.includes('created')
+                          ? 'border-brand-500'
+                          : 'border-sky-400',
+                    )}
+                    aria-hidden
+                  />
                   <div className="flex justify-between gap-2">
                     <span className="font-mono text-xs font-medium">{e.action}</span>
                     <span className="shrink-0 text-xs text-zinc-500">{relativeTime(e.createdAt)}</span>
@@ -156,7 +186,7 @@ export function PoliciesPage() {
                   {e.details !== '{}' && <p className="mt-1 truncate font-mono text-xs text-zinc-500" title={e.details}>{e.details}</p>}
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
         </Card>
       </div>
@@ -188,7 +218,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className="mt-0.5">{children}</dd>
+      <dd className="mt-1 font-medium">{children}</dd>
     </div>
   )
 }
@@ -201,6 +231,7 @@ function formatTtl(seconds: number): string {
 
 function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: PolicyInput; onClose: () => void }) {
   const qc = useQueryClient()
+  const { toast } = useToast()
   const [form, setForm] = useState<PolicyInput>(initial)
   const models = useQuery({ queryKey: ['demo-models'], queryFn: () => api.get('/api/v1/demo/models', z.array(DemoModelSchema)) })
   const set = <K extends keyof PolicyInput>(key: K, value: PolicyInput[K]) => setForm((f) => ({ ...f, [key]: value }))
@@ -210,6 +241,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['policies'] })
       void qc.invalidateQueries({ queryKey: ['audit-events'] })
+      toast({ title: id ? 'Policy saved' : 'Policy created', description: form.name.trim(), tone: 'success' })
       onClose()
     },
   })
@@ -238,21 +270,23 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
         </>
       }
     >
-      <form id="policy-form" onSubmit={submit} className="max-h-[65vh] space-y-5 overflow-y-auto pr-1">
+      <form id="policy-form" onSubmit={submit} className="space-y-6">
         <div className="space-y-1.5">
           <Label htmlFor="policy-name">Name</Label>
           <Input id="policy-name" maxLength={60} value={form.name} onChange={(e) => set('name', e.target.value)} />
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Personal data</legend>
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">Personal data</legend>
           <div className="grid gap-2">
             {piiModes.map((m) => (
               <label
                 key={m.value}
                 className={cn(
-                  'flex cursor-pointer gap-3 rounded-lg border p-3 text-sm',
-                  form.piiMode === m.value ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-zinc-200 dark:border-zinc-700',
+                  'flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition-all',
+                  form.piiMode === m.value
+                    ? 'border-brand-500 bg-brand-50/70 ring-4 ring-brand-500/10 dark:bg-brand-500/10'
+                    : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/50',
                 )}
               >
                 <input type="radio" name="piiMode" className="mt-0.5 accent-brand-600" checked={form.piiMode === m.value} onChange={() => set('piiMode', m.value)} />
@@ -263,15 +297,24 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
               </label>
             ))}
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1">
             {PiiTypes.map((t) => (
-              <label key={t} className="flex items-center gap-2 text-sm">
+              <label
+                key={t}
+                className={cn(
+                  'flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
+                  form.piiTypes.includes(t)
+                    ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200'
+                    : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600',
+                )}
+              >
                 <input
                   type="checkbox"
-                  className="accent-brand-600"
+                  className="sr-only"
                   checked={form.piiTypes.includes(t)}
                   onChange={(e) => set('piiTypes', e.target.checked ? [...form.piiTypes, t] : form.piiTypes.filter((x) => x !== t))}
                 />
+                {form.piiTypes.includes(t) && <CheckCircle2 className="size-3.5" aria-hidden />}
                 {piiLabels[t]}
               </label>
             ))}
@@ -279,7 +322,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium">Caching</legend>
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">Caching</legend>
           <ToggleRow label="Cache responses" checked={form.cacheEnabled} onChange={(v) => set('cacheEnabled', v)} />
           <ToggleRow
             label="Semantic cache (similar wording, identical details)"
@@ -289,7 +332,10 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
           />
           <div className="space-y-1.5">
             <Label htmlFor="policy-threshold" hint="Higher is stricter. The entity guard applies on top of this.">
-              Similarity threshold: <span className="tabular-nums">{form.similarityThreshold.toFixed(2)}</span>
+              Similarity threshold{' '}
+              <span className="ml-1 rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-xs tabular-nums text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                {form.similarityThreshold.toFixed(2)}
+              </span>
             </Label>
             <input
               id="policy-threshold"
@@ -309,7 +355,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium">Limits and models</legend>
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">Limits and models</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="policy-rpm">Requests per minute</Label>
