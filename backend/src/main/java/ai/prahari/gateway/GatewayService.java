@@ -39,6 +39,7 @@ import ai.prahari.common.PrahariProperties;
 import ai.prahari.observability.LiveEvents;
 import ai.prahari.observability.RequestLogEntry;
 import ai.prahari.observability.RequestLogWriter;
+import ai.prahari.pii.PiiDetector;
 import ai.prahari.pii.PiiType;
 import ai.prahari.pii.RedactionSession;
 import ai.prahari.pii.StreamingRestorer;
@@ -301,6 +302,24 @@ public class GatewayService {
     }
 
     /** True unless every known PII type was already redacted from the request. */
+    /** Replaces every detectable PII value with a non-restorable {@code [TYPE]} mask before storage. */
+    static String maskForStorage(String text) {
+        if (text == null) {
+            return null;
+        }
+        List<PiiDetector.Match> matches = PiiDetector.detect(text, EnumSet.allOf(PiiType.class));
+        if (matches.isEmpty()) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        int cursor = 0;
+        for (PiiDetector.Match m : matches) {
+            out.append(text, cursor, m.start()).append('[').append(m.type().name()).append(']');
+            cursor = m.end();
+        }
+        return out.append(text, cursor, text.length()).toString();
+    }
+
     private static boolean mayHoldRawPii(GatewayContext ctx, Policy policy) {
         return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(EnumSet.allOf(PiiType.class));
     }
@@ -656,13 +675,21 @@ public class GatewayService {
             counts.forEach((t, n) -> redactions.put(t.name(), n));
         }
         boolean storeContent = ctx.principal.policy().storeContent();
+        String storedPrompt = null;
+        String storedResponse = null;
+        if (storeContent) {
+            boolean scrub = mayHoldRawPii(ctx, ctx.principal.policy());
+            // ALLOW mode or a partial policy sends some PII upstream on purpose; it is still never persisted.
+            storedPrompt = scrub ? maskForStorage(ctx.promptRedacted) : ctx.promptRedacted;
+            storedResponse = scrub ? maskForStorage(ctx.responseRedacted) : ctx.responseRedacted;
+        }
         RequestLogEntry entry = new RequestLogEntry(
                 Ids.newId(), ctx.principal.tenantId(), ctx.principal.keyId(), ctx.principal.keyPrefix(), ctx.requestId,
                 alias, ctx.provider, ctx.upstreamModel, status, ctx.httpStatus, ctx.errorCode, cacheOutcome,
                 ctx.lookup != null ? ctx.lookup.similarity() : null,
                 ctx.usage.promptTokens(), ctx.usage.completionTokens(), ctx.costInr, ctx.savedInr, redactions,
                 List.copyOf(ctx.attempts), roundTimings(ctx.stageMillis), latency, ctx.stream,
-                storeContent ? ctx.promptRedacted : null, storeContent ? ctx.responseRedacted : null,
+                storedPrompt, storedResponse,
                 clock.instant());
         logWriter.submit(entry);
         liveEvents.publish(ctx.principal.tenantId(), entry);

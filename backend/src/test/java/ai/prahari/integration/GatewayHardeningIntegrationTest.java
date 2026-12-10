@@ -355,6 +355,16 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         long raw = jdbc.sql("SELECT count(*) FROM cache_entries WHERE prompt_redacted LIKE ? OR response_redacted::text LIKE ?")
                 .params("%" + AADHAAR + "%", "%" + AADHAAR + "%").query(Long.class).single();
         assertThat(raw).isZero();
+
+        // ALLOW sends the value upstream on purpose, but request logs still never persist it.
+        logWriter.drainAll();
+        String requestId = first.headers().firstValue("x-prahari-request-id").orElseThrow();
+        String logged = jdbc.sql("SELECT prompt_redacted FROM request_logs WHERE request_id = ?")
+                .param(requestId).query(String.class).single();
+        assertThat(logged).contains("[AADHAAR]").doesNotContain(AADHAAR);
+        long rawInLogs = jdbc.sql("SELECT count(*) FROM request_logs WHERE prompt_redacted LIKE ? OR response_redacted LIKE ?")
+                .params("%" + AADHAAR + "%", "%" + AADHAAR + "%").query(Long.class).single();
+        assertThat(rawInLogs).isZero();
     }
 
     @Test
