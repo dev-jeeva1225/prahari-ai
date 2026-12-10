@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Brand: a calm teal "guard" accent on neutral slate. */
+  --color-brand-50: #effcf9;
+  --color-brand-100: #c8f5ea;
+  --color-brand-200: #93ead6;
+  --color-brand-300: #57d7bd;
+  --color-brand-400: #2bbca2;
+  --color-brand-500: #149f88;
+  --color-brand-600: #0e8070;
+  --color-brand-700: #10665a;
+  --color-brand-800: #11524a;
+  --color-brand-900: #12443e;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}

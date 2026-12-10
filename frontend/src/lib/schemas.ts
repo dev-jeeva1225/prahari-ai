@@ -1,0 +1,173 @@
+import { z } from 'zod'
+
+/** Every API response is validated against these schemas, so a contract drift fails loudly. */
+
+export const MeSchema = z.object({
+  userId: z.string(),
+  tenantId: z.string(),
+  email: z.string(),
+  role: z.enum(['OWNER', 'ADMIN', 'VIEWER']),
+  canWrite: z.boolean(),
+})
+export type Me = z.infer<typeof MeSchema>
+
+export const AttemptSchema = z.object({
+  provider: z.string(),
+  model: z.string().nullable(),
+  outcome: z.enum(['success', 'failed', 'skipped', 'rejected']),
+  status: z.number(),
+  reason: z.string().nullable(),
+  latencyMs: z.number(),
+})
+export type Attempt = z.infer<typeof AttemptSchema>
+
+export const CacheOutcomeSchema = z.enum(['exact', 'semantic', 'miss', 'guard_blocked', 'bypass'])
+export type CacheOutcome = z.infer<typeof CacheOutcomeSchema>
+
+export const RequestSummarySchema = z.object({
+  id: z.string(),
+  requestId: z.string(),
+  modelAlias: z.string(),
+  provider: z.string().nullable(),
+  status: z.string(),
+  httpStatus: z.number(),
+  errorCode: z.string().nullable(),
+  cacheOutcome: CacheOutcomeSchema,
+  similarity: z.number().nullable(),
+  promptTokens: z.number(),
+  completionTokens: z.number(),
+  costInr: z.number(),
+  savedInr: z.number(),
+  redactionCounts: z.record(z.string(), z.number()),
+  attempts: z.number(),
+  latencyMs: z.number(),
+  streamed: z.boolean(),
+  createdAt: z.string(),
+})
+export type RequestSummary = z.infer<typeof RequestSummarySchema>
+
+export const RequestPageSchema = z.object({
+  items: z.array(RequestSummarySchema),
+  nextCursor: z.string().nullable(),
+})
+
+export const RequestDetailSchema = z.object({
+  summary: RequestSummarySchema,
+  model: z.string().nullable(),
+  fallbackChain: z.array(AttemptSchema),
+  stageTimings: z.record(z.string(), z.number()),
+  promptRedacted: z.string().nullable(),
+  responseRedacted: z.string().nullable(),
+  apiKeyId: z.string().nullable(),
+})
+export type RequestDetail = z.infer<typeof RequestDetailSchema>
+
+export const MetricsSummarySchema = z.object({
+  requests: z.number(),
+  errors: z.number(),
+  cacheHits: z.number(),
+  guardBlocked: z.number(),
+  cacheHitRate: z.number(),
+  costInr: z.number(),
+  savedInr: z.number(),
+  p50LatencyMs: z.number().nullable(),
+  p95LatencyMs: z.number().nullable(),
+  p95CacheHitMs: z.number().nullable(),
+  p95ProviderMs: z.number().nullable(),
+  redactions: z.number(),
+  fallbacks: z.number(),
+})
+export type MetricsSummary = z.infer<typeof MetricsSummarySchema>
+
+export const PointSchema = z.object({
+  bucket: z.string(),
+  requests: z.number(),
+  errors: z.number(),
+  cacheHits: z.number(),
+  costInr: z.number(),
+  savedInr: z.number(),
+  p95LatencyMs: z.number().nullable(),
+})
+export type Point = z.infer<typeof PointSchema>
+
+export const PeriodUsageSchema = z.object({
+  periodType: z.enum(['DAY', 'MONTH']),
+  periodStart: z.string(),
+  limitInr: z.number(),
+  spentInr: z.number(),
+  reservedInr: z.number(),
+})
+
+export const KeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  prefix: z.string(),
+  policyId: z.string(),
+  status: z.enum(['ACTIVE', 'REVOKED']),
+  lastUsedAt: z.string().nullable(),
+  createdAt: z.string(),
+  dailyLimitInr: z.number().nullable(),
+  monthlyLimitInr: z.number().nullable(),
+  usage: z.array(PeriodUsageSchema),
+})
+export type ApiKey = z.infer<typeof KeySchema>
+
+export const CreatedKeySchema = z.object({ key: KeySchema, plaintext: z.string() })
+
+export const PiiTypes = ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE'] as const
+
+export const PolicySchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  name: z.string(),
+  piiMode: z.enum(['REDACT', 'BLOCK', 'ALLOW']),
+  piiTypes: z.array(z.enum(PiiTypes)),
+  cacheEnabled: z.boolean(),
+  semanticCacheEnabled: z.boolean(),
+  similarityThreshold: z.number(),
+  cacheTtlSeconds: z.number(),
+  allowedModels: z.array(z.string()),
+  rpmLimit: z.number(),
+  tpmLimit: z.number(),
+  storeContent: z.boolean(),
+})
+export type Policy = z.infer<typeof PolicySchema>
+
+export const AuditEventSchema = z.object({
+  id: z.string(),
+  actorUserId: z.string().nullable(),
+  action: z.string(),
+  targetType: z.string(),
+  targetId: z.string().nullable(),
+  details: z.string(),
+  createdAt: z.string(),
+})
+
+export const DemoStepSchema = z.object({
+  label: z.string(),
+  prompt: z.string(),
+  providerSaw: z.string().nullable(),
+  providerReplied: z.string().nullable(),
+  userSaw: z.string().nullable(),
+  cacheOutcome: CacheOutcomeSchema,
+  similarity: z.number().nullable(),
+  comparedWith: z.string().nullable(),
+  latencyMs: z.number(),
+  provider: z.string().nullable(),
+  attempts: z.array(AttemptSchema),
+  redactions: z.record(z.string(), z.number()),
+  costInr: z.string(),
+  savedInr: z.string(),
+  requestId: z.string(),
+  note: z.string().nullable(),
+})
+export type DemoStep = z.infer<typeof DemoStepSchema>
+
+export const DemoTraceSchema = z.object({
+  scenario: z.string(),
+  summary: z.string(),
+  steps: z.array(DemoStepSchema),
+})
+export type DemoTrace = z.infer<typeof DemoTraceSchema>
+
+export const DemoModelSchema = z.object({ id: z.string(), real: z.boolean() })
