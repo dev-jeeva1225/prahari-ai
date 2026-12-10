@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   analyze:
-    name: Analyze (${{ matrix.language }})
+    name: Analyze (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -24,9 +24,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # CodeQL's analyzer id is "java-kotlin" (one analyzer for both); this project is Java only.
           - language: java-kotlin
+            label: Java backend
             build-mode: manual
           - language: javascript-typescript
+            label: TypeScript frontend
             build-mode: none
     steps:
       - uses: actions/checkout@v4
