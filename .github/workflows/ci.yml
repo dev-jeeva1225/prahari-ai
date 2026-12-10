@@ -99,7 +99,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # Free for personal-account repositories; picks up .gitleaks.toml automatically.
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Scans the full history with the gitleaks CLI. (gitleaks-action builds a commit range from
+      # the push event, which fails on a repository's first push because the root has no parent.)
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
