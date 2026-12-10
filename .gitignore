@@ -16,3 +16,6 @@ loadtest/results/*.json
 .DS_Store
 backend/models/
 backend/.jqwik-database
+
+# Claude Code personal settings
+.claude/settings.local.json

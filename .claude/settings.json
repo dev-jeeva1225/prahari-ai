@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./mvnw -B verify:*)",
+      "Bash(./mvnw -q -B test:*)",
+      "Bash(./mvnw -B test:*)",
+      "Bash(./mvnw -q -B compile:*)",
+      "Bash(npx tsc -p tsconfig.app.json --noEmit)",
+      "Bash(npx tsc -b)",
+      "Bash(npx vitest run:*)",
+      "Bash(npm run lint)",
+      "Bash(npm run -s lint)",
+      "Bash(npm run build)",
+      "Bash(npm run -s build)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git fetch:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run watch:*)",
+      "Bash(docker compose -f deploy/docker-compose.yml ps:*)",
+      "Bash(curl -s localhost:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)",
+      "Bash(git push origin main:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(gh pr merge:*)"
+    ]
+  }
+}
