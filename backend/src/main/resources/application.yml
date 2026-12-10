@@ -45,6 +45,9 @@ management:
       probes:
         enabled: true
       show-details: never
+      group:
+        readiness:
+          include: readinessState,db
   info:
     build:
       enabled: true
@@ -97,11 +100,16 @@ prahari:
         model: sim-primary
       - provider: simulated-fallback
         model: sim-fallback
+    # Real providers first when configured; providers without a key are dropped from the chain at
+    # startup, so locally and in the public demo this alias falls through to the simulated provider.
+    # Model ids change often: check them in each provider's console and override via env.
     "[prahari/smart]":
+      - provider: gemini
+        model: ${GEMINI_MODEL:gemini-flash-latest}
+      - provider: groq
+        model: ${GROQ_MODEL:openai/gpt-oss-20b}
       - provider: simulated-primary
         model: sim-primary
-      - provider: simulated-fallback
-        model: sim-fallback
   demo:
     enabled: ${PRAHARI_DEMO_ENABLED:true}
     real-calls-per-day: ${PRAHARI_DEMO_REAL_CALLS_PER_DAY:50}

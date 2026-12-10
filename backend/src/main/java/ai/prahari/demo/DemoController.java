@@ -26,6 +26,7 @@ import ai.prahari.ratelimit.RateLimiter;
  */
 @RestController
 @RequestMapping("/api/v1/demo")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "prahari.demo.enabled", havingValue = "true", matchIfMissing = true)
 public class DemoController {
 
     public record PiiInput(@Size(max = 2000) String message) {

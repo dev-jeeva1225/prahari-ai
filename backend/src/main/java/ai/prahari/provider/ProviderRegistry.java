@@ -53,9 +53,16 @@ public class ProviderRegistry {
 
         this.routes = new LinkedHashMap<>();
         props.routes().forEach((alias, chain) -> {
-            List<PrahariProperties.RouteTarget> usable = chain.stream()
+            List<PrahariProperties.RouteTarget> available = chain.stream()
                     .filter(t -> providers.containsKey(t.provider()))
                     .toList();
+            // A simulated provider is only a stand-in for when no real one is configured. If a real
+            // provider is available, never fall back to fake answers on real traffic.
+            boolean anyReal = available.stream().anyMatch(t -> !t.provider().startsWith("simulated"));
+            boolean allSimulatedInConfig = chain.stream().allMatch(t -> t.provider().startsWith("simulated"));
+            List<PrahariProperties.RouteTarget> usable = anyReal && !allSimulatedInConfig
+                    ? available.stream().filter(t -> !t.provider().startsWith("simulated")).toList()
+                    : available;
             if (usable.isEmpty()) {
                 log.warn("Model alias '{}' has no available provider; it will be hidden", alias);
             } else {

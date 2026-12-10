@@ -43,6 +43,16 @@ public class RoutingService {
         this.registry = registry;
         this.meters = meters;
         this.sharedBreakers = newBreakerRegistry();
+        // 0 = closed, 1 = half-open, 2 = open (only for the shared breakers that real traffic uses)
+        sharedBreakers.getEventPublisher().onEntryAdded(e -> {
+            CircuitBreaker cb = e.getAddedEntry();
+            meters.gauge("prahari_circuit_state", java.util.List.of(io.micrometer.core.instrument.Tag.of("provider", cb.getName())),
+                    cb, b -> switch (b.getState()) {
+                        case CLOSED, DISABLED -> 0;
+                        case HALF_OPEN, METRICS_ONLY -> 1;
+                        case OPEN, FORCED_OPEN -> 2;
+                    });
+        });
     }
 
     /** Circuit breaker settings: open after 50% failures over the last 20 calls (min 5); probe after 15 s. */

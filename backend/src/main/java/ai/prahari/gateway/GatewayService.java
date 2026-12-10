@@ -478,6 +478,12 @@ public class GatewayService {
         ctx.stageMillis.forEach((stage, ms) ->
                 DistributionSummary.builder("prahari_stage_duration_ms").tag("stage", stage)
                         .publishPercentiles(0.5, 0.95, 0.99).register(meters).record(ms));
+        meters.counter("prahari_cost_inr_total", "model", alias).increment(ctx.costInr.doubleValue());
+        meters.counter("prahari_saved_inr_total", "model", alias).increment(ctx.savedInr.doubleValue());
+        if (ctx.attempts.size() > 1 && "success".equals(ctx.attempts.getLast().outcome())) {
+            meters.counter("prahari_fallbacks_total", "from", ctx.attempts.getFirst().provider(),
+                    "to", ctx.attempts.getLast().provider()).increment();
+        }
         meters.counter("prahari_tokens_total", "direction", "prompt").increment(ctx.usage.promptTokens());
         meters.counter("prahari_tokens_total", "direction", "completion").increment(ctx.usage.completionTokens());
 
