@@ -54,8 +54,29 @@ class EntityFingerprintTest {
     }
 
     @Test
-    void orderOfEntitiesDoesNotMatter() {
-        assertThat(fp("Send 500 to Ravi and 200 to Sita")).isEqualTo(fp("Send 200 to Sita and 500 to Ravi"));
+    void orderOfEntitiesCarriesMeaning() {
+        assertThat(fp("Send 500 from Ravi to Amit")).isNotEqualTo(fp("Send 500 from Amit to Ravi"));
+        assertThat(fp("Pay on 03/04/2025")).isNotEqualTo(fp("Pay on 04/03/2025"));
+    }
+
+    @Test
+    void scaleWordsAndUnitsChangeTheAmount() {
+        assertThat(fp("Transfer 5 lakh to Ravi")).isNotEqualTo(fp("Transfer 5 crore to Ravi"));
+        assertThat(fp("Interest of 5% on the loan")).isNotEqualTo(fp("Interest of 5 on the loan"));
+        assertThat(fp("Refund within 5 days")).isNotEqualTo(fp("Refund within 5 hours"));
+        assertThat(fp("Upgrade to 10 GB")).isNotEqualTo(fp("Upgrade to 10 MB"));
+    }
+
+    @Test
+    void currenciesAreBoundToTheirAmount() {
+        assertThat(fp("Send ₹500 to Ravi")).isNotEqualTo(fp("Send $500 to Ravi"));
+        assertThat(fp("Send ₹500 to Ravi")).isEqualTo(fp("Send Rs 500 to Ravi"));
+        assertThat(fp("Send ₹500 to Ravi")).isEqualTo(fp("Send 500 rupees to Ravi"));
+    }
+
+    @Test
+    void unitWordsWithoutANumberAreNeutral() {
+        assertThat(fp("How many days does a refund take?")).isEqualTo(fp("How long does a refund take?"));
     }
 
     @Test

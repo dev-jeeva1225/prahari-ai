@@ -58,6 +58,50 @@ class CacheKeysTest {
     }
 
     @Test
+    void indentationAndLineBreaksChangeTheExactKey() {
+        var a = keys("{\"messages\":[{\"role\":\"user\",\"content\":\"fix this:\\nif x:\\n    y()\\nz()\"}]}");
+        var b = keys("{\"messages\":[{\"role\":\"user\",\"content\":\"fix this:\\nif x:\\n    y()\\n    z()\"}]}");
+        var c = keys("{\"messages\":[{\"role\":\"user\",\"content\":\"fix this: if x: y() z()\"}]}");
+        assertThat(a.exactHash()).isNotEqualTo(b.exactHash()).isNotEqualTo(c.exactHash());
+        assertThat(a.finalUserMessage()).isEqualTo("fix this:\nif x:\n    y()\nz()");
+    }
+
+    @Test
+    void imageInAnEarlierTurnMakesTheRequestIneligible() {
+        var r = request("""
+                {"messages":[
+                  {"role":"user","content":[{"type":"image_url","image_url":{"url":"https://x/1.png"}},{"type":"text","text":"what is this?"}]},
+                  {"role":"assistant","content":"A red car."},
+                  {"role":"user","content":"what colour is it?"}]}""");
+        assertThat(CacheKeys.ineligibilityReason(r, 0.3)).isEqualTo("non_text_content");
+    }
+
+    @Test
+    void extraOutputParametersNamesAndToolCallsChangeScope() {
+        var base = keys("{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        for (String extra : new String[] {"\"logit_bias\":{\"50256\":-100},", "\"top_k\":5,", "\"min_p\":0.1,",
+                "\"repetition_penalty\":1.2,", "\"verbosity\":\"low\","}) {
+            assertThat(keys("{" + extra + "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}").scopeHash())
+                    .as(extra).isNotEqualTo(base.scopeHash());
+        }
+        var named = keys("{\"messages\":[{\"role\":\"user\",\"name\":\"ravi\",\"content\":\"hi\"}]}");
+        assertThat(named.scopeHash()).isNotEqualTo(base.scopeHash());
+        var withToolCall = keys("""
+                {"messages":[{"role":"assistant","content":null,"tool_calls":[{"id":"1","type":"function","function":{"name":"f","arguments":"{}"}}]},
+                {"role":"tool","tool_call_id":"1","content":"ok"},{"role":"user","content":"hi"}]}""");
+        var otherToolCall = keys("""
+                {"messages":[{"role":"assistant","content":null,"tool_calls":[{"id":"1","type":"function","function":{"name":"g","arguments":"{}"}}]},
+                {"role":"tool","tool_call_id":"1","content":"ok"},{"role":"user","content":"hi"}]}""");
+        assertThat(withToolCall.scopeHash()).isNotEqualTo(otherToolCall.scopeHash());
+    }
+
+    @Test
+    void missingTemperatureStaysCacheable() {
+        assertThat(CacheKeys.ineligibilityReason(request("{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"), 0.3))
+                .isNull();
+    }
+
+    @Test
     void eligibilityReasons() {
         String user = "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]";
         assertThat(CacheKeys.ineligibilityReason(request("{" + user + "}"), 0.3)).isNull();
