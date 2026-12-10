@@ -24,3 +24,7 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    ignore:
+      # Stay on Java 21 LTS; only accept patch and minor image updates.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
