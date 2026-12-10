@@ -193,4 +193,118 @@ class OpenAiCompatibleProviderTest {
             assertThat(s.usage()).isNull();
         }
     }
+
+    // ---------------------------------------------------------------- bounded reads
+
+    @Test
+    void nonStreamingBodyThatStallsAfterHeadersTimesOut() {
+        // Headers arrive at once; the body dribbles out over 3 s. The whole call must still give up.
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"choices\":[{\"index\":0,\"message\":{\"content\":\"slow\"}}]}")
+                .withChunkedDribbleDelay(5, 3000)));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> provider.chat(body(), new CallOptions(Duration.ofMillis(400), FaultPlan.NONE)))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.reason()).isEqualTo("timeout");
+                });
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(2500));
+    }
+
+    @Test
+    void streamThatGoesQuietHitsTheIdleTimeout() {
+        String sse = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"a\"}}]}\n\n"
+                + "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"b\"}}]}\n\n";
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody(sse).withChunkedDribbleDelay(2, 4000)));
+        var options = new CallOptions(Duration.ofSeconds(5), FaultPlan.NONE, Duration.ofMillis(300), Duration.ofMinutes(1));
+
+        long start = System.nanoTime();
+        try (ProviderStream s = provider.stream(body(), options)) {
+            assertThatThrownBy(() -> {
+                while (s.next() != null) {
+                    // drain until the stall
+                }
+            }).isInstanceOfSatisfying(ProviderException.class, e -> {
+                assertThat(e.retryable()).isTrue();
+                assertThat(e.reason()).isEqualTo("timeout");
+            });
+        }
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(3500));
+    }
+
+    @Test
+    void streamIsCutOffAtTheMaximumDuration() {
+        StringBuilder sse = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            sse.append("data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"x\"}}]}\n\n");
+        }
+        // A line every ~200 ms never trips the idle timeout, but the whole stream takes ~4 s.
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody(sse.toString()).withChunkedDribbleDelay(20, 4000)));
+        var options = new CallOptions(Duration.ofSeconds(5), FaultPlan.NONE, Duration.ofSeconds(2), Duration.ofMillis(800));
+
+        try (ProviderStream s = provider.stream(body(), options)) {
+            assertThatThrownBy(() -> {
+                while (s.next() != null) {
+                    // drain until the cap
+                }
+            }).isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.reason()).isEqualTo("stream_too_long"));
+        }
+    }
+
+    // ---------------------------------------------------------------- classification
+
+    @Test
+    void upstreamAuthAndNotFoundAreProviderFaultsSoRetryable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(401)
+                .withBody("{\"error\":{\"message\":\"API key not valid\"}}")));
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.reason()).isEqualTo("upstream_auth_failed");
+                });
+
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(404)));
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.reason()).isEqualTo("upstream_not_found");
+                });
+
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(422)));
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.retryable()).isFalse());
+    }
+
+    @Test
+    void inBandErrorIsClassifiedByItsCode() {
+        String sse = """
+                data: {"error":{"code":503,"message":"The model is overloaded","status":"UNAVAILABLE"}}
+
+                """;
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody(sse)));
+
+        try (ProviderStream s = provider.stream(body(), opts())) {
+            assertThatThrownBy(s::next).isInstanceOfSatisfying(ProviderException.class, e -> {
+                assertThat(e.retryable()).isTrue();
+                assertThat(e.status()).isEqualTo(503);
+            });
+        }
+    }
+
+    @Test
+    void invalidStreamChunkIsRetryable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody("data: {not json\n\n")));
+        try (ProviderStream s = provider.stream(body(), opts())) {
+            assertThatThrownBy(s::next).isInstanceOfSatisfying(ProviderException.class, e -> {
+                assertThat(e.retryable()).isTrue();
+                assertThat(e.reason()).isEqualTo("bad_stream");
+            });
+        }
+    }
 }

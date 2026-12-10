@@ -1,7 +1,6 @@
 package ai.prahari.provider;
 
-import java.io.IOException;
-import java.net.ConnectException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,6 +9,12 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Iterator;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 
 import tools.jackson.core.JacksonException;
@@ -23,6 +28,11 @@ import ai.prahari.common.Json;
  * Adapter for any API that implements OpenAI chat completions: Gemini's OpenAI endpoint,
  * Groq, OpenAI itself, Ollama, Together, and others. Uses the JDK HTTP client, which streams
  * server-sent events line by line without extra dependencies.
+ *
+ * <p>Every wait is bounded. {@code HttpRequest.timeout} only covers the response headers, so a
+ * non-streaming call also bounds the whole body read, and a stream is read on its own virtual
+ * thread so the consumer can give up after {@link CallOptions#streamIdleTimeout()} without a line
+ * or after {@link CallOptions#maxStreamDuration()} in total.
  */
 public class OpenAiCompatibleProvider implements LlmProvider {
 
@@ -49,6 +59,7 @@ public class OpenAiCompatibleProvider implements LlmProvider {
     public ProviderResponse chat(ObjectNode body, CallOptions options) {
         ObjectNode payload = body.deepCopy();
         payload.put("stream", false);
+        // ofString completes only after the whole body is read, so the deadline covers headers and body.
         HttpResponse<String> response = send(payload, options, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() / 100 != 2) {
             throw errorFor(response.statusCode(), response.body(), response);
@@ -73,13 +84,22 @@ public class OpenAiCompatibleProvider implements LlmProvider {
 
         HttpResponse<Stream<String>> response = send(payload, options, HttpResponse.BodyHandlers.ofLines());
         if (response.statusCode() / 100 != 2) {
-            String errorBody;
-            try (Stream<String> lines = response.body()) {
-                errorBody = String.join("\n", lines.limit(50).toList());
+            SseStream errorStream = new SseStream(response.body(), options);
+            StringBuilder errorBody = new StringBuilder();
+            try (errorStream) {
+                for (int i = 0; i < 50; i++) {
+                    String line = errorStream.take();
+                    if (line == null) {
+                        break;
+                    }
+                    errorBody.append(line).append('\n');
+                }
+            } catch (ProviderException e) {
+                // a stalled or broken error body: classify by status alone
             }
-            throw errorFor(response.statusCode(), errorBody, response);
+            throw errorFor(response.statusCode(), errorBody.toString(), response);
         }
-        return new SseStream(response.body());
+        return new SseStream(response.body(), options);
     }
 
     private <T> HttpResponse<T> send(ObjectNode payload, CallOptions options, HttpResponse.BodyHandler<T> handler) {
@@ -90,15 +110,20 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                 .header("Accept", payload.path("stream").asBoolean(false) ? "text/event-stream" : "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload), StandardCharsets.UTF_8))
                 .build();
+        CompletableFuture<HttpResponse<T>> future = http.sendAsync(request, handler);
         try {
-            return http.send(request, handler);
-        } catch (HttpTimeoutException e) {
+            return future.get(options.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
             throw ProviderException.timeout(name, e);
-        } catch (ConnectException e) {
-            throw ProviderException.connection(name, e);
-        } catch (IOException e) {
-            throw ProviderException.connection(name, e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof HttpTimeoutException) {
+                throw ProviderException.timeout(name, cause);
+            }
+            throw ProviderException.connection(name, cause);
         } catch (InterruptedException e) {
+            future.cancel(true);
             Thread.currentThread().interrupt();
             throw ProviderException.connection(name, e);
         }
@@ -141,17 +166,46 @@ public class OpenAiCompatibleProvider implements LlmProvider {
         }
     }
 
-    /** Parses "data: {...}" server-sent event lines into chunk objects. */
+    /**
+     * Parses "data: {...}" server-sent event lines into chunk objects.
+     *
+     * <p>A blocking read on the response body cannot be timed out, so a reader virtual thread moves
+     * lines into a small bounded queue and {@link #next()} polls it with a deadline. On close or
+     * timeout the body is closed and the reader is interrupted.
+     */
     private final class SseStream implements ProviderStream {
 
-        private final Stream<String> lines;
-        private final Iterator<String> iterator;
-        private Usage usage;
-        private boolean done;
+        private static final Object END = new Object();
 
-        SseStream(Stream<String> lines) {
+        private final Stream<String> lines;
+        private final BlockingQueue<Object> queue = new ArrayBlockingQueue<>(64);
+        private final Thread reader;
+        private final long idleNanos;
+        private final long deadlineNanos;
+        private Usage usage;
+        private volatile boolean done;
+
+        SseStream(Stream<String> lines, CallOptions options) {
             this.lines = lines;
-            this.iterator = lines.iterator();
+            this.idleNanos = options.streamIdleTimeout().toNanos();
+            this.deadlineNanos = System.nanoTime() + options.maxStreamDuration().toNanos();
+            this.reader = Thread.ofVirtual().name("sse-" + name).start(this::pump);
+        }
+
+        private void pump() {
+            try {
+                Iterator<String> iterator = lines.iterator();
+                while (iterator.hasNext()) {
+                    queue.put(iterator.next());
+                }
+                queue.put(END);
+            } catch (InterruptedException e) {
+                // closed by the consumer
+            } catch (RuntimeException e) {
+                if (!done) {
+                    queue.offer(e);
+                }
+            }
         }
 
         @Override
@@ -160,8 +214,12 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                 return null;
             }
             try {
-                while (iterator.hasNext()) {
-                    String line = iterator.next();
+                while (true) {
+                    String line = take();
+                    if (line == null) {
+                        done = true;
+                        return null;
+                    }
                     if (!line.startsWith("data:")) {
                         continue; // comments, event names, blank separators
                     }
@@ -175,8 +233,7 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                         continue;
                     }
                     if (chunk.has("error")) {
-                        throw new ProviderException(name, 502, false, "stream_error",
-                                name + " stream error: " + extractMessage(data), null, null);
+                        throw inBandError(chunk.get("error"), data);
                     }
                     Usage u = Usage.fromJson(chunk.get("usage"));
                     if (u != null) {
@@ -184,13 +241,66 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                     }
                     return chunk;
                 }
-                done = true;
-                return null;
             } catch (JacksonException e) {
-                throw new ProviderException(name, 502, false, "bad_stream", name + " sent an invalid stream chunk", null, e);
-            } catch (java.io.UncheckedIOException e) {
-                throw new ProviderException(name, 502, false, "stream_interrupted", name + " stream was interrupted", null, e);
+                close();
+                throw new ProviderException(name, 502, true, "bad_stream", name + " sent an invalid stream chunk", null, e);
+            } catch (ProviderException e) {
+                close();
+                throw e;
             }
+        }
+
+        /** Next raw line, or null at the end of the body. Throws a retryable timeout when the upstream stalls. */
+        String take() {
+            long remaining = deadlineNanos - System.nanoTime();
+            if (remaining <= 0) {
+                throw tooLong();
+            }
+            Object item;
+            try {
+                item = queue.poll(Math.min(idleNanos, remaining), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw ProviderException.connection(name, e);
+            }
+            if (item == null) {
+                throw System.nanoTime() - deadlineNanos >= 0 ? tooLong() : ProviderException.timeout(name, null);
+            }
+            if (item == END) {
+                return null;
+            }
+            if (item instanceof UncheckedIOException e) {
+                throw new ProviderException(name, 502, true, "stream_interrupted", name + " stream was interrupted", null, e);
+            }
+            if (item instanceof RuntimeException e) {
+                throw new ProviderException(name, 502, true, "stream_interrupted", name + " stream failed", null, e);
+            }
+            return (String) item;
+        }
+
+        private ProviderException tooLong() {
+            return new ProviderException(name, 504, true, "stream_too_long",
+                    name + " stream exceeded the maximum duration", null, null);
+        }
+
+        /** An error event inside a 200 stream, e.g. Gemini's {"error":{"code":503,...}} when overloaded. */
+        private ProviderException inBandError(JsonNode error, String data) {
+            String message = name + " stream error: " + extractMessage(data);
+            int status = statusOf(error, "code");
+            if (status == 0) {
+                status = statusOf(error, "status");
+            }
+            return status != 0
+                    ? ProviderException.fromStatus(name, status, message, null)
+                    : new ProviderException(name, 502, true, "stream_error", message, null, null);
+        }
+
+        private static int statusOf(JsonNode error, String field) {
+            JsonNode v = error != null ? error.get(field) : null;
+            if (v != null && v.canConvertToInt() && v.intValue() >= 400 && v.intValue() < 600) {
+                return v.intValue();
+            }
+            return 0;
         }
 
         @Override
@@ -200,7 +310,14 @@ public class OpenAiCompatibleProvider implements LlmProvider {
 
         @Override
         public void close() {
-            lines.close();
+            done = true;
+            reader.interrupt();
+            try {
+                lines.close();
+            } catch (RuntimeException ignored) {
+                // the body is already broken
+            }
+            queue.clear();
         }
     }
 }
