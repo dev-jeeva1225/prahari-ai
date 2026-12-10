@@ -11,11 +11,15 @@ A gateway must forward requests almost unchanged. Callers rely on fields the gat
 
 Write a small `LlmProvider` interface and one `OpenAiCompatibleProvider` on the JDK `HttpClient`. The request body stays a Jackson `ObjectNode`; the gateway only rewrites `model` (and sets `stream`/`stream_options`). Gemini (OpenAI-compatible endpoint), Groq, OpenAI, Ollama and similar APIs all use the same adapter. Spring AI is used only off the proxy path, for local ONNX embeddings.
 
+### Update (2026-12, PR #15)
+
+The adapter grew bounded waits and stricter classification: the 60 s non-streaming timeout now covers the body; streams are read on a reader virtual thread into a bounded queue with a 30 s idle timeout and a 5-minute maximum; in-band `{"error":...}` events inside a 200 stream are classified by their code; invalid chunks and bodies are retryable; and upstream error text stays in logs and attempts, never in caller responses.
+
 ## Consequences
 
 - Unknown request fields pass through untouched, so any OpenAI SDK works.
 - One adapter covers many providers; adding one is configuration.
-- About 200 lines of HTTP and SSE parsing to own and test (covered by WireMock tests).
+- About 300 lines of HTTP and SSE parsing to own and test (covered by WireMock tests).
 - Providers with a non-OpenAI API (for example Anthropic's native Messages API) need their own adapter or their OpenAI-compatible endpoint.
 
 ## Alternatives considered

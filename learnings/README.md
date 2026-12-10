@@ -33,8 +33,9 @@ for opening the referenced files.
 
 `docs/` holds the project's own plan, architecture notes and decision records (ADRs). These
 learning files explain the same system for a reader who is new to it and link to the ADRs for
-the "why". Some numbers in older docs predate the backend hardening merged in PR #15 (for example
-cache and sweeper timings); the learning files use the values in the code.
+the "why". The ADRs keep their original decision text; where PR #15 changed something, each
+ADR has a dated "Update (2026-12, PR #15)" note. `docs/PLAN.md` is the original plan, with a
+"Status vs plan" note at the top. If any doc and the code disagree, trust the code.
 
 ## Conventions
 

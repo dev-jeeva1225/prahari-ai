@@ -5,6 +5,17 @@
 
 Status: Draft v1 · Owner: Jeevan Allu · Date: 2026-12-10
 
+> **Status vs plan (updated 2026-12-11, after PR #15).** This is the original plan and is kept as written. The built system differs in these places; [ARCHITECTURE.md](ARCHITECTURE.md) and the ADRs describe what exists.
+>
+> - **Pipeline stages** are private methods of `GatewayService` (`validate`, `enforceRateLimits`, `redact`, `lookupCache`, `reserveBudget`, ...), each timed with `ctx.time(...)`, not one class per stage.
+> - **CI** (`.github/workflows/ci.yml`) runs backend build and tests with a JaCoCo *report* (no coverage gate), frontend type check, lint, tests and build, the example chatbot's tests and build, a Docker image build, and gitleaks. There is no SDK-compatibility job and evals do not run in CI: they run by hand (`PRAHARI_EVALS=true`) and their reports are committed in `evals/results/`.
+> - **keepalive.yml** pings `/livez` (not `/actuator/health`), and only when the `BACKEND_URL` repository variable is set.
+> - **Health and metrics:** `/livez` and `/readyz` are public on the main port; all actuator endpoints, including health, are on the internal management port 9091.
+> - **Frontend tooling:** oxlint is used instead of ESLint and Prettier. There are no Playwright end-to-end tests; frontend tests use Vitest and Testing Library.
+> - **Error envelope** also includes `param`: `{"error":{"message","type","param","code"}}`.
+> - **Targets vs measured** (k6 on one laptop with the simulated provider, `loadtest/results/local-2026-12-10.md`, measured before PR #15): throughput was 218 req/s average (target ≥ 300). Gateway overhead p95 was 32 ms on exact hits and 207 ms (p50 61 ms) on cache misses with semantic lookup, from a small sample of 32 misses (target ≤ 40 ms). Neither throughput nor miss-overhead target was met on that laptop; the per-stage means point at the database-bound stages (cache lookup 10.4 ms, rate limit 9.7 ms).
+> - **Evals** (`evals/results/`): the cache set has 342 labelled pairs plus 36 held-out pairs (plan: ~300); the shipped threshold 0.90 was chosen from the sweep. The PII set has 554 entities plus 110 look-alikes (plan: ~500 strings).
+
 ---
 
 ## 1. Problem

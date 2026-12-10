@@ -74,20 +74,20 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 
 **Cost**
 - Exact cache on a canonical hash of the request.
-- Semantic cache on pgvector, with an **entity guard**: a hit needs similar wording *and* identical numbers, amounts, dates, IDs, names and negations.
+- Semantic cache on pgvector, with an **entity guard**: a hit needs similar wording *and* identical numbers, amounts (with their scale, unit and currency), dates, IDs, names and negations, *and* no swapped words next to shared ones ("shipping policy" vs "return policy").
 - Per-key daily and monthly budgets in INR, with reserve-then-settle accounting that cannot overspend under concurrency.
 - Per-key token-bucket rate limits (requests per minute and tokens per minute).
 - Cost and savings per request, estimated at list price.
 
 **Privacy**
-- Detects Aadhaar (Verhoeff checksum), PAN (holder-type check), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails.
+- Detects Aadhaar (Verhoeff checksum), PAN (holder-type check, including the PAN inside a GSTIN), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails, also when written with Devanagari or fullwidth digits.
 - Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
 - Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
 - The cache and the logs store only redacted text, and prompt/response text only when the policy allows it.
 
 **Reliability**
 - Model aliases (`prahari/fast`, `prahari/smart`) map to ordered provider chains.
-- Fallback on retryable errors only (timeouts, 429, 5xx, connection failures); 4xx errors return at once.
+- Fallback on retryable errors only (timeouts, 429, 5xx, connection failures, and 401/402/403/404, which point to the gateway's own provider key or model name); other 4xx errors (the request itself is wrong) return at once.
 - One circuit breaker per provider (Resilience4j).
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
@@ -218,7 +218,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password ≥ 12 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
 
-Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default both aliases use the simulated providers; add `gemini` or `groq` targets once their keys are configured.
+Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Gemini, then Groq, then `simulated-primary`. A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
 
 ## Project structure
 
@@ -228,7 +228,7 @@ prahari-ai/
 │   └── src/main/java/ai/prahari/
 │       ├── gateway/        /v1 controller, pipeline (GatewayService), SSE writer
 │       ├── provider/       adapters, simulated provider, routing + circuit breakers
-│       ├── cache/          exact + semantic cache, entity fingerprint
+│       ├── cache/          exact + semantic cache, entity fingerprint, content guard
 │       ├── pii/            detectors, checksums, redaction, streaming restore
 │       ├── embedding/      local ONNX and hashing embeddings
 │       ├── ratelimit/      PostgreSQL token bucket

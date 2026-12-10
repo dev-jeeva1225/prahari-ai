@@ -11,6 +11,10 @@ Both PII redaction and caching look at the prompt. The order matters. If the cac
 
 Run PII redaction before any cache work. Cache keys, embeddings, stored prompts and stored responses are all computed from the redacted request. On a hit, the cached (redacted) response is restored with the *current* request's placeholder map.
 
+### Update (2026-12, PR #15)
+
+Two gaps were closed. Tool-call `arguments` (in history and in model answers, including streamed ones) are now redacted and restored like message text. And a policy that does not mask everything (`ALLOW` mode, or only some PII types) could write raw PII into the cache: the gateway now probes the redacted request with all PII types and bypasses the cache if anything is found. A caller-typed placeholder such as `[PHONE_1]` is neutralised before detection, so it can never be restored into another value.
+
 ## Consequences
 
 - The cache never contains raw PII.

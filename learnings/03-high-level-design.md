@@ -660,8 +660,8 @@ flowchart LR
 | **Simulated provider + request-scoped faults** | Real providers only; global fault switch | Unlimited demo and load tests at zero cost; one visitor's outage never affects others | Canned answers | [ADR-0011](../docs/adr/0011-simulated-provider.md) |
 | **Async batched request logging** | Synchronous insert; outbox/Kafka | No logging latency; overload becomes counted drops | Queued logs lost on a crash (money is settled synchronously) | [ADR-0012](../docs/adr/0012-async-batched-request-logging.md) |
 
-Some ADRs predate the backend hardening merged in PR #15; where an ADR's numbers differ from the
-code (for example cache TTLs or sweeper timing), the code is the truth. The LLD gives the
+ADRs that PR #15 changed carry a dated "Update (2026-12, PR #15)" note with the new values and
+the reason. If an ADR and the code ever disagree, the code is the truth; the LLD gives the
 current values.
 
 ### Key takeaways

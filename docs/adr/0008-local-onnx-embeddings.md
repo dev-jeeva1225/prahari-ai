@@ -11,6 +11,13 @@ The semantic cache needs an embedding for every cacheable miss and lookup. Hoste
 
 Run all-MiniLM-L6-v2 (384 dimensions) in-process on ONNX Runtime through Spring AI Transformers (`LocalOnnxEmbeddingProvider`). The model files are fetched once by `scripts/fetch-embedding-model.sh` with a checksum check, and baked into the Docker image. The model is warmed up at start. If loading fails, the gateway falls back to `HashingEmbeddingProvider` (lexical feature hashing) and logs a warning. Tests use the hashing provider.
 
+### Update (2026-12, PR #15)
+
+- **Platform threads for inference.** Native ONNX calls pin virtual threads, so inference now runs on 1–2 platform threads with a bounded queue (256, fail fast when full) and a 10 s timeout. A failed or rejected embedding skips the cache instead of failing the request.
+- **No silent truncation.** MiniLM reads at most 128 tokens. An untruncated tokenizer now detects longer prompts, which are cached exact-only, because a match on the first 128 tokens could ignore a different tail.
+- **Vectors tagged by model.** `cache_entries.embedding_model` (migration V5) records `local-minilm` or `hashing`, and lookups filter on it, so a fallback to hashing never compares incompatible vectors. Zero-norm vectors are not stored.
+- **Memory.** The Dockerfile now uses G1 with periodic collection and keeps the heap at 60% of the container, because the model is read into the heap as one ~90 MB array at start-up; the comments there record the measurements.
+
 ## Consequences
 
 - No quota, no network call, no extra data sharing; a few milliseconds per embedding on CPU.

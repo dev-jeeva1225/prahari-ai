@@ -8,7 +8,7 @@ Personal prep notes. Know every answer here in your own words, and be able to op
 
 I built Prahari AI, an OpenAI-compatible gateway in Java 21 and Spring Boot that solves all three at one point. Teams change only the base URL. Every request runs through an ordered pipeline: API-key auth, a PostgreSQL token-bucket rate limiter, Indian PII redaction with checksum validation, an exact and semantic cache on pgvector, a budget hold, then provider routing with circuit breakers and fallback.
 
-Two parts I'm proud of. First, the semantic cache has an entity guard: embeddings rate 'transfer ₹500 to Ravi' and 'transfer ₹5000 to Ravi' at 0.996 similarity, so a plain semantic cache would return the wrong answer. Mine compares amounts, names, dates and IDs before serving a hit, and I measured the false-hit rate with and without it. Second, budgets use reserve-then-settle with one conditional SQL update, so concurrent requests cannot overspend.
+Two parts I'm proud of. First, the semantic cache has an entity guard: embeddings rate 'transfer ₹500 to Ravi' and 'transfer ₹5000 to Ravi' at 0.996 similarity, so a plain semantic cache would return the wrong answer. Mine compares amounts, names, dates and IDs before serving a hit, plus a content check for swapped words, and I measured it: at threshold 0.90 the false-hit rate drops from 48.1% to 0% on 216 must-miss pairs, and it is 4.8% (1 of 21) on a held-out set I never tuned on. Second, budgets use reserve-then-settle with one conditional SQL update, so concurrent requests cannot overspend.
 
 It has a React dashboard and a live demo on a free-tier deployment, and the theme connects to my work at Bluecopa, where the LLM proposes and deterministic code decides."
 
@@ -18,13 +18,13 @@ Open the files in this order.
 
 1. **Entry.** `gateway/web/ChatCompletionsController.chatCompletions` creates a request ID, authenticates **before** parsing the body (`ApiKeyService.authenticate`), parses JSON, reads the two override headers, and calls `GatewayService.handle`.
 2. **Auth.** `tenancy/ApiKeyService.authenticate`: length and prefix check, HMAC of the presented key, Caffeine cache by hash, else `findByPrefix` + `MessageDigest.isEqual`. Returns `ApiKeyPrincipal` with the policy.
-3. **Pipeline.** `gateway/GatewayService.handle`: each stage is wrapped in `ctx.time(...)`. Point at the order and say why (section 4 of ARCHITECTURE.md).
+3. **Pipeline.** `gateway/GatewayService.handle`: each stage is wrapped in `ctx.time(...)`. Point at the order and say why (section 2 of ARCHITECTURE.md).
 4. **Rate limit.** `ratelimit/RateLimiter.tryAcquire`: show the single upsert. "Refill, check and take happen under one row lock."
 5. **PII.** `GatewayService.redact` → `pii/RedactionSession.redact` → `pii/PiiDetector.detect` (regex + `Checksums.verhoeffValid`/`luhnValid`, overlap resolution).
-6. **Cache.** `cache/CacheKeys.of` (scope vs exact), `cache/ResponseCache.lookup` (exact, then `findNearest` with pgvector, then `EntityFingerprint.of` comparison).
+6. **Cache.** `cache/CacheKeys.of` (scope vs exact), `cache/ResponseCache.lookup` (exact, then `findNearest` with pgvector filtered by tenant, scope and embedding model, then `EntityFingerprint.of` comparison and `ContentGuard.conflicts`).
 7. **Budget.** `budget/BudgetService.reserve` → `holdOn`: the conditional update.
 8. **Routing.** `provider/RoutingService.execute`: breaker permission, call, classify `ProviderException`, fall back or return. For streams, `RoutingService.stream` primes the first chunk.
-9. **Streaming.** `GatewayService.callStreaming`: per-choice `StreamingRestorer`, usage chunk handling, mid-stream error, client disconnect.
+9. **Streaming.** `GatewayService.callStreaming`: per-choice `StreamingRestorer` (and per tool call for streamed arguments), usage chunk handling, mid-stream error, client disconnect. Upstream waits are bounded in `OpenAiCompatibleProvider` (30 s idle, 5 min total).
 10. **Finish.** `GatewayService.finish`: Micrometer metrics, `RequestLogWriter.submit`, `LiveEvents.publish`.
 11. **Show it live.** Demo page → outage scenario → dashboard request detail with the stage waterfall and attempts.
 
@@ -41,45 +41,54 @@ Open the files in this order.
 
 **Caching**
 
-7. **How do you stop the semantic cache from returning wrong answers?** Same tenant, same scope (system prompt, history, output parameters), similarity above threshold, *and* identical entity fingerprint. A near-match with different entities is recorded as `guard_blocked`.
-8. **What can still go wrong?** Lowercase names, antonyms, meaning carried by words the fingerprint ignores. The threshold is the second defence, and the eval set measures false hits.
+7. **How do you stop the semantic cache from returning wrong answers?** Same tenant, same scope (system prompt, history, output parameters), same embedding model, similarity above threshold, an identical entity fingerprint (numbers bound to their scale, unit and currency; names, dates, IDs, negations, polar words; order kept within each kind), *and* no conflict from the content guard (a shared word with a different neighbour, or a cached answer that names someone not in the new prompt). A refused near-match is recorded as `guard_blocked`.
+8. **What can still go wrong?** Lowercase names and meaning carried by a single unpaired word: the held-out set's one false hit is "Mark the invoice as paid" vs "as unpaid". The threshold is a further defence, and the eval set measures false hits on data I did not tune on.
 9. **How do you invalidate the cache?** TTL per policy (default 24 h), purge by key or tenant from the dashboard, and the scope hash means changing a system prompt naturally misses old entries. No event-based invalidation; for a support bot, TTL plus manual purge is enough.
-10. **Why not cache when temperature is high?** The caller asked for variety; serving the same answer would change behaviour. Tools, `n > 1` and logprobs are also excluded.
+10. **Why not cache when temperature is high?** The caller asked for variety; serving the same answer would change behaviour. Tools, `n > 1`, logprobs and non-text content are also excluded, and so are prompts longer than the embedder's 128 tokens for semantic matching (exact-only), because truncation would ignore the tail.
 11. **How is one cache entry served to both streaming and non-streaming callers?** It stores a neutral `CachedCompletion` (text, finish reason, usage), and the gateway rebuilds either a JSON response or SSE chunks.
 
 **PII**
 
-12. **How do you limit false positives?** Checksums: Verhoeff for Aadhaar rejects about 90% of random 12-digit numbers; Luhn for cards; PAN's fourth character must be a valid holder type; lookarounds stop matches inside longer digit runs.
-13. **And false negatives?** Regexes miss unusual formats (Aadhaar written with dots, numbers in words) and do not cover names or addresses. The PII eval reports recall per type. An NER model would be the next step.
-14. **How does restore work in streams?** A placeholder can be split across chunks. `StreamingRestorer` holds back any tail that could still become a placeholder (at most 13 characters) and flushes on finish.
-15. **What if the model rewrites a placeholder?** An unknown or modified placeholder is left as is, so data is never wrongly inserted. The simulated provider echoes them; real models mostly preserve bracketed tokens.
-16. **Where could PII leak?** Not in cache or logs (redacted), not in metrics (counts only), not in error messages (types only for `BLOCK`). The restore map is request-scoped memory.
+12. **How do you limit false positives?** Checksums: Verhoeff for Aadhaar rejects about 90% of random 12-digit numbers; Luhn for cards; PAN's fourth character must be a valid holder type; a GSTIN must pass its mod-36 check character; lookarounds stop matches inside longer digit runs. The PII eval found 0 false detections on 110 look-alikes.
+13. **And false negatives?** Matching runs on a folded copy of the text, so Devanagari or fullwidth digits, non-breaking spaces and Unicode dashes are still caught. Regexes still miss unusual formats (Aadhaar written with dots, numbers in words) and do not cover names or addresses. The PII eval reports recall per type. An NER model would be the next step.
+14. **How does restore work in streams?** A placeholder can be split across chunks. `StreamingRestorer` holds back any tail that could still become a placeholder (at most 15 characters; the longest placeholder, `[AADHAAR_999999]`, is 16) and flushes on finish. A jqwik property test checks that any chunking gives the same output.
+15. **What if the model rewrites a placeholder?** An unknown or modified placeholder is left as is, so data is never wrongly inserted. The simulated provider echoes them; real models mostly preserve bracketed tokens. And if a *user* types `[PHONE_1]`, it is neutralised with a zero-width space before detection, so it can never be restored into someone else's number.
+16. **Where could PII leak?** Not in cache or logs (redacted; a policy that masks less than everything bypasses the cache if PII remains), not in metrics (counts only), not in error messages (types only for `BLOCK`; database driver detail is off), not in live dashboard events (no text at all). Tool-call arguments are redacted too. The restore map is request-scoped memory.
 
 **Money and reliability**
 
 17. **How do budgets stay correct under concurrency?** Reserve with `UPDATE ... WHERE spent + reserved + amount <= limit RETURNING id`. The row lock serializes competitors; no read-then-write race (ADR-0005).
 18. **How accurate is cost accounting?** Exact when the provider reports usage; estimated (characters / 4) when it does not, and marked as estimated. Prices are list prices from `model_pricing`, converted at a configured INR rate.
-19. **What happens if the gateway crashes mid-request?** The budget hold stays in `budget_reservations`; a sweeper releases it after 10 minutes. Queued logs are lost (accepted, ADR-0012).
-20. **When do you fall back to another provider?** Only on retryable errors (timeouts, 429, 5xx, connection) and only before the first streamed chunk. 4xx errors are the caller's fault and are returned at once without tripping the breaker.
+19. **What happens if the gateway crashes mid-request?** The budget hold stays in `budget_reservations`; a sweeper releases it after 15 minutes (well above the 5-minute stream limit). If a slow request settles after the sweep, its actual cost is still charged. Queued logs are lost (accepted, ADR-0012).
+20. **When do you fall back to another provider?** Only on retryable errors and only before the first streamed chunk. Retryable: timeouts (including 30 s stream idle and 5 min total), connection failures, 408, 429, 5xx, invalid bodies or chunks, and 401/402/403/404, because those mean *my* provider key, billing or model name is wrong, not the caller's request. Other 4xx (400, 413, 422) are the request's fault and are returned at once without tripping the breaker. If every provider fails: 503 with `Retry-After`, or 502 when the failures point to my own provider configuration.
 21. **Why a circuit breaker if you already fall back?** Without it, every request first waits for the failing provider to time out. With it, an open circuit is skipped instantly.
 
 **Security and multi-tenancy**
 
 22. **How are API keys stored?** HMAC-SHA-256 with a server pepper, plus a lookup prefix; constant-time comparison; shown once. Fast hashing is fine because keys are 190-bit random, unlike passwords.
 23. **How is tenant isolation enforced?** The tenant ID always comes from the authenticated key or session, never from the request, and every query filters by it. Integration tests try cross-tenant reads. Row-level security would be the next hardening step.
-24. **How does dashboard auth work?** JWT in an httpOnly SameSite=Strict cookie, CSRF token for writes, single origin through Vercel rewrites, role checks with `@PreAuthorize`; the public demo login is read-only.
+24. **How does dashboard auth work?** JWT in an httpOnly SameSite=Strict cookie, CSRF token for every write including login and demo sign-in, single origin through Vercel rewrites, role checks with `@PreAuthorize`; the public demo login is read-only. Sessions are revocable through a token version checked against the database on each request.
 
 **Testing**
 
 25. **How did you test it?** Unit and property tests for detectors, checksums and the streaming restorer (jqwik checks every chunk split); WireMock contract tests for provider errors and SSE parsing; Testcontainers integration tests with real PostgreSQL + pgvector, including a 100-thread budget race; ArchUnit layering rules; evals for cache safety and PII accuracy; k6 for throughput and overhead.
 
+
+**Hardening (PR #15)**
+
+26. **How do you get the real client IP behind proxies, and why does it matter?** Rate limits for login and the demo are keyed by IP. `X-Forwarded-For` is a list that the client can pre-fill, and Spring's forwarded-header support trusts the leftmost (client-controlled) entry. So I turned that off (`server.forward-headers-strategy: none`), and `ClientIpResolver` takes the n-th entry from the right, where n is the number of proxies I control (`prahari.network.trusted-proxy-hops`, default 1), validated as an IP; otherwise the TCP peer. A test sends spoofed headers and checks the limit still applies.
+27. **What stops a production deploy with weak secrets?** `SecretsCheck` runs at start-up. It rejects a missing JWT secret or pepper, the published local defaults, anything containing `change-me`, values shorter than 32 bytes, and using the same value for both. With `PRAHARI_SECURE_COOKIES=true` (production) it refuses to start: fail closed. Locally it only warns.
+28. **JWTs are stateless. How do you revoke a session?** Each token carries a token version (`tv`). `SessionCookieFilter` compares it with `users.token_version` and reads the current role and tenant from the database (cached 10 s), so a demoted user loses rights within seconds. Logout and password changes bump the version, which kills every copied cookie. Failed logins are also limited per account (5/min across all IPs), not only per IP.
+29. **What did you change in the cache guard after review, and how do you know it helped?** The fingerprint was a sorted set, so "from Ravi to Amit" equalled the reverse, and "5 lakh" equalled "5 crore". Now parts keep their order within a kind, scale/unit/currency words bind to their number, polar words are captured, and a content guard catches swapped modifiers ("shipping policy" vs "return policy"). I added those cases to the eval set and kept a separate held-out set I never tuned on: 0% false hits on 216 must-miss pairs, and 4.8% (1 of 21) on the held-out set. I report the held-out number because the tuned number is optimistic by construction.
+30. **How do you keep a slow dashboard from slowing the gateway?** `LiveEvents.publish` only offers to per-subscriber bounded queues (64 events) and never touches the network. Each subscriber has its own virtual thread that writes to its SSE connection; if it stalls, only its own events are dropped and counted. A tenant can open at most 20 streams, a 25 s heartbeat detects dead connections, and all streams close before graceful shutdown so they cannot block it.
+31. **How does a Java app with an ONNX model fit in 512 MB?** The heap is only part of it: native ONNX memory, metaspace, code cache and thread stacks add up. The model is read into the heap as one ~90 MB array, so the heap cannot be made tiny. The Dockerfile keeps the heap at 60% but uses G1 with periodic collection so the start-up peak is returned to the OS, caps metaspace, code cache and direct memory, uses the C1 compiler only, limits malloc arenas, and exits on OOM so the platform restarts cleanly. The measurements are recorded in the Dockerfile comments (about 450 MB resident with the old flags versus about 355–380 MB now, in a 512 MB, 0.5 CPU container). ONNX calls also run on platform threads so a pinned native call cannot stall the virtual-thread carriers.
+
 ## 4. Known limitations (say these before they are found)
 
 - Rate-limit and budget rows are hot spots for a single very busy key.
-- The entity guard is heuristic; it misses lowercase names and antonyms.
+- The entity guard is heuristic; it misses lowercase names and meaning in a single unpaired word (1 false hit in 21 on the held-out set).
 - PII detection is regex plus checksums; no names or addresses.
-- No idle timeout between stream chunks.
-- Revoked keys can stay valid for up to 30 seconds on other instances (principal cache).
+- Revoked keys can stay valid for up to 15 seconds on other instances (principal cache); live events and caches are per instance.
 - Request logs can be lost on a crash; they are not used for billing.
 - Tokens-per-minute limits are charged with an estimate at admission.
 - No OpenTelemetry tracing, no row-level security, no SSO yet.
@@ -91,5 +100,5 @@ Open the files in this order.
 2. Add OpenTelemetry spans per pipeline stage and export to a tracing backend.
 3. Replace the proper-noun heuristic with a small NER model and re-run the cache eval.
 4. Add PostgreSQL row-level security as a second tenant-isolation layer.
-5. Add a stream idle timeout and per-provider bulkheads.
+5. Add per-provider bulkheads (stream idle and total timeouts already exist).
 6. Add prompt-injection heuristics as another pipeline stage.
