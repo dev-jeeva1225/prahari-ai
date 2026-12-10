@@ -1,0 +1,196 @@
+package ai.prahari.provider;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+class OpenAiCompatibleProviderTest {
+
+    private static WireMockServer server;
+    private static final ObjectMapper mapper = JsonMapper.builder().build();
+    private OpenAiCompatibleProvider provider;
+
+    @BeforeAll
+    static void start() {
+        server = new WireMockServer(options().dynamicPort());
+        server.start();
+    }
+
+    @AfterAll
+    static void stop() {
+        server.stop();
+    }
+
+    @BeforeEach
+    void setUp() {
+        server.resetAll();
+        provider = new OpenAiCompatibleProvider("fake", server.baseUrl() + "/v1/", "secret-key",
+                HttpClient.newHttpClient(), mapper);
+    }
+
+    private ObjectNode body() {
+        return (ObjectNode) mapper.readTree("{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+    }
+
+    private static CallOptions opts() {
+        return new CallOptions(Duration.ofSeconds(5), FaultPlan.NONE);
+    }
+
+    @Test
+    void nonStreamingSuccessReturnsBodyAndUsage() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":\"x\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"hello\"},"
+                        + "\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}")));
+
+        ProviderResponse r = provider.chat(body(), opts());
+
+        assertThat(r.usage()).isEqualTo(new Usage(3, 2, false));
+        assertThat(r.body().get("choices").get(0).get("message").get("content").stringValue()).isEqualTo("hello");
+        server.verify(postRequestedFor(urlEqualTo("/v1/chat/completions"))
+                .withHeader("Authorization", equalTo("Bearer secret-key"))
+                .withRequestBody(matchingJsonPath("$.stream", equalTo("false"))));
+    }
+
+    @Test
+    void rateLimitIsRetryableWithRetryAfter() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(429)
+                .withHeader("Retry-After", "7").withBody("{\"error\":{\"message\":\"slow down\"}}")));
+
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.status()).isEqualTo(429);
+                    assertThat(e.reason()).isEqualTo("rate_limited");
+                    assertThat(e.retryAfter()).isEqualTo(Duration.ofSeconds(7));
+                    assertThat(e.getMessage()).contains("slow down");
+                });
+    }
+
+    @Test
+    void serverErrorIsRetryable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(503)));
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.retryable()).isTrue());
+    }
+
+    @Test
+    void badRequestIsNotRetryable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(400)
+                .withBody("[{\"error\":{\"message\":\"bad model\"}}]")));
+
+        assertThatThrownBy(() -> provider.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isFalse();
+                    assertThat(e.status()).isEqualTo(400);
+                    assertThat(e.getMessage()).contains("bad model");
+                });
+    }
+
+    @Test
+    void timeoutIsRetryable() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200).withFixedDelay(1500)));
+        assertThatThrownBy(() -> provider.chat(body(), new CallOptions(Duration.ofMillis(300), FaultPlan.NONE)))
+                .isInstanceOfSatisfying(ProviderException.class, e -> {
+                    assertThat(e.retryable()).isTrue();
+                    assertThat(e.reason()).isEqualTo("timeout");
+                });
+    }
+
+    @Test
+    void connectionRefusedIsRetryable() {
+        var dead = new OpenAiCompatibleProvider("dead", "http://127.0.0.1:1/v1", "k", HttpClient.newHttpClient(), mapper);
+        assertThatThrownBy(() -> dead.chat(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.retryable()).isTrue());
+    }
+
+    @Test
+    void streamParsesChunksUsageAndDone() {
+        String sse = """
+                : keep-alive
+
+                data: {"choices":[{"index":0,"delta":{"role":"assistant","content":"Hel"}}]}
+
+                data: {"choices":[{"index":0,"delta":{"content":"lo"},"finish_reason":"stop"}]}
+
+                data: {"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":2}}
+
+                data: [DONE]
+
+                """;
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody(sse)));
+
+        List<ObjectNode> chunks = new ArrayList<>();
+        try (ProviderStream s = provider.stream(body(), opts())) {
+            ObjectNode c;
+            while ((c = s.next()) != null) {
+                chunks.add(c);
+            }
+            assertThat(s.usage()).isEqualTo(new Usage(4, 2, false));
+            assertThat(s.next()).isNull();
+        }
+        assertThat(chunks).hasSize(3);
+        server.verify(postRequestedFor(urlEqualTo("/v1/chat/completions"))
+                .withRequestBody(matchingJsonPath("$.stream", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.stream_options.include_usage", equalTo("true"))));
+    }
+
+    @Test
+    void streamRejectedBeforeStartThrows() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(500).withBody("boom")));
+        assertThatThrownBy(() -> provider.stream(body(), opts()))
+                .isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.retryable()).isTrue());
+    }
+
+    @Test
+    void errorChunkMidStreamThrows() {
+        String sse = """
+                data: {"choices":[{"index":0,"delta":{"content":"Hi"}}]}
+
+                data: {"error":{"message":"overloaded"}}
+
+                """;
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "text/event-stream").withBody(sse)));
+
+        try (ProviderStream s = provider.stream(body(), opts())) {
+            assertThat(s.next()).isNotNull();
+            assertThatThrownBy(s::next).isInstanceOfSatisfying(ProviderException.class,
+                    e -> assertThat(e.getMessage()).contains("overloaded"));
+        }
+    }
+
+    @Test
+    void streamEndingWithoutDoneTerminatesCleanly() {
+        server.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(200)
+                .withBody("data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"x\"}}]}\n\n")));
+        try (ProviderStream s = provider.stream(body(), opts())) {
+            assertThat(s.next()).isNotNull();
+            assertThat(s.next()).isNull();
+            assertThat(s.usage()).isNull();
+        }
+    }
+}

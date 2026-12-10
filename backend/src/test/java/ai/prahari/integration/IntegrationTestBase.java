@@ -1,0 +1,115 @@
+package ai.prahari.integration;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import ai.prahari.TestcontainersConfiguration;
+import ai.prahari.budget.BudgetService;
+import ai.prahari.observability.RequestLogWriter;
+import ai.prahari.pii.PiiType;
+import ai.prahari.tenancy.ApiKeyService;
+import ai.prahari.tenancy.Policy;
+import ai.prahari.tenancy.PolicyRepository;
+import ai.prahari.tenancy.TenantBootstrap;
+
+/**
+ * Shared setup: one Spring context and one pgvector container for all integration tests
+ * (identical configuration means Spring's test context cache reuses them).
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "prahari.embedding.provider=hashing",
+        "prahari.bootstrap.admin-email=admin@test.local",
+        "prahari.bootstrap.admin-password=test-admin-password-1"})
+@Import(TestcontainersConfiguration.class)
+abstract class IntegrationTestBase {
+
+    static final String ADMIN_EMAIL = "admin@test.local";
+    static final String ADMIN_PASSWORD = "test-admin-password-1";
+    /** Passes the Verhoeff check, so it is detected as an Aadhaar number. */
+    static final String AADHAAR = "2345 6789 0124";
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JdbcClient jdbc;
+    @Autowired
+    ObjectMapper mapper;
+    @Autowired
+    ApiKeyService apiKeys;
+    @Autowired
+    PolicyRepository policies;
+    @Autowired
+    BudgetService budgets;
+    @Autowired
+    TenantBootstrap bootstrap;
+    @Autowired
+    RequestLogWriter logWriter;
+
+    final HttpClient http = HttpClient.newHttpClient();
+
+    UUID tenantId() {
+        return bootstrap.demo().tenantId();
+    }
+
+    Policy policy(Policy.PiiMode mode, int rpm) {
+        return policies.insert(new Policy(null, tenantId(), "test-" + UUID.randomUUID(), mode,
+                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true));
+    }
+
+    ApiKeyService.IssuedKey key(Policy policy, BigDecimal dailyLimit) {
+        var issued = apiKeys.issue(tenantId(), policy.id(), "test-key");
+        if (dailyLimit != null) {
+            budgets.setLimits(tenantId(), issued.id(), dailyLimit, null);
+        }
+        return issued;
+    }
+
+    ApiKeyService.IssuedKey key() {
+        return key(policy(Policy.PiiMode.REDACT, 1000), null);
+    }
+
+    String url(String path) {
+        return "http://localhost:" + port + path;
+    }
+
+    HttpResponse<String> chat(String apiKey, String body, String... headers) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url("/v1/chat/completions")))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (apiKey != null) {
+            b.header("Authorization", "Bearer " + apiKey);
+        }
+        for (int i = 0; i < headers.length; i += 2) {
+            b.header(headers[i], headers[i + 1]);
+        }
+        return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    String userMessage(String content, boolean stream) {
+        var node = mapper.createObjectNode();
+        node.put("model", "prahari/fast");
+        node.put("stream", stream);
+        node.putArray("messages").addObject().put("role", "user").put("content", content);
+        return mapper.writeValueAsString(node);
+    }
+
+    JsonNode json(HttpResponse<String> r) {
+        return mapper.readTree(r.body());
+    }
+}
