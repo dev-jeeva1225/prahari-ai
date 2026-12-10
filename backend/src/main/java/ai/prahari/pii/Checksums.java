@@ -79,4 +79,36 @@ public final class Checksums {
         }
         return sum % 10 == 0;
     }
+
+    private static final String GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    /**
+     * Check character of a GSTIN, computed from its first 14 characters with the GST network's
+     * mod-36 scheme: alternate weights 1 and 2, each product folded as quotient plus remainder.
+     */
+    public static char gstinCheckChar(String first14) {
+        int sum = 0;
+        for (int i = 0; i < 14; i++) {
+            int value = GSTIN_ALPHABET.indexOf(Character.toUpperCase(first14.charAt(i)));
+            if (value < 0) {
+                throw new IllegalArgumentException("not a GSTIN character");
+            }
+            int product = value * (i % 2 == 0 ? 1 : 2);
+            sum += product / 36 + product % 36;
+        }
+        return GSTIN_ALPHABET.charAt((36 - sum % 36) % 36);
+    }
+
+    /** True when a 15-character GSTIN has the right check character. */
+    public static boolean gstinValid(String gstin) {
+        if (gstin.length() != 15) {
+            return false;
+        }
+        for (int i = 0; i < 15; i++) {
+            if (GSTIN_ALPHABET.indexOf(Character.toUpperCase(gstin.charAt(i))) < 0) {
+                return false;
+            }
+        }
+        return Character.toUpperCase(gstin.charAt(14)) == gstinCheckChar(gstin.substring(0, 14));
+    }
 }

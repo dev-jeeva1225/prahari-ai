@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 public final class StreamingRestorer {
 
     /** A possible incomplete placeholder at the end of the buffer. */
-    private static final Pattern PARTIAL = Pattern.compile("\\[[A-Z]{0,7}(?:_\\d{0,4})?$");
+    private static final Pattern PARTIAL = Pattern.compile("\\[[A-Z]{0,7}(?:_\\d{0,6})?$");
 
     private final RedactionSession session;
     private final StringBuilder pending = new StringBuilder();

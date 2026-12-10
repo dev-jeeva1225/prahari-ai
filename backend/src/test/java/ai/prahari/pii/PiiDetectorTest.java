@@ -103,6 +103,67 @@ class PiiDetectorTest {
     }
 
     @Test
+    void validGstinIsMaskedWholeAsPan() {
+        String gstin = "27ABCPE1234F1Z" + Checksums.gstinCheckChar("27ABCPE1234F1Z");
+        assertThat(detect("GSTIN " + gstin + " registered")).singleElement().satisfies(m -> {
+            assertThat(m.type()).isEqualTo(PiiType.PAN);
+            assertThat(m.value()).isEqualTo(gstin);
+        });
+    }
+
+    @Test
+    void panInsideGstinWithBadCheckCharacterIsStillFound() {
+        String first14 = "27ABCPE1234F1Z";
+        char wrong = Checksums.gstinCheckChar(first14) == '5' ? '6' : '5';
+        assertThat(detect("GSTIN " + first14 + wrong)).singleElement().satisfies(m -> {
+            assertThat(m.type()).isEqualTo(PiiType.PAN);
+            assertThat(m.value()).isEqualTo("ABCPE1234F");
+        });
+    }
+
+    @Test
+    void gstinChecksumMatchesPublishedSamples() {
+        assertThat(Checksums.gstinValid("27AAPFU0939F1ZV")).isTrue();
+        assertThat(Checksums.gstinValid("27AAPFU0939F1ZW")).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "call 919876543210 now|919876543210",
+            "call 91 98765 43210 now|91 98765 43210",
+            "call 98765 43210 now|98765 43210",
+            "call +91‑98765‑43210 now|+91‑98765‑43210",
+            "call ９８７６５４３２１０ now|９８７６５４３２１０",
+            "call ९८७६५४३२१० now|९८७६५४३२१०",
+    })
+    void phoneVariantsAreDetectedAsWritten(String text, String value) {
+        assertThat(detect(text)).singleElement().satisfies(m -> {
+            assertThat(m.type()).isIn(PiiType.PHONE, PiiType.AADHAAR);
+            assertThat(m.value()).isEqualTo(value);
+        });
+    }
+
+    @Test
+    void aadhaarWithNonBreakingSpacesIsDetected() {
+        assertThat(detect("Aadhaar 2345 6789 0124")).singleElement()
+                .satisfies(m -> assertThat(m.type()).isEqualTo(PiiType.AADHAAR));
+    }
+
+    @Test
+    void denseInputStaysFast() {
+        StringBuilder sb = new StringBuilder();
+        int i = 0;
+        while (sb.length() < 1_048_576) {
+            sb.append('x').append(i++).append("@ab ");
+        }
+        long start = System.nanoTime();
+        List<PiiDetector.Match> matches = detect(sb.toString());
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        assertThat(matches).hasSizeGreaterThan(100_000);
+        assertThat(ms).as("detect took %d ms", ms).isLessThan(3_000);
+    }
+
+    @Test
     void plainTextHasNoMatches() {
         assertThat(detect("How do I reset my password? It has been 3 days.")).isEmpty();
         assertThat(detect("")).isEmpty();
