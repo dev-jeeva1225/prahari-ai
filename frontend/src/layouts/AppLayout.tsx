@@ -22,7 +22,9 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
-  useEffect(() => window.scrollTo({ top: 0 }), [pathname])
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [pathname])
 
   if (me.isPending) {
     return (

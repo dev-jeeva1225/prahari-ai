@@ -26,7 +26,9 @@ export function PublicLayout() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  useEffect(() => window.scrollTo({ top: 0 }), [pathname])
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [pathname])
 
   return (
     <div className="flex min-h-screen flex-col">
