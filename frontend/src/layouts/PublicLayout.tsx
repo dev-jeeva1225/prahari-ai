@@ -39,7 +39,7 @@ export function PublicLayout() {
           scrolled ? 'glass border-zinc-200/70 shadow-sm dark:border-zinc-800/80' : 'border-transparent bg-transparent',
         )}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
           <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
             {links.map((l) => (
@@ -48,7 +48,7 @@ export function PublicLayout() {
                 to={l.to}
                 className={({ isActive }) =>
                   cn(
-                    'relative rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 sm:px-3 dark:text-zinc-400 dark:hover:text-white',
+                    'relative whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 sm:px-3 dark:text-zinc-400 dark:hover:text-white',
                     'after:absolute after:inset-x-3 after:-bottom-px after:h-px after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-300 hover:after:scale-x-100',
                     isActive && 'text-zinc-950 after:scale-x-100 dark:text-white',
                   )
@@ -75,7 +75,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <footer className="border-t border-zinc-200/70 dark:border-zinc-800/80">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <Logo />
             <span className="hidden text-zinc-400 sm:inline">·</span>
