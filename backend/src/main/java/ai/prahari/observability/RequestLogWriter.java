@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +35,8 @@ public class RequestLogWriter implements SmartLifecycle {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final Counter dropped;
+    /** Entries accepted but not yet written: queued plus any batch the worker is inserting. */
+    private final AtomicInteger unwritten = new AtomicInteger();
     private volatile boolean running;
     private Thread worker;
 
@@ -45,7 +48,9 @@ public class RequestLogWriter implements SmartLifecycle {
     }
 
     public void submit(RequestLogEntry entry) {
+        unwritten.incrementAndGet();
         if (!queue.offer(entry)) {
+            unwritten.decrementAndGet();
             dropped.increment();
         }
     }
@@ -92,12 +97,17 @@ public class RequestLogWriter implements SmartLifecycle {
             } catch (RuntimeException e) {
                 log.error("Failed to write {} request log entries", batch.size(), e);
             } finally {
+                unwritten.addAndGet(-batch.size());
                 batch.clear();
             }
         }
     }
 
-    /** Writes everything currently queued. Also used by tests to make logs visible synchronously. */
+    /**
+     * Writes everything currently queued and waits (up to 5 s) for a batch the worker is already
+     * inserting, so every entry submitted before the call is in the database when it returns.
+     * Used on shutdown and by tests to make logs visible synchronously.
+     */
     public void drainAll() {
         List<RequestLogEntry> batch = new ArrayList<>(BATCH);
         while (queue.drainTo(batch, BATCH) > 0) {
@@ -105,8 +115,19 @@ public class RequestLogWriter implements SmartLifecycle {
                 write(batch);
             } catch (RuntimeException e) {
                 log.error("Failed to write {} request log entries during drain", batch.size(), e);
+            } finally {
+                unwritten.addAndGet(-batch.size());
+                batch.clear();
             }
-            batch.clear();
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (unwritten.get() > 0 && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
