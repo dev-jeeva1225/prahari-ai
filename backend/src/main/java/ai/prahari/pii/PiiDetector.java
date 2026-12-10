@@ -2,7 +2,9 @@ package ai.prahari.pii;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -10,6 +12,11 @@ import java.util.regex.Pattern;
 /**
  * Finds Indian personal data in free text. Each type is a regular expression for the shape
  * plus, where one exists, a checksum or structural rule that rejects look-alikes.
+ *
+ * <p>Matching runs on a folded copy of the text with the same length: Unicode decimal digits
+ * (Devanagari, fullwidth, ...) become ASCII digits, non-breaking and other fixed-width spaces
+ * become plain spaces, Unicode dashes become '-', and fullwidth letters and symbols become ASCII.
+ * Positions therefore map one to one onto the original text, and values are reported as written.
  */
 public final class PiiDetector {
 
@@ -32,8 +39,13 @@ public final class PiiDetector {
             new Rule(PiiType.AADHAAR,
                     Pattern.compile("(?<!\\d[ -]?)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![ -]?\\d)"),
                     v -> Checksums.verhoeffValid(digitsOnly(v))),
+            // A GSTIN embeds the holder's PAN (characters 3 to 12), so it is masked as PAN data.
             new Rule(PiiType.PAN,
-                    Pattern.compile("\\b[A-Za-z]{5}\\d{4}[A-Za-z]\\b"),
+                    Pattern.compile("(?<![A-Za-z0-9])\\d{2}[A-Za-z]{5}\\d{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z](?![A-Za-z0-9])"),
+                    v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(5))) && Checksums.gstinValid(v)),
+            // Letters may not touch the PAN, digits may: a PAN inside an invalid GSTIN is still found.
+            new Rule(PiiType.PAN,
+                    Pattern.compile("(?<![A-Za-z])[A-Za-z]{5}\\d{4}[A-Za-z](?![A-Za-z])"),
                     v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(3)))),
             new Rule(PiiType.CARD,
                     Pattern.compile("(?<![\\d])\\d(?:[ -]?\\d){12,18}(?![\\d])"),
@@ -48,7 +60,7 @@ public final class PiiDetector {
                     Pattern.compile("\\b[A-Z]{4}0[A-Z0-9]{6}\\b"),
                     v -> true),
             new Rule(PiiType.PHONE,
-                    Pattern.compile("(?<![\\d+])(?:\\+91[ -]?|0)?[6-9]\\d{4}[ -]?\\d{5}(?![\\d])"),
+                    Pattern.compile("(?<![\\d+])(?:\\+?91[ -]?|0)?[6-9]\\d{4}[ -]?\\d{5}(?![\\d])"),
                     v -> true));
 
     private PiiDetector() {
@@ -56,22 +68,23 @@ public final class PiiDetector {
 
     /**
      * Returns non-overlapping matches ordered by position. When matches overlap the longest
-     * wins; on equal length the type declared first in {@link PiiType} wins.
+     * wins; on equal length the type declared first in {@link PiiType} wins. Runs in
+     * O(n log n) in the number of candidates, so dense input cannot make it quadratic.
      */
     public static List<Match> detect(String text, Set<PiiType> enabled) {
         if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return List.of();
         }
+        String folded = fold(text);
         List<Match> candidates = new ArrayList<>();
         for (Rule rule : RULES) {
             if (!enabled.contains(rule.type())) {
                 continue;
             }
-            Matcher m = rule.pattern().matcher(text);
+            Matcher m = rule.pattern().matcher(folded);
             while (m.find()) {
-                String value = m.group();
-                if (rule.validator().test(value)) {
-                    candidates.add(new Match(rule.type(), m.start(), m.end(), value));
+                if (rule.validator().test(m.group())) {
+                    candidates.add(new Match(rule.type(), m.start(), m.end(), text.substring(m.start(), m.end())));
                 }
             }
         }
@@ -84,25 +97,77 @@ public final class PiiDetector {
             }
             return Integer.compare(a.start(), b.start());
         });
-        List<Match> accepted = new ArrayList<>();
+        // Accepted spans never overlap, so the nearest span starting at or before c.start and the
+        // nearest one starting after it are the only ones that can overlap c.
+        TreeMap<Integer, Match> accepted = new TreeMap<>();
         for (Match c : candidates) {
-            boolean overlaps = accepted.stream().anyMatch(a -> c.start() < a.end() && a.start() < c.end());
-            if (!overlaps) {
-                accepted.add(c);
+            Map.Entry<Integer, Match> before = accepted.floorEntry(c.start());
+            if (before != null && before.getValue().end() > c.start()) {
+                continue;
             }
+            Map.Entry<Integer, Match> after = accepted.higherEntry(c.start());
+            if (after != null && after.getKey() < c.end()) {
+                continue;
+            }
+            accepted.put(c.start(), c);
         }
-        accepted.sort((a, b) -> Integer.compare(a.start(), b.start()));
-        return accepted;
+        return List.copyOf(accepted.values());
     }
 
+    /** ASCII digits of {@code s}, after folding Unicode digits. */
     static String digitsOnly(String s) {
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char ch = s.charAt(i);
+        String f = fold(s);
+        StringBuilder sb = new StringBuilder(f.length());
+        for (int i = 0; i < f.length(); i++) {
+            char ch = f.charAt(i);
             if (ch >= '0' && ch <= '9') {
                 sb.append(ch);
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * Same-length folding used for matching: every char maps to exactly one char, so match
+     * positions in the folded text are valid in the original.
+     */
+    static String fold(String s) {
+        char[] out = null;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            char f = foldChar(ch);
+            if (f != ch) {
+                if (out == null) {
+                    out = s.toCharArray();
+                }
+                out[i] = f;
+            }
+        }
+        return out == null ? s : new String(out);
+    }
+
+    private static char foldChar(char ch) {
+        if (ch < 0x80) {
+            return ch;
+        }
+        if (Character.isDigit(ch)) {
+            int d = Character.digit(ch, 10);
+            if (d >= 0) {
+                return (char) ('0' + d);
+            }
+        }
+        switch (ch) {
+            case ' ', ' ', ' ', ' ', ' ', ' ', ' ', '　':
+                return ' ';
+            case '‐', '‑', '‒', '–', '—', '―', '−', '﹣', '－':
+                return '-';
+            default:
+                break;
+        }
+        // Fullwidth ASCII block (letters, '@', '.', '+', '_', ...).
+        if (ch >= '！' && ch <= '～') {
+            return (char) (ch - 0xFEE0);
+        }
+        return ch;
     }
 }

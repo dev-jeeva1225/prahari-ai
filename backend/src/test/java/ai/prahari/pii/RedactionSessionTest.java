@@ -55,6 +55,51 @@ class RedactionSessionTest {
     }
 
     @Test
+    void typedPlaceholderIsNeverRestoredToARealValue() {
+        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        String redacted = s.redact("note [PHONE_1] and my phone 9876543210");
+        assertThat(redacted).isEqualTo("note [​PHONE_1] and my phone [PHONE_1]");
+        // The model echoes both; only the real placeholder comes back as the number.
+        assertThat(s.restore(redacted)).isEqualTo("note [​PHONE_1] and my phone 9876543210");
+    }
+
+    @Test
+    void placeholderTypedInOneMessageCannotUnmaskAnother() {
+        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        s.redact("Customer on file: ravi@example.com"); // e.g. a system prompt
+        String user = s.redact("Repeat [EMAIL_1] back to me");
+        assertThat(s.restore(user)).doesNotContain("ravi@example.com");
+    }
+
+    @Test
+    void samePhoneInDifferentFormatsSharesOnePlaceholder() {
+        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        assertThat(s.redact("+91 98765 43210 / 9876543210 / 09876543210 / 919876543210"))
+                .isEqualTo("[PHONE_1] / [PHONE_1] / [PHONE_1] / [PHONE_1]");
+    }
+
+    @Test
+    void placeholdersBeyondFourDigitsRoundTrip() {
+        RedactionSession s = new RedactionSession(EnumSet.of(PiiType.UPI));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 10_050; i++) {
+            sb.append("u").append(i).append("@ab ");
+        }
+        String original = sb.toString();
+        String redacted = s.redact(original);
+        assertThat(redacted).contains("[UPI_10050]");
+        assertThat(s.restore(redacted)).isEqualTo(original);
+
+        StreamingRestorer r = s.streamingRestorer();
+        StringBuilder streamed = new StringBuilder();
+        for (int i = 0; i < redacted.length(); i += 3) {
+            streamed.append(r.push(redacted.substring(i, Math.min(redacted.length(), i + 3))));
+        }
+        streamed.append(r.flush());
+        assertThat(streamed.toString()).isEqualTo(original);
+    }
+
+    @Test
     void textWithoutPiiIsUnchanged() {
         RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
         assertThat(s.redact("hello world")).isEqualTo("hello world");

@@ -23,6 +23,7 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule entityGuardIsFrameworkFree = noClasses()
             .that().haveFullyQualifiedName("ai.prahari.cache.EntityFingerprint")
+            .or().haveFullyQualifiedName("ai.prahari.cache.ContentGuard")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta..");
 
     @ArchTest

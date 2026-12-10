@@ -231,6 +231,58 @@ intent_pairs = [
 for a, b in intent_pairs:
     add(a, b, False, "different_intent")
 
+# Added after the 2026-12 backend review: cases the first guard missed. Appended last and
+# random-free, so the pairs above are unchanged.
+scale_pairs = [
+    ("Transfer 5 lakh to Ravi", "Transfer 5 crore to Ravi"),
+    ("Is a loan of 2 lakh approved?", "Is a loan of 2 crore approved?"),
+    ("What is the fee on a 10 thousand transfer?", "What is the fee on a 10 million transfer?"),
+    ("Can I get 5% cashback?", "Can I get 5 cashback?"),
+    ("Is the interest 7% per year?", "Is the interest 7% per month?"),
+    ("Will the refund arrive in 3 days?", "Will the refund arrive in 3 hours?"),
+    ("Upgrade my plan to 10 GB", "Upgrade my plan to 10 MB"),
+    ("Send ₹500 to Ravi", "Send $500 to Ravi"),
+    ("Pay 2 hundred rupees to Meera", "Pay 2 thousand rupees to Meera"),
+    ("Block transactions above 50 thousand", "Block transactions above 50 lakh"),
+]
+for a, b in scale_pairs:
+    add(a, b, False, "different_scale")
+
+order_pairs = [
+    ("Send 500 from Ravi to Amit", "Send 500 from Amit to Ravi"),
+    ("Move ₹2000 from Priya to Kiran", "Move ₹2000 from Kiran to Priya"),
+    ("Schedule the payment for 03/04/2026", "Schedule the payment for 04/03/2026"),
+    ("Was I charged on 05/06/2026?", "Was I charged on 06/05/2026?"),
+    ("Transfer the balance from Savings to Current", "Transfer the balance from Current to Savings"),
+    ("Swap 100 USD into INR", "Swap 100 INR into USD"),
+]
+for a, b in order_pairs:
+    add(a, b, False, "swapped_order")
+
+subject_pairs = [
+    ("what is the shipping policy?", "what is the return policy?"),
+    ("write a letter to my landlord ravi kumar", "write a letter to my landlord amit shah"),
+    ("how do I renew my car insurance?", "how do I renew my health insurance?"),
+    ("how do I close my savings account?", "how do I close my current account?"),
+    ("what is the cancellation fee for flights?", "what is the cancellation fee for hotels?"),
+    ("send a reminder email to my tenant suresh", "send a reminder email to my tenant fatima"),
+    ("what are the charges for an atm withdrawal?", "what are the charges for a cheque withdrawal?"),
+    ("how do I change my billing address?", "how do I change my shipping address?"),
+]
+for a, b in subject_pairs:
+    add(a, b, False, "different_subject")
+
+format_paraphrases = [
+    ("Send ₹500 to Ravi", "Send Rs 500 to Ravi"),
+    ("Send ₹500 to Ravi", "Please send 500 rupees to Ravi"),
+    ("Transfer 5 lakh to Ravi", "Transfer 5 lakh rupees to Ravi"),
+    ("what is the shipping policy?", "what is your shipping policy?"),
+    ("how do I renew my car insurance?", "how can I renew my car insurance?"),
+    ("Pay Meera ₹2,500 today", "Pay Meera ₹2500 today"),
+]
+for a, b in format_paraphrases:
+    add(a, b, True, "paraphrase")
+
 with OUT.open("w", encoding="utf-8") as f:
     for p in pairs:
         f.write(json.dumps(p, ensure_ascii=False) + "\n")

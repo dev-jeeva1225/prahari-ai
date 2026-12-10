@@ -1,6 +1,7 @@
 package ai.prahari.cache;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,7 +16,9 @@ import java.util.regex.Pattern;
  * each other, so a plain semantic cache would return the wrong answer. Before serving a
  * semantic hit, Prahari compares a fingerprint of the details that change meaning: numbers,
  * identifiers, PII placeholders, emails and URLs, month and day words, negations, and likely
- * proper nouns. A hit is only served when the fingerprints are equal.
+ * proper nouns, currencies and scale or unit words ("lakh", "crore", "%", "5 days"), in the order
+ * they appear. A hit is only served when the fingerprints are equal; {@link ContentGuard} then
+ * checks the words around them.
  */
 public final class EntityFingerprint {
 
@@ -25,7 +28,7 @@ public final class EntityFingerprint {
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[,.]\\d+)*");
     private static final Pattern WORD = Pattern.compile("[\\p{L}][\\p{L}\\p{N}'’_-]*|[\\p{N}]+[\\p{L}][\\p{L}\\p{N}_-]*");
 
-    private static final Pattern TOKENS = Pattern.compile(WORD.pattern() + "|" + NUMBER.pattern() + "|[.!?\\n]");
+    private static final Pattern TOKENS = Pattern.compile(WORD.pattern() + "|" + NUMBER.pattern() + "|[₹$€£%]|[.!?\\n]");
 
     private static final Set<String> NEGATIONS = Set.of(
             "not", "no", "never", "none", "nothing", "without", "cannot", "neither", "nor");
@@ -71,60 +74,153 @@ public final class EntityFingerprint {
             "the", "a", "an", "my", "your", "our", "what", "how", "why", "when", "where", "which", "who",
             "can", "could", "would", "should", "is", "are", "do", "does", "did", "will", "explain", "tell", "give");
 
+    /** Currency symbols and words, bound to the amount next to them. */
+    private static final Map<String, String> CURRENCIES = Map.ofEntries(
+            Map.entry("₹", "inr"), Map.entry("rs", "inr"), Map.entry("inr", "inr"), Map.entry("rupee", "inr"),
+            Map.entry("rupees", "inr"), Map.entry("$", "usd"), Map.entry("usd", "usd"), Map.entry("dollar", "usd"),
+            Map.entry("dollars", "usd"), Map.entry("€", "eur"), Map.entry("eur", "eur"), Map.entry("euro", "eur"),
+            Map.entry("euros", "eur"), Map.entry("£", "gbp"), Map.entry("gbp", "gbp"));
+    /** Scale words change an amount wherever they appear ("5 lakh" vs "5 crore"). */
+    private static final Map<String, String> SCALES = Map.ofEntries(
+            Map.entry("hundred", "hundred"), Map.entry("hundreds", "hundred"), Map.entry("thousand", "thousand"),
+            Map.entry("thousands", "thousand"), Map.entry("lakh", "lakh"), Map.entry("lakhs", "lakh"),
+            Map.entry("lac", "lakh"), Map.entry("lacs", "lakh"), Map.entry("crore", "crore"), Map.entry("crores", "crore"),
+            Map.entry("cr", "crore"), Map.entry("million", "million"), Map.entry("millions", "million"),
+            Map.entry("mn", "million"), Map.entry("billion", "billion"), Map.entry("billions", "billion"),
+            Map.entry("bn", "billion"), Map.entry("percent", "pct"), Map.entry("%", "pct"));
+    /** Units only count right after a number ("5 days"), so "how many days" alone stays neutral. */
+    private static final Map<String, String> UNITS = Map.ofEntries(
+            Map.entry("second", "second"), Map.entry("seconds", "second"), Map.entry("sec", "second"), Map.entry("secs", "second"),
+            Map.entry("minute", "minute"), Map.entry("minutes", "minute"), Map.entry("min", "minute"), Map.entry("mins", "minute"),
+            Map.entry("hour", "hour"), Map.entry("hours", "hour"), Map.entry("hr", "hour"), Map.entry("hrs", "hour"),
+            Map.entry("day", "day"), Map.entry("days", "day"), Map.entry("week", "week"), Map.entry("weeks", "week"),
+            Map.entry("month", "month"), Map.entry("months", "month"), Map.entry("year", "year"), Map.entry("years", "year"),
+            Map.entry("yr", "year"), Map.entry("yrs", "year"), Map.entry("kg", "kg"), Map.entry("kgs", "kg"),
+            Map.entry("g", "g"), Map.entry("gm", "g"), Map.entry("gram", "g"), Map.entry("grams", "g"),
+            Map.entry("km", "km"), Map.entry("kms", "km"), Map.entry("m", "m"), Map.entry("meter", "m"),
+            Map.entry("meters", "m"), Map.entry("metre", "m"), Map.entry("metres", "m"), Map.entry("cm", "cm"),
+            Map.entry("mm", "mm"), Map.entry("l", "l"), Map.entry("litre", "l"), Map.entry("litres", "l"),
+            Map.entry("liter", "l"), Map.entry("liters", "l"), Map.entry("ml", "ml"), Map.entry("kb", "kb"),
+            Map.entry("mb", "mb"), Map.entry("gb", "gb"), Map.entry("tb", "tb"));
+
     private EntityFingerprint() {
     }
 
-    /** Returns a canonical, order-independent fingerprint string. */
+    private record Part(int position, String token) {
+    }
+
+    /**
+     * Returns a canonical fingerprint string. Entities keep the order in which they appear, because
+     * order carries meaning: "from Ravi to Amit" is not "from Amit to Ravi", and 03/04 is not 04/03.
+     */
     public static String of(String text) {
         if (text == null || text.isBlank()) {
             return "";
         }
-        List<String> parts = new ArrayList<>();
+        List<Part> parts = new ArrayList<>();
         String rest = text;
         rest = extract(PLACEHOLDER, rest, parts, "ph:", false);
         rest = extract(URL, rest, parts, "url:", true);
         rest = extract(EMAIL, rest, parts, "email:", true);
 
         boolean sentenceStart = true;
+        boolean afterNumber = false;
         Matcher words = TOKENS.matcher(rest);
         while (words.find()) {
             String token = words.group();
+            int at = words.start();
             if (token.matches("[.!?\\n]")) {
                 sentenceStart = true;
+                afterNumber = false;
                 continue;
             }
             if (Character.isDigit(token.charAt(0)) && NUMBER.matcher(token).matches()) {
-                parts.add("num:" + normalizeNumber(token));
+                parts.add(new Part(at, "num:" + normalizeNumber(token)));
                 sentenceStart = false;
+                afterNumber = true;
                 continue;
             }
             String lower = token.toLowerCase(Locale.ROOT).replace('’', '\'');
-            if (lower.chars().anyMatch(Character::isDigit)) {
-                parts.add("id:" + lower); // order IDs, plan codes, versions like "v2"
+            boolean wasAfterNumber = afterNumber;
+            afterNumber = false;
+            if (CURRENCIES.containsKey(lower)) {
+                parts.add(new Part(at, "cur:" + CURRENCIES.get(lower)));
+            } else if (SCALES.containsKey(lower)) {
+                parts.add(new Part(at, "unit:" + SCALES.get(lower)));
+                afterNumber = wasAfterNumber; // "5 lakh rupees"
+            } else if (wasAfterNumber && UNITS.containsKey(lower)) {
+                parts.add(new Part(at, "unit:" + UNITS.get(lower)));
+            } else if (lower.chars().anyMatch(Character::isDigit)) {
+                parts.add(new Part(at, "id:" + lower)); // order IDs, plan codes, versions like "v2", "5k"
             } else if (NEGATIONS.contains(lower) || lower.endsWith("n't")) {
-                parts.add("neg");
+                parts.add(new Part(at, "neg"));
             } else if (POLAR.contains(lower) || POLAR_FORMS.containsKey(lower)) {
-                parts.add("pol:" + POLAR_FORMS.getOrDefault(lower, lower));
+                parts.add(new Part(at, "pol:" + POLAR_FORMS.getOrDefault(lower, lower)));
             } else if (TIME_WORDS.contains(lower)) {
-                parts.add("time:" + lower);
+                parts.add(new Part(at, "time:" + lower));
+            } else if (token.length() >= 2 && token.equals(token.toUpperCase(Locale.ROOT)) && !NOT_NAMES.contains(lower)) {
+                parts.add(new Part(at, "acr:" + lower)); // UPI, KYC, SBI: their own kind, ordered apart from names
             } else if (!sentenceStart && Character.isUpperCase(token.charAt(0)) && !NOT_NAMES.contains(lower)) {
-                parts.add("name:" + lower);
+                parts.add(new Part(at, "name:" + lower));
             }
             sentenceStart = false;
         }
-        parts.sort(String::compareTo);
-        return String.join("|", parts);
+        parts.sort(Comparator.comparingInt(Part::position));
+        List<String> tokens = new ArrayList<>(parts.size());
+        parts.forEach(p -> tokens.add(p.token()));
+        bindCurrencies(tokens);
+        List<String> bound = bindToAmounts(tokens);
+        // Order matters within one kind of entity (two names, two numbers), not across kinds:
+        // "remind me on Saturday to pay Meera" and "pay Meera on Saturday" carry the same details.
+        bound.sort(Comparator.comparing(EntityFingerprint::kind)); // stable: keeps order within a kind
+        return String.join("|", bound);
     }
 
-    private static String extract(Pattern p, String text, List<String> parts, String tag, boolean lowercase) {
-        Matcher m = p.matcher(text);
-        StringBuilder rest = new StringBuilder();
-        while (m.find()) {
-            String v = m.group();
-            parts.add(tag + (lowercase ? v.toLowerCase(Locale.ROOT) : v));
-            m.appendReplacement(rest, " ");
+    private static String kind(String token) {
+        int colon = token.indexOf(':');
+        return colon < 0 ? token : token.substring(0, colon);
+    }
+
+    /** "₹500", "Rs 500" and "500 rupees" all become num:500 followed by cur:inr. */
+    private static void bindCurrencies(List<String> tokens) {
+        for (int i = 0; i + 1 < tokens.size(); i++) {
+            if (tokens.get(i).startsWith("cur:") && tokens.get(i + 1).startsWith("num:")) {
+                String cur = tokens.get(i);
+                tokens.set(i, tokens.get(i + 1));
+                tokens.set(i + 1, cur);
+                i++;
+            }
         }
-        m.appendTail(rest);
+    }
+
+    /** Folds the scale, unit and currency words that follow a number into it: num:5:lakh:inr. */
+    private static List<String> bindToAmounts(List<String> tokens) {
+        List<String> out = new ArrayList<>(tokens.size());
+        for (String t : tokens) {
+            boolean qualifier = t.startsWith("unit:") || t.startsWith("cur:");
+            if (qualifier && !out.isEmpty() && out.getLast().startsWith("num:")) {
+                out.set(out.size() - 1, out.getLast() + ":" + t.substring(t.indexOf(':') + 1));
+            } else {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    /** Replaces matches with spaces of the same length, so positions stay comparable. */
+    private static String extract(Pattern p, String text, List<Part> parts, String tag, boolean lowercase) {
+        Matcher m = p.matcher(text);
+        if (!m.find()) {
+            return text;
+        }
+        StringBuilder rest = new StringBuilder(text);
+        do {
+            String v = m.group();
+            parts.add(new Part(m.start(), tag + (lowercase ? v.toLowerCase(Locale.ROOT) : v)));
+            for (int i = m.start(); i < m.end(); i++) {
+                rest.setCharAt(i, ' ');
+            }
+        } while (m.find());
         return rest.toString();
     }
 

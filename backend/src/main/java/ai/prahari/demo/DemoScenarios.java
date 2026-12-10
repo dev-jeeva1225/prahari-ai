@@ -177,6 +177,10 @@ public class DemoScenarios {
         var lookup = ctx.lookup();
         String compared = lookup == null ? null
                 : lookup.outcome().name().equals("GUARD_BLOCKED") ? lookup.blockedPrompt() : lookup.matchedPrompt();
+        if (compared != null && systemPrompt == null) {
+            // The playground shares one cache scope across visitors: never show another visitor's text.
+            compared = "an earlier cached request";
+        }
         Map<String, Integer> redactions = new java.util.LinkedHashMap<>();
         ctx.redaction().counts().forEach((t, n) -> redactions.put(t.name(), n));
         return new Step(label, userMessage, ctx.promptRedacted(), ctx.responseRedacted(), userSaw, ctx.cacheOutcome(),
