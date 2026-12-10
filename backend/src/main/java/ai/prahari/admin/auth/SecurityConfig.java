@@ -40,7 +40,9 @@ public class SecurityConfig {
                 .addFilterBefore(new SessionCookieFilter(jwt), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/v1/**").permitAll()
-                        .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/livez", "/readyz").permitAll()
+                        // Only reachable on the internal management port (MANAGEMENT_PORT), never publicly.
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers("/api/v1/demo/**").permitAll()
                         .requestMatchers("/api/v1/docs/**", "/api/v1/openapi/**", "/swagger-ui/**").permitAll()

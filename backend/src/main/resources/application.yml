@@ -36,6 +36,9 @@ server:
     max-http-form-post-size: 2MB
 
 management:
+  # Metrics live on a separate internal port that the hosting platform never exposes publicly.
+  server:
+    port: ${MANAGEMENT_PORT:9091}
   endpoints:
     web:
       exposure:
@@ -44,6 +47,7 @@ management:
     health:
       probes:
         enabled: true
+        add-additional-paths: true   # /livez and /readyz on the main port for the platform health check
       show-details: never
       group:
         readiness:
@@ -57,8 +61,10 @@ management:
 
 springdoc:
   api-docs:
+    enabled: ${SPRINGDOC_ENABLED:true}
     path: /api/v1/openapi
   swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:true}
     path: /api/v1/docs
   paths-to-match: /api/v1/**
 

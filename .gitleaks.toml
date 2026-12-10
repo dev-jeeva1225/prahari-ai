@@ -1,0 +1,19 @@
+title = "Prahari AI gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-only defaults and synthetic test data"
+regexes = [
+  '''local-dev-pepper-change-me''',
+  '''local-dev-jwt-secret-change-me-at-least-32-bytes''',
+  '''change-me-to-[a-z0-9-]+''',
+  # Documentation placeholders such as "Bearer pk_live_..." or "Bearer $PRAHARI_KEY"
+  '''pk_live_\.\.\.''',
+  '''Bearer (pk_live_\.\.\.|\$[A-Z_]+|<[^>]+>)''',
+]
+paths = [
+  '''evals/.*''',
+  '''backend/src/test/.*''',
+]

@@ -1,0 +1,22 @@
+name: Keep demo backend warm
+
+# Pings the free Render instance so the public demo does not cold-start.
+# One always-on service uses about 744 of Render's 750 free instance hours per month.
+# Only enable this if it complies with Render's current terms of service; otherwise
+# leave the BACKEND_URL repository variable unset and the job is skipped.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.BACKEND_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping health endpoint
+        run: curl -fsS --max-time 90 --retry 2 "${{ vars.BACKEND_URL }}/livez"

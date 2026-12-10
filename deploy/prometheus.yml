@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # /actuator/prometheus is not public on the internet-facing app; inside the compose network it is reachable.
+  - job_name: prahari-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:9091"]

@@ -190,7 +190,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-stre
 
 ## 9. Observability
 
-**Metrics** (Micrometer, exposed at `/actuator/prometheus`):
+**Metrics** (Micrometer, exposed at `/actuator/prometheus` on the internal management port `MANAGEMENT_PORT`, default 9091, which is never published):
 
 | Metric | Tags |
 |---|---|
@@ -200,6 +200,9 @@ Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-stre
 | `prahari_tokens_total` | `direction` (`prompt`, `completion`) |
 | `prahari_redactions_total` | `type` |
 | `prahari_provider_failures_total` | `provider`, `reason` |
+| `prahari_cost_inr_total`, `prahari_saved_inr_total` | `model` |
+| `prahari_fallbacks_total` | `from`, `to` |
+| `prahari_circuit_state` (gauge: 0 closed, 1 half-open, 2 open) | `provider` |
 | `prahari_request_logs_dropped_total` | — |
 | `prahari_request_log_queue_size` (gauge) | — |
 
@@ -209,7 +212,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-stre
 
 **Logs.** The request ID is in the MDC. `LOG_FORMAT=ecs` switches to JSON. No prompt text or PII values are logged.
 
-**Probes.** `/actuator/health/liveness` and `/actuator/health/readiness` are public; build info at `/actuator/info`.
+**Probes.** `/livez` and `/readyz` are public on the main port; readiness includes the database. All actuator endpoints (health details, info, Prometheus) live on the internal management port.
 
 ## 10. Security model
 
@@ -226,7 +229,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-stre
 
 | Failure | Behaviour |
 |---|---|
-| Database down | Authentication of uncached keys, rate limiting, cache and budgets fail; requests return `500 internal_error` with a request ID. `/actuator/health` reports the database as down (readiness does not include it by default). Keys verified in the last 30 s still authenticate, but later stages need the database. |
+| Database down | Authentication of uncached keys, rate limiting, cache and budgets fail; requests return `500 internal_error` with a request ID. `/readyz` reports not-ready because readiness includes the database, so the platform stops routing traffic. Keys verified in the last 30 s still authenticate, but later stages need the database. |
 | One provider down | Retryable errors fall back to the next provider; after enough failures the circuit opens and the provider is skipped for 15 s. |
 | All providers down | `503 all_providers_failed`, budget hold released. |
 | Provider fails mid-stream | In-band SSE error event, then `[DONE]`; no fallback (the caller already has partial output). |

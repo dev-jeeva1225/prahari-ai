@@ -1,0 +1,43 @@
+# Render Blueprint for the Prahari gateway (free plan).
+# Database: Neon Postgres (pgvector enabled) supplied through SPRING_DATASOURCE_* secrets.
+# Pick the Neon region closest to Singapore (e.g. AWS ap-southeast-1) to keep DB round trips short.
+services:
+  - type: web
+    name: prahari-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /readyz
+    autoDeploy: true
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false   # jdbc:postgresql://<neon-host>/<db>?sslmode=require
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: PRAHARI_SECURITY_KEY_PEPPER
+        sync: false
+      - key: PRAHARI_SECURITY_JWT_SECRET
+        sync: false
+      - key: PRAHARI_ADMIN_EMAIL
+        sync: false
+      - key: PRAHARI_ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_ENABLED
+        value: "false"
+      - key: GROQ_ENABLED
+        value: "false"
+      - key: PRAHARI_SECURE_COOKIES
+        value: "true"
+      - key: LOG_FORMAT
+        value: ecs
+      - key: DB_POOL_SIZE
+        value: "5"

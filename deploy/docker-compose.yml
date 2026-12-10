@@ -1,5 +1,10 @@
 name: prahari
 
+# Local environments:
+#   docker compose -f deploy/docker-compose.yml up -d postgres                 # database only (run backend from IDE)
+#   docker compose -f deploy/docker-compose.yml --profile app up --build       # full stack on http://localhost:3000
+#   ... --profile app --profile observability up                               # plus Prometheus (9090) and Grafana (3001)
+
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -21,19 +26,60 @@ services:
     profiles: ["app"]
     build:
       context: ../backend
+      dockerfile: Dockerfile
+    image: prahari-gateway:local
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/prahari
       SPRING_DATASOURCE_USERNAME: prahari
       SPRING_DATASOURCE_PASSWORD: prahari
       PRAHARI_SECURITY_KEY_PEPPER: ${PRAHARI_SECURITY_KEY_PEPPER:-local-dev-pepper-change-me}
       PRAHARI_SECURITY_JWT_SECRET: ${PRAHARI_SECURITY_JWT_SECRET:-local-dev-jwt-secret-change-me-at-least-32-bytes}
+      PRAHARI_ADMIN_EMAIL: ${PRAHARI_ADMIN_EMAIL:-}
+      PRAHARI_ADMIN_PASSWORD: ${PRAHARI_ADMIN_PASSWORD:-}
+      GEMINI_ENABLED: ${GEMINI_ENABLED:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_ENABLED: ${GROQ_ENABLED:-false}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
     ports:
       - "8080:8080"
+    mem_limit: 512m
     depends_on:
       postgres:
         condition: service_healthy
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ../frontend
+      dockerfile: ../deploy/frontend.Dockerfile
+      additional_contexts:
+        deploy: .
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:
