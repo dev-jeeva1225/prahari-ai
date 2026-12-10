@@ -1,0 +1,21 @@
+---
+name: evals
+description: Re-run the Prahari AI cache-safety and PII evals (and optionally the k6 load test), then update the README "Measured results" table from the generated reports. Use after changing PiiDetector, EntityFingerprint, thresholds or embeddings.
+---
+
+# Re-measure Prahari AI
+
+1. Evals (real ONNX model, needs `backend/models/all-MiniLM-L6-v2`):
+   ```bash
+   cd backend && PRAHARI_EVALS=true ./mvnw -q -B test -Dtest='*EvalTest' -Dsurefire.failIfNoSpecifiedTests=false
+   ```
+   Outputs: `evals/results/cache-eval.md`, `evals/results/pii-eval.md`.
+2. Read the reports. Key numbers:
+   - cache: false-hit rate without vs with guard at the recommended threshold, paraphrase recall, held-out false-hit rate;
+   - PII: precision / recall per type, negatives with no false detection.
+3. Integrity rules:
+   - `evals/cache/holdout.jsonl` is never used to tune word lists or thresholds. If held-out results get worse, report it; do not edit the held-out set.
+   - Recommended threshold must stay >= 0.90 (lower ones over-fit; see the report).
+   - If the recommended threshold changes, update the default in `TenantBootstrap` only after asking.
+4. Load test (optional, needs the backend on :8080 and a key the user created on a policy with high rpm/tpm): usage is in the header of `loadtest/gateway.js` and method in `loadtest/results/local-2026-12-10.md`; write `loadtest/results/local-<date>.md`, labelled as laptop measurements.
+5. Update `README.md` "Measured results" rows with the new numbers and the date. Never write numbers that are not in a report file.
