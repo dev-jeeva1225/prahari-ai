@@ -28,16 +28,15 @@ export function StageWaterfall({ timings, totalMs }: { timings: Record<string, n
   const entries = Object.entries(timings).sort(([a], [b]) => rank(a) - rank(b))
   const measured = entries.reduce((sum, [, v]) => sum + v, 0)
   const total = Math.max(totalMs, measured, 1)
-  let offset = 0
+  const offsets = entries.map((_, i) => entries.slice(0, i).reduce((sum, [, v]) => sum + v, 0))
 
   if (entries.length === 0) return <p className="text-sm text-slate-500">No stage timings recorded.</p>
 
   return (
     <div className="space-y-2" role="list" aria-label="Pipeline stage timings">
-      {entries.map(([stage, value]) => {
-        const left = (offset / total) * 100
+      {entries.map(([stage, value], i) => {
+        const left = ((offsets[i] ?? 0) / total) * 100
         const width = Math.max((value / total) * 100, 0.4)
-        offset += value
         return (
           <div key={stage} role="listitem" className="grid grid-cols-[10rem_1fr_4.5rem] items-center gap-3 text-sm">
             <span className="truncate text-slate-600 dark:text-slate-300">{stageLabels[stage] ?? stage}</span>

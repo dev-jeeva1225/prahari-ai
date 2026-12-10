@@ -1,6 +1,6 @@
 import { ArrowRight, BadgeIndianRupee, Fingerprint, PlugZap, ServerCrash, ShieldCheck, Zap } from 'lucide-react'
 import { Link } from 'react-router'
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 

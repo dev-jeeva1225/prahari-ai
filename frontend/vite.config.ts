@@ -11,6 +11,10 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    // The shared vendor chunk (React, router, query, zod) is ~156 kB gzipped; pages are split per route.
+    chunkSizeWarningLimit: 600,
+  },
   server: {
     // Same-origin in development too, mirroring the Vercel rewrites in production.
     proxy: {

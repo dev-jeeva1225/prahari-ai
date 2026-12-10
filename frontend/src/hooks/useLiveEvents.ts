@@ -41,7 +41,9 @@ export function useLiveEvents(invalidateKeys: readonly (readonly unknown[])[] = 
   const [status, setStatus] = useState<LiveStatus>('connecting')
   const qc = useQueryClient()
   const keysRef = useRef(invalidateKeys)
-  keysRef.current = invalidateKeys
+  useEffect(() => {
+    keysRef.current = invalidateKeys
+  }, [invalidateKeys])
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') return

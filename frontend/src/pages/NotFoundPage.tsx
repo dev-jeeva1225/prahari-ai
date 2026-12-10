@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Logo } from '@/components/Logo'
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 
 export function NotFoundPage() {
   return (
