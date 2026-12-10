@@ -57,6 +57,8 @@ public final class GatewayContext {
     String responseRedacted;
     String errorCode;
     int httpStatus = 200;
+    /** True once a streamed response has been committed: errors can then only be reported in-band. */
+    boolean committed;
 
     public GatewayContext(String requestId, Overrides overrides) {
         this.requestId = requestId;
