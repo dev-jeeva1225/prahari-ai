@@ -29,6 +29,8 @@ class RoutingServiceTest {
     static final class FakeProvider implements LlmProvider {
         final String name;
         Supplier<ProviderResponse> behaviour;
+        /** When set, stream() returns this instead of a one-chunk stream built from {@code behaviour}. */
+        Supplier<ProviderStream> streamBehaviour;
         final AtomicInteger calls = new AtomicInteger();
         String lastModel;
 
@@ -52,6 +54,9 @@ class RoutingServiceTest {
         @Override
         public ProviderStream stream(ObjectNode body, CallOptions options) {
             calls.incrementAndGet();
+            if (streamBehaviour != null) {
+                return streamBehaviour.get();
+            }
             ProviderResponse r = behaviour.get();
             return new ProviderStream() {
                 boolean sent;
@@ -215,5 +220,116 @@ class RoutingServiceTest {
         assertThat(sim.chat(body, CallOptions.defaults()).body().toString()).contains("[PAN_1]");
         var faulted = new CallOptions(Duration.ofSeconds(1), new FaultPlan(java.util.Set.of("sim"), 503));
         assertThatThrownBy(() -> sim.chat(body, faulted)).isInstanceOf(ProviderException.class);
+    }
+
+    /** A stream whose pulls fail with the given exception. */
+    private static ProviderStream failingStream(RuntimeException failure) {
+        return new ProviderStream() {
+            @Override
+            public ObjectNode next() {
+                throw failure;
+            }
+
+            @Override
+            public Usage usage() {
+                return null;
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+    }
+
+    private RoutingService.StreamResult stream(List<Attempt> attempts) {
+        return routing.stream("alias", mapper.createObjectNode().put("model", "alias"), CallOptions.defaults(),
+                routing.sharedBreakers(), attempts);
+    }
+
+    @Test
+    void streamFallsBackWhenTheFirstPullFails() {
+        // Headers were fine, then the first read broke, even with an error the provider called non-retryable.
+        primary.streamBehaviour = () -> failingStream(
+                new ProviderException("primary", 502, false, "stream_error", "primary stream error: boom", null, null));
+        List<Attempt> attempts = new ArrayList<>();
+
+        var r = stream(attempts);
+
+        assertThat(r.provider()).isEqualTo("fallback");
+        assertThat(attempts).extracting(Attempt::outcome).containsExactly("failed", "success");
+        assertThat(routing.sharedBreakers().circuitBreaker("primary").getMetrics().getNumberOfFailedCalls()).isEqualTo(1);
+    }
+
+    @Test
+    void midStreamFailureIsRecordedOnTheAttemptAndTheBreaker() {
+        List<Attempt> attempts = new ArrayList<>();
+        var r = stream(attempts);
+        var breaker = routing.sharedBreakers().circuitBreaker("primary");
+        assertThat(breaker.getMetrics().getNumberOfBufferedCalls()).isZero(); // decided when the stream ends
+
+        r.outcome().failed(ProviderException.connection("primary", new java.io.IOException("reset")));
+        r.outcome().succeeded(); // ignored: the first report wins
+
+        assertThat(attempts).singleElement().satisfies(a -> {
+            assertThat(a.outcome()).isEqualTo("failed");
+            assertThat(a.reason()).isEqualTo("connection_failed");
+        });
+        assertThat(breaker.getMetrics().getNumberOfFailedCalls()).isEqualTo(1);
+        assertThat(breaker.getMetrics().getNumberOfSuccessfulCalls()).isZero();
+    }
+
+    @Test
+    void completedStreamCountsAsSuccess() {
+        var r = stream(new ArrayList<>());
+        r.outcome().succeeded();
+        assertThat(routing.sharedBreakers().circuitBreaker("primary").getMetrics().getNumberOfSuccessfulCalls()).isEqualTo(1);
+    }
+
+    @Test
+    void upstreamAuthFailureFallsBackAndEndsIn502WhenNothingElseWorks() {
+        primary.behaviour = () -> {
+            throw ProviderException.fromStatus("primary", 401, "primary returned 401: API key not valid", null);
+        };
+        var r = call(new ArrayList<>());
+        assertThat(r.provider()).isEqualTo("fallback");
+
+        fallback.behaviour = () -> {
+            throw ProviderException.fromStatus("fallback", 404, "fallback returned 404: model gone", null);
+        };
+        assertThatThrownBy(() -> call(new ArrayList<>()))
+                .isInstanceOfSatisfying(GatewayException.class, e -> {
+                    assertThat(e.status()).isEqualTo(502);
+                    assertThat(e.code()).isEqualTo("all_providers_failed");
+                });
+    }
+
+    @Test
+    void errorsReturnedToCallersDoNotLeakProviderDetails() {
+        primary.behaviour = () -> {
+            throw ProviderException.fromStatus("primary", 400, "primary returned 400: <html>internal trace</html>", null);
+        };
+        assertThatThrownBy(() -> call(new ArrayList<>()))
+                .isInstanceOfSatisfying(GatewayException.class, e -> assertThat(e.getMessage())
+                        .doesNotContain("primary").doesNotContain("internal trace"));
+
+        primary.behaviour = () -> {
+            throw ProviderException.fromStatus("primary", 503, "primary returned 503: upstream debug text", null);
+        };
+        fallback.behaviour = primary.behaviour;
+        assertThatThrownBy(() -> call(new ArrayList<>()))
+                .isInstanceOfSatisfying(GatewayException.class, e -> assertThat(e.getMessage())
+                        .doesNotContain("primary").doesNotContain("debug text"));
+    }
+
+    @Test
+    void unexpectedAdapterErrorReleasesTheBreakerPermission() {
+        primary.behaviour = () -> {
+            throw new IllegalStateException("adapter bug");
+        };
+        List<Attempt> attempts = new ArrayList<>();
+        assertThatThrownBy(() -> call(attempts)).isInstanceOf(IllegalStateException.class);
+        var metrics = routing.sharedBreakers().circuitBreaker("primary").getMetrics();
+        assertThat(metrics.getNumberOfFailedCalls()).isEqualTo(1);
+        assertThat(attempts).extracting(Attempt::outcome).containsExactly("failed");
     }
 }

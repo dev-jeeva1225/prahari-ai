@@ -1,16 +1,16 @@
 package ai.prahari.gateway.web;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.util.Locale;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,7 +55,7 @@ public class ChatCompletionsController {
     }
 
     @PostMapping(path = "/v1/chat/completions")
-    public void chatCompletions(@RequestBody(required = false) byte[] raw,
+    public void chatCompletions(HttpServletRequest request,
                                 @RequestHeader(value = "Authorization", required = false) String authorization,
                                 @RequestHeader(value = "x-prahari-cache-control", required = false) String cacheControl,
                                 @RequestHeader(value = "x-prahari-pii-mode", required = false) String piiMode,
@@ -65,9 +65,9 @@ public class ChatCompletionsController {
         response.setHeader("x-prahari-request-id", requestId);
         try {
             GatewayContext ctx = new GatewayContext(requestId, GatewayContext.Overrides.NONE);
-            // Authenticate before looking at the body: unauthenticated callers learn nothing else.
+            // Authenticate before reading the body: unauthenticated callers cost no memory and learn nothing.
             ApiKeyPrincipal principal = ctx.time("auth", () -> apiKeys.authenticate(bearer(authorization)));
-            ObjectNode body = parse(raw);
+            ObjectNode body = parse(readBody(request));
             ClientOptions client = new ClientOptions(
                     cacheControl != null && cacheControl.toLowerCase(Locale.ROOT).contains("no-store"),
                     parsePiiMode(piiMode));
@@ -104,16 +104,36 @@ public class ChatCompletionsController {
         return out;
     }
 
+    /**
+     * Reads at most {@code maxRequestBytes + 1} bytes, so an oversized body is rejected without being
+     * buffered whole, whether or not it declares a Content-Length.
+     */
+    private byte[] readBody(HttpServletRequest request) throws IOException {
+        long max = props.maxRequestBytes();
+        if (request.getContentLengthLong() > max) {
+            throw tooLarge();
+        }
+        byte[] raw;
+        try (InputStream in = request.getInputStream()) {
+            raw = in.readNBytes((int) Math.min(max + 1, Integer.MAX_VALUE - 8));
+        }
+        if (raw.length > max) {
+            throw tooLarge();
+        }
+        return raw;
+    }
+
+    private GatewayException tooLarge() {
+        return new GatewayException(413, "invalid_request_error", "request_too_large",
+                "Request body exceeds " + props.maxRequestBytes() + " bytes.");
+    }
+
     private ObjectNode parse(byte[] raw) {
-        if (raw == null || raw.length == 0) {
+        if (raw.length == 0) {
             throw GatewayException.invalidRequest("Request body is required.");
         }
-        if (raw.length > props.maxRequestBytes()) {
-            throw new GatewayException(413, "invalid_request_error", "request_too_large",
-                    "Request body exceeds " + props.maxRequestBytes() + " bytes.");
-        }
         try {
-            JsonNode node = mapper.readTree(new String(raw, StandardCharsets.UTF_8));
+            JsonNode node = mapper.readTree(raw);
             if (node instanceof ObjectNode object) {
                 return object;
             }

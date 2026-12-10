@@ -78,6 +78,11 @@ logging:
 prahari:
   max-request-bytes: 1048576
   max-messages: 200
+  # Upstream provider limits. stream-max must stay below the 10-minute budget-hold sweeper.
+  timeouts:
+    provider: 60s       # whole non-streaming call, or until stream headers arrive
+    stream-idle: 30s    # longest silence allowed inside a stream
+    stream-max: 5m      # longest a stream may run in total
   inr-per-usd: ${PRAHARI_INR_PER_USD:88.0}
   security:
     key-pepper: ${PRAHARI_SECURITY_KEY_PEPPER:local-dev-pepper-change-me}
