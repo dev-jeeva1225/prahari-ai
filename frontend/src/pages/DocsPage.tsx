@@ -67,6 +67,7 @@ const responseHeaders: [string, string][] = [
   ['x-prahari-cache-similarity', 'Cosine similarity of the closest cached prompt, when a semantic lookup ran.'],
   ['x-prahari-provider', 'Provider that answered, or "cache".'],
   ['x-prahari-redactions', 'Number of personal data values masked before the call.'],
+  ['x-prahari-redaction-types', 'Masked types and counts, never the values, e.g. AADHAAR=1,PAN=1.'],
   ['x-prahari-cost-inr', 'Cost of this call at list price, in rupees (non-streaming responses).'],
   ['x-prahari-fallbacks', 'Present when one or more providers failed or were skipped before success.'],
 ]

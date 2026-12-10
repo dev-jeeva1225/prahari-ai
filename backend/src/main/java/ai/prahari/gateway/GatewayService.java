@@ -535,6 +535,12 @@ public class GatewayService {
             h.put("x-prahari-provider", ctx.provider);
         }
         h.put("x-prahari-redactions", String.valueOf(ctx.redaction != null ? ctx.redaction.totalCount() : 0));
+        if (ctx.redaction != null && ctx.redaction.totalCount() > 0) {
+            // Types and counts only, never values: e.g. "AADHAAR=1,PAN=1".
+            h.put("x-prahari-redaction-types", ctx.redaction.counts().entrySet().stream()
+                    .map(e -> e.getKey().name() + "=" + e.getValue())
+                    .collect(java.util.stream.Collectors.joining(",")));
+        }
         if (!ctx.stream) {
             h.put("x-prahari-cost-inr", ctx.costInr.stripTrailingZeros().toPlainString());
         }

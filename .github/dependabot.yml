@@ -9,7 +9,7 @@ updates:
       spring:
         patterns: ["org.springframework*"]
   - package-ecosystem: npm
-    directory: /frontend
+    directories: ["/frontend", "/examples/paysetu-support"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

@@ -26,19 +26,22 @@ export function LoginPage() {
   const autoDemoStarted = useRef(false)
 
   const wantsDemo = params.get('demo') === '1'
+  // Only same-app paths, so the parameter cannot become an open redirect.
+  const nextParam = params.get('next')
+  const next = nextParam && /^\/app(\/[\w-]*)*$/.test(nextParam) ? nextParam : '/app'
 
   useEffect(() => {
     if (wantsDemo && me.data === null && !autoDemoStarted.current) {
       autoDemoStarted.current = true
-      demo.mutate(undefined, { onSuccess: () => navigate('/app', { replace: true }) })
+      demo.mutate(undefined, { onSuccess: () => navigate(next, { replace: true }) })
     }
-  }, [wantsDemo, me.data, demo, navigate])
+  }, [wantsDemo, me.data, demo, navigate, next])
 
-  if (me.data) return <Navigate to="/app" replace />
+  if (me.data) return <Navigate to={next} replace />
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    login.mutate({ email, password }, { onSuccess: () => navigate('/app', { replace: true }) })
+    login.mutate({ email, password }, { onSuccess: () => navigate(next, { replace: true }) })
   }
 
   const error = login.error ?? demo.error
@@ -54,7 +57,7 @@ export function LoginPage() {
         size="lg"
         className="mt-6 w-full"
         loading={demo.isPending}
-        onClick={() => demo.mutate(undefined, { onSuccess: () => navigate('/app', { replace: true }) })}
+        onClick={() => demo.mutate(undefined, { onSuccess: () => navigate(next, { replace: true }) })}
       >
         <Eye className="size-4" aria-hidden /> Continue as demo viewer (read-only)
       </Button>

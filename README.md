@@ -31,6 +31,14 @@ The demo page runs three scripted scenarios. Each one sends real requests throug
 
 The read-only dashboard then shows those requests: cost, savings, cache outcome, redactions, and a per-stage timing breakdown for each request.
 
+## See it in a real app
+
+[`examples/paysetu-support`](examples/paysetu-support) is a customer-support chatbot for a fictional payments app. Its server calls the LLM through Prahari with the standard OpenAI SDK. A side panel explains what Prahari did for each message: PII masked, cache hit or refusal, provider, latency and cost.
+
+```
+Customer ──> PaySetu chatbot (server holds the key) ──> Prahari ──> Gemini / Groq / simulated
+```
+
 ## One-line integration
 
 ```python
@@ -56,6 +64,7 @@ Streaming, usage reporting and the error format are unchanged, so existing SDK r
 | `x-prahari-cache-similarity` | Similarity of the cache match or best candidate |
 | `x-prahari-provider` | Provider that answered (`cache` on a hit) |
 | `x-prahari-redactions` | Number of personal-data values masked |
+| `x-prahari-redaction-types` | Masked types and counts, never values, e.g. `AADHAAR=1,PAN=1` |
 | `x-prahari-cost-inr` | Cost of the call in INR, at list price (non-streaming only) |
 | `x-prahari-fallbacks` | Number of failed or skipped provider attempts before success |
 

@@ -211,7 +211,19 @@ public class SimulatedProvider implements LlmProvider {
             placeholders.add(m.group());
         }
         String answer;
-        if (p.contains("password")) {
+        if (p.contains("upi pin") || (p.contains("pin") && p.contains("reset"))) {
+            answer = "To reset your UPI PIN, open Profile, then Bank accounts, and choose Reset UPI PIN. "
+                    + "Keep your debit card handy: you need its last 6 digits and expiry date, and we will send an OTP.";
+        } else if (p.contains("limit")) {
+            answer = "The daily UPI limit is ₹1,00,000. On a new device, transfers are limited to ₹5,000 for the first 24 hours "
+                    + "to keep your account safe.";
+        } else if (p.contains("charged twice") || p.contains("double") || p.contains("deducted")) {
+            answer = "Sorry about that. If the payment failed or was charged twice, the extra amount is refunded automatically "
+                    + "within 5 working days. If it has not arrived by then, raise a dispute from the transaction screen.";
+        } else if (p.contains("otp") || p.contains("cvv")) {
+            answer = "Please never share your OTP, CVV or UPI PIN with anyone, including our support team. "
+                    + "We will never ask for them. If someone did, block your card from the app and raise a ticket.";
+        } else if (p.contains("password")) {
             answer = "To reset your password, open Settings, choose Security, then select Reset password. "
                     + "We will send a one-time link to your registered email. The link expires in 15 minutes.";
         } else if (p.contains("refund")) {

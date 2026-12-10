@@ -73,6 +73,26 @@ jobs:
       - name: Build
         run: npm run build
 
+  example-chatbot:
+    name: Example chatbot (types, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: examples/paysetu-support
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: examples/paysetu-support/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Type check and build
+        run: npm run build
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
