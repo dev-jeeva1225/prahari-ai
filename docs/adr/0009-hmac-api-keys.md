@@ -9,14 +9,18 @@ API keys are long-lived bearer secrets. If the database leaks, stored keys must 
 
 ## Decision
 
-Keys look like `pk_live_<8-char lookup id><32-char secret>` with 190 bits of randomness. Store `HMAC-SHA-256(pepper, key)` and the 16-character prefix. Verify by prefix lookup plus `MessageDigest.isEqual` (constant time). Cache verified principals in Caffeine for 30 seconds, keyed by the hash, and clear the cache on any key or policy change in this instance. Show the full key once, at creation.
+Keys look like `pk_live_<8-char lookup id><32-char secret>` with 190 bits of randomness. Store `HMAC-SHA-256(pepper, key)` and the 16-character prefix. Verify by prefix lookup plus `MessageDigest.isEqual` (constant time). Cache verified principals in Caffeine for 15 seconds (30 seconds before PR #15), keyed by the hash, and clear the cache on any key or policy change in this instance, both immediately and again after the transaction commits. Show the full key once, at creation.
+
+### Update (2026-12, PR #15)
+
+The principal cache TTL dropped from 30 s to 15 s to shorten the window in which a revoked key still works on other instances. Eviction now also runs after the transaction commits: before, a request could re-cache the old, still-active row between the eviction and the commit. (Independently of the cache, keys of a suspended tenant fail verification, because the key lookup joins `tenants`.)
 
 ## Consequences
 
 - A leaked database does not reveal keys; the pepper lives only in the environment.
 - A fast hash is safe here because keys are random and long, unlike passwords.
 - Verification is one indexed read, or nothing on a cache hit.
-- With several instances, a revoked key may work for up to 30 seconds on other instances. Acceptable for this project; a pub/sub invalidation would close the gap.
+- With several instances, a revoked key may work for up to 15 seconds on other instances. Acceptable for this project; a pub/sub invalidation would close the gap.
 - Rotating the pepper invalidates every key, so it must be treated as permanent.
 
 ## Alternatives considered

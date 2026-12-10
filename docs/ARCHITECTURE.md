@@ -9,7 +9,7 @@ This document describes the system as built. Decisions and their alternatives ar
 | Gateway API | `gateway/web/ChatCompletionsController` | OpenAI-compatible `POST /v1/chat/completions` and `GET /v1/models` |
 | Pipeline | `gateway/GatewayService` | Runs every request through the ordered stages below |
 | Providers | `provider/*` | `OpenAiCompatibleProvider` (Gemini, Groq, any OpenAI-style API), `SimulatedProvider`, `ProviderRegistry`, `RoutingService` |
-| Cache | `cache/*` | `CacheKeys`, `EntityFingerprint`, `ResponseCache`, `CacheRepository` (pgvector) |
+| Cache | `cache/*` | `CacheKeys`, `EntityFingerprint`, `ContentGuard`, `ResponseCache`, `CacheRepository` (pgvector) |
 | PII | `pii/*` | `PiiDetector`, `Checksums`, `RedactionSession`, `StreamingRestorer` |
 | Embeddings | `embedding/*` | `LocalOnnxEmbeddingProvider` (MiniLM, 384 dims), `HashingEmbeddingProvider` |
 | Rate limiting | `ratelimit/RateLimiter` | PostgreSQL token bucket |
@@ -29,18 +29,18 @@ One deployable backend, one PostgreSQL database, one static frontend. No Redis, 
 | # | Stage | What happens | Why here |
 |---|---|---|---|
 | 1 | **auth** | `ApiKeyService.authenticate`: hash the bearer key, check a short-lived in-memory cache, else look up by prefix and compare in constant time | Before reading the body: unauthenticated callers learn nothing else |
-| 2 | **validate** | Model alias exists and is allowed by the policy; `messages` is a non-empty array within limits | Cheap rejection of malformed requests |
+| 2 | **validate** | Model alias exists and is allowed by the policy; `messages` is a non-empty array of at most 200 objects with a `role`; `n` must be 1 | Cheap rejection of malformed requests |
 | 3 | **rate_limit** | Two token buckets per key: requests/min (cost 1) and tokens/min (estimated prompt + completion tokens) | Abuse is stopped before any expensive work |
-| 4 | **pii** | Redact every message's text; `BLOCK` mode rejects with `403 pii_blocked` | Must run before the cache, so the cache never sees raw PII |
+| 4 | **pii** | Redact every message's text and every tool-call `arguments` string; `BLOCK` mode rejects with `403 pii_blocked` | Must run before the cache, so the cache never sees raw PII |
 | 5 | **cache** | Exact lookup, then semantic lookup with the entity guard | A hit costs nothing, so it is checked before the budget |
 | 6 | **budget** | Reserve the estimated cost against daily and monthly limits | Only requests that will reach a provider spend money |
 | 7 | **provider** | Route through the alias's provider chain with circuit breakers and fallback | — |
 | 8 | **budget** (settle) | Replace the hold with the actual cost from reported usage | Usage is only known after the call |
-| 9 | **cache_store** | Store the redacted response if eligible | Failures here are logged and never fail the request |
-| 10 | **restore** | Put the original PII values back into the response | Last step before the caller sees the answer |
+| 9 | **cache_store** | Store the redacted response if eligible | Failures here are logged and never fail the request. A failed cache *lookup* is also skipped (`prahari_cache_errors_total`), and the request goes upstream |
+| 10 | **restore** | Put the original PII values back into the response content and tool-call arguments | Last step before the caller sees the answer |
 | 11 | finish | Metrics, async request log, live dashboard event | Off the critical path |
 
-Errors raised as `GatewayException` are rendered in the OpenAI error envelope (`{"error":{"message","type","code"}}`) with the right status and `Retry-After` where relevant. On any error the budget hold is released.
+Errors raised as `GatewayException` are rendered in the OpenAI error envelope (`{"error":{"message","type","param","code"}}`) with the right status and `Retry-After` where relevant. On an error before any output reached the caller, the budget hold is released; a stream that fails midway is settled with estimated tokens instead (see failure modes).
 
 ### Streaming
 
@@ -48,7 +48,7 @@ For `stream: true` the controller passes a `StreamSink` (`ServletStreamSink`) th
 
 1. `RoutingService.stream` opens the upstream stream **and pulls the first chunk** before returning. If the provider fails before its first token, the next provider is tried.
 2. Only then are the response headers committed (`sink.begin`).
-3. Each chunk's `delta.content` goes through a per-choice `StreamingRestorer` before it is written.
+3. Each chunk's `delta.content` goes through a per-choice `StreamingRestorer`, and streamed tool-call arguments through one restorer per (choice, tool index), before the chunk is written. Held-back text is flushed into the chunk that carries `finish_reason`.
 4. A failure after the first chunk is reported in-band as an SSE `error` event, followed by `[DONE]`.
 5. A client disconnect stops the upstream stream (try-with-resources) and is logged as `499 client_disconnected`; the generated tokens are still charged.
 
@@ -77,33 +77,45 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 
 ### Keys (`CacheKeys`)
 
-- **Scope** = hash of the model alias, every message except the last user message, and the parameters that change output (`temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `response_format`, `stop`, `seed`, penalties, `reasoning_effort`). A different system prompt or history can never produce a hit.
-- **Exact key** = hash of scope + the final user message with whitespace normalised.
+- **Scope** = hash of the model alias, every message except the last one (role, normalised content, `name`, tool calls, `tool_call_id`, `function_call`), the last message's `name`, and every parameter that changes output: `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `response_format`, `stop`, `seed`, `presence_penalty`, `frequency_penalty`, `reasoning_effort`, `logit_bias`, `verbosity`, `top_k`, `min_p`, `repetition_penalty`, `modalities`, `prediction`, `web_search_options`. A different system prompt or history can never produce a hit.
+- **Exact key** = hash of scope + the final user message with whitespace normalised (line endings unified, trailing spaces dropped, runs of inline spaces collapsed; leading indentation and line breaks kept, because they carry meaning in code).
 - Keys are computed on the **redacted** request.
 
 ### Eligibility
 
-Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools or functions, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, or the `no-store` header. The reason is recorded as the bypass reason.
+Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools, functions or `tool_choice`, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, the `no-store` header, or a policy with caching off. The cache is also bypassed when the PII mode is `ALLOW` or the policy masks only some types **and** a probe with all types still finds PII, so raw PII is never written to the cache. The reason is kept on the request context (`GatewayContext.cacheBypassReason`) for debugging; it is not written to the request log or headers, which show only the outcome `bypass`.
 
 ### Lookup (`ResponseCache.lookup`)
 
 1. Exact match on `(tenant_id, exact_hash)`, not expired.
-2. If the policy enables semantic caching: embed the final user message, fetch the 5 nearest entries in the same tenant and scope by cosine distance (pgvector HNSW).
-3. Walk candidates from best to worst. Stop at the first one below the policy's similarity threshold (default 0.90). Serve the first one whose **entity fingerprint** equals the request's.
-4. If a candidate was above the threshold but its fingerprint differed, the outcome is `guard_blocked`.
+2. If the policy enables semantic caching and the final user message fits the embedding model (at most 128 tokens; longer prompts would be silently truncated, so they are exact-only), embed it. A zero, NaN or infinite vector skips the semantic step.
+3. Fetch the 5 nearest entries in the same tenant, scope **and embedding model** (`embedding_model`, so MiniLM and hashing vectors are never compared) by cosine distance (pgvector HNSW). On pgvector 0.8 or newer the query first sets `hnsw.iterative_scan = relaxed_order`, so the index keeps scanning until enough rows pass the filters; a materialised CTE restores exact distance order.
+4. Walk candidates from best to worst. Stop at the first one below the policy's similarity threshold (default 0.90). Serve the first one whose **entity fingerprint** equals the request's **and** that the **content guard** accepts.
+5. If a candidate was above the threshold but failed either check, the outcome is `guard_blocked`.
 
 ### Entity guard (`EntityFingerprint`)
 
-Embeddings put "Transfer ₹500 to Ravi" and "Transfer ₹5000 to Ravi" almost on top of each other (0.996 cosine similarity with MiniLM). The fingerprint is a sorted list of the parts that change meaning:
+Embeddings put "Transfer ₹500 to Ravi" and "Transfer ₹5000 to Ravi" almost on top of each other (cosine similarity above 0.99 with MiniLM; the ₹500 vs ₹5000 refund pair measured 0.9965 locally). The fingerprint lists the parts that change meaning:
 
 - PII placeholders, URLs and emails;
 - numbers, normalised so that `5,000` equals `5000`;
+- currencies (`₹`, `rs`, `inr`, `rupees`, `$`, `usd`, ...), scale words (`hundred`, `thousand`, `lakh`, `crore`, `million`, `billion`, `percent`/`%`) and units right after a number (`days`, `kg`, `gb`, ...), bound to the number they qualify: `₹5 lakh` becomes `num:5:lakh:inr`, so "5 lakh" and "5 crore" differ, and "₹500" equals "500 rupees";
 - tokens mixing letters and digits (order IDs, plan codes);
-- negations (`not`, `no`, `never`, `without`, any `n't`);
+- negations (`not`, `no`, `never`, `none`, `without`, `cannot`, any `n't`);
+- polar words such as `enable`/`disable`, `credit`/`debit`, `buy`/`sell`, `above`/`below`, with their inflections;
 - month, weekday and relative-day words;
-- likely proper nouns: capitalised words that are not at the start of a sentence and not in a small list of common words.
+- acronyms (all-caps words such as `UPI`, `KYC`) and likely proper nouns: capitalised words that are not at the start of a sentence and not in a list of common words.
 
-Known gaps: lowercase names, antonyms ("increase" vs "decrease"), and units without numbers are not captured. The similarity threshold is the second line of defence.
+Parts are grouped by kind and keep their order **within** a kind ("from Ravi to Amit" differs from "from Amit to Ravi"), but not across kinds ("pay Meera on Saturday" equals "on Saturday pay Meera").
+
+### Content guard (`ContentGuard`)
+
+When fingerprints are equal, `ContentGuard.conflicts` makes two more checks on ordinary words:
+
+- **Swapped modifier.** A content word shared by both prompts whose neighbour differs ("shipping policy" vs "return policy", "landlord Ravi" vs "landlord Amit").
+- **Echoed name.** The cached answer names someone (a capitalised word mid-sentence) who appears in the cached prompt but not in the new one, so a "Dear Ravi Kumar, ..." answer is never served to a request about someone else.
+
+Known gaps: lowercase names and meaning carried by unpaired words (the held-out eval's one false hit is "Mark the invoice as paid" vs "as unpaid"). The similarity threshold is the last line of defence. Measured rates are in `evals/results/cache-eval.md`.
 
 ### Storage
 
@@ -116,25 +128,29 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 | Type | Shape | Extra validation |
 |---|---|---|
 | Aadhaar | 12 digits, first digit 2–9, optional spaces or hyphens | Verhoeff checksum |
+| PAN inside a GSTIN | 15 characters: 2 digits, a PAN, an entity character (digit or letter), `Z`, a check character | PAN holder type and the GSTIN mod-36 check character; the whole GSTIN is masked as `PAN` |
 | PAN | 5 letters, 4 digits, 1 letter | 4th letter must be a valid holder type (P, C, H, F, A, T, B, L, J, G) |
 | Card | 13–19 digits with optional separators | Luhn checksum |
 | UPI | `handle@psp` | Not followed by a domain suffix (that is an email) |
 | IFSC | 4 letters, `0`, 6 alphanumerics | — |
-| Phone | Optional `+91`/`0`, starts 6–9, 10 digits | No digit immediately before or after |
+| Phone | Optional `+91`/`91`/`0`, starts 6–9, 10 digits | No digit or `+` immediately before, no digit after |
 | Email | Standard shape | — |
 
-Matches that overlap are resolved by length (longest wins), then by type order.
+Matching runs on a **folded** copy of the text of the same length: Unicode digits (for example Devanagari) become ASCII digits, non-breaking and other special spaces become spaces, Unicode dashes become `-`, and fullwidth characters become ASCII. Positions therefore stay valid in the original, and the original value is what gets masked.
+
+Matches that overlap are resolved by length (longest wins), then by type order, then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input).
 
 ### Redaction and restore (`RedactionSession`)
 
-- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`. The same value always maps to the same placeholder, so the model can still reason about it.
+- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
+- **Spoofing guard.** Before detection, any text that already looks like a placeholder (`[PHONE_1]` typed by the caller) gets a zero-width space after `[`, so it can never be restored into someone else's real value.
 - The placeholder-to-value map lives only in memory for the request. It is never logged or stored.
 - `restore` replaces known placeholders; unknown ones are left alone.
 - Counts per type are stored; values never are.
 
 ### Streaming restore (`StreamingRestorer`)
 
-A placeholder can be split across chunks (`"... [AAD"` then `"HAAR_1] ..."`). The restorer holds back any tail starting at the last `[` that could still become a placeholder (pattern `\[[A-Z]{0,7}(_\d{0,4})?$`, shorter than the longest placeholder). Everything before it is restored and emitted. The hold-back is at most 13 characters, and it is flushed when the choice finishes or the stream ends.
+A placeholder can be split across chunks (`"... [AAD"` then `"HAAR_1] ..."`). The restorer holds back any tail starting at the last `[` that could still become a placeholder (pattern `\[[A-Z]{0,7}(?:_\d{0,6})?$`, shorter than the longest placeholder, `[AADHAAR_999999]` at 16 characters). Everything before it is restored and emitted. The hold-back is at most 15 characters, and it is flushed when the choice finishes or the stream ends. A jqwik property test checks that every way of splitting a text gives the same output.
 
 ## 6. Budgets (`BudgetService`)
 
@@ -148,11 +164,11 @@ Reserve-then-settle, like a card authorization hold:
    RETURNING id
    ```
    No row returned means the budget is exhausted: `429 insufficient_quota`. Both periods are reserved in one transaction, so a failure on the month rolls back the day. A row in `budget_reservations` records the hold.
-2. **Settle.** Delete the reservation row; if it existed, subtract the hold and add the actual cost. Actual cost may exceed the hold slightly; it is still recorded.
+2. **Settle.** Delete the reservation row; if it existed, subtract the hold. Always add the actual cost, even if the sweeper already released the hold. Actual cost may exceed the hold slightly; it is still recorded. If settle fails, the answer is still returned and the hold is left for the sweeper.
 3. **Release.** Settle with zero on errors.
-4. **Sweep.** Every 5 minutes, holds older than 10 minutes are released (crash safety). Deleting the reservation row first makes settle and sweep mutually exclusive.
+4. **Sweep.** Every 5 minutes, holds older than 15 minutes are released (crash safety). 15 minutes is well above the longest request (streams are cut at 5 minutes). Deleting the reservation row first makes settle and sweep mutually exclusive for the hold.
 
-Limits are cached in memory for 30 seconds. Periods use the Asia/Kolkata calendar.
+Limits are cached in memory for 30 seconds. Periods use the Asia/Kolkata calendar. Removing a limit keeps the period row and its spend, so removing and re-adding a limit cannot reset a budget. Rotating a key carries today's and this month's spend over to the new key. A real model with no row in `model_pricing` is charged a default price (USD 1.00 in / 5.00 out per million tokens) and counted in `prahari_unpriced_model_lookups_total`, so a missing price never makes calls free.
 
 ## 7. Rate limiting (`RateLimiter`)
 
@@ -168,7 +184,7 @@ WHERE LEAST(:capacity, b.tokens + elapsed_seconds * :rate) >= :cost
 RETURNING tokens
 ```
 
-No row returned means rejected; a second query computes `Retry-After`. Buckets: `rpm:<key>`, `tpm:<key>`, `login:<ip>`, `demo-ip:<ip>`, and a global `demo-real-calls` bucket for the playground's real-provider quota.
+No row returned means rejected; a second query computes `Retry-After`. Buckets: `rpm:<key>`, `tpm:<key>` (charged `min(estimate, limit)`), `login:<ip>` (10/min), `login-fail:<email>` (5 failures/min, checked without charging and charged only on failure), `demo-ip:<ip>`, `demo-global` (120/min), and `demo-real-calls` for the playground's daily real-provider quota.
 
 ## 8. Resilience (`RoutingService`)
 
@@ -176,9 +192,13 @@ No row returned means rejected; a second query computes `Retry-After`. Buckets: 
 
 | Retryable (fall back) | Not retryable (return at once) |
 |---|---|
-| Connection failure, timeout, 408, 429, 5xx, open circuit | 400, 401, 403, 404, other 4xx, malformed stream chunk, in-stream error |
+| Connection failure, timeout (call, stream idle, stream maximum), 408, 429, 5xx, open circuit (skipped) | 400, 413, 422 and other 4xx not listed on the left |
+| 401, 402, 403 (`upstream_auth_failed`) and 404 (`upstream_not_found`): these mean Prahari's provider key, billing or model name is wrong, not the caller's request | |
+| Invalid JSON body (`bad_response`), invalid stream chunk (`bad_stream`), interrupted stream | |
+| In-band `{"error":...}` event in a 200 stream: classified by its `code`/`status` when that is an HTTP status, otherwise retryable (`stream_error`) | |
+| Any failure before the first stream chunk is forced retryable: nothing has reached the caller yet | |
 
-A non-retryable error does not count against the circuit breaker: the provider is healthy, the request was wrong. If every provider fails, the caller gets `503 all_providers_failed` with the last error.
+A non-retryable error does not count against the circuit breaker: the provider is healthy, the request was wrong. It is returned with the provider's 4xx status (or 502) and a generic message; upstream text and provider names stay in logs and attempts. If every provider fails, the caller gets `all_providers_failed`: `502` when the last failure was a provider-configuration fault (401–404), otherwise `503` with `Retry-After` when the last provider sent one.
 
 ### Circuit breaker settings
 
@@ -186,7 +206,7 @@ One breaker per provider name: count-based window of 20 calls, minimum 5 calls, 
 
 ### Timeouts
 
-Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-streaming calls and until response headers for streaming calls. There is no idle timeout between stream chunks yet.
+Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the whole call, including reading the body. Streaming calls: the stream is read on a separate virtual thread into a bounded queue (64 lines); the gateway waits at most 30 s between chunks (`prahari.timeouts.stream-idle`) and at most 5 minutes in total (`stream-max`), then fails with `timeout` or `stream_too_long`.
 
 ## 9. Observability
 
@@ -203,39 +223,50 @@ Connect timeout 3 s (shared JDK `HttpClient`). Request timeout 60 s for non-stre
 | `prahari_cost_inr_total`, `prahari_saved_inr_total` | `model` |
 | `prahari_fallbacks_total` | `from`, `to` |
 | `prahari_circuit_state` (gauge: 0 closed, 1 half-open, 2 open) | `provider` |
+| `prahari_cache_errors_total` | `stage` (`lookup`) |
+| `prahari_unpriced_model_lookups_total` | `provider`, `model` |
 | `prahari_request_logs_dropped_total` | — |
+| `prahari_request_logs_failed_total` | — |
 | `prahari_request_log_queue_size` (gauge) | — |
+| `prahari_live_events_dropped_total` | — |
+| `prahari_live_subscribers` (gauge) | — |
 
-**Request log.** `RequestLogWriter` puts entries in a bounded queue (10,000) and a virtual thread inserts them in batches of up to 200. A full queue drops entries and counts them. On shutdown the queue is drained.
+**Request log.** `RequestLogWriter` puts entries in a bounded queue (10,000) and a virtual thread inserts them in batches of up to 200. A full queue drops entries and counts them. If a batch fails, rows are retried one by one, so one bad row does not lose the batch; NUL characters are stripped first (PostgreSQL rejects them). Errors are logged by class and SQLState only, never row values. The writer stops after the web server (`SmartLifecycle` phase `DEFAULT_PHASE - 4096`) and drains the queue, so requests finished during graceful shutdown are still logged.
 
-**Live events.** `LiveEvents` pushes each finished request to the tenant's open dashboards over SSE. Failed subscribers are dropped.
+**Live events.** `LiveEvents` pushes a content-free summary of each finished request (no prompt, response, key ID or prefix) to the tenant's open dashboards over SSE. Each subscriber has its own bounded queue (64 events) and virtual thread, so a slow browser only loses its own events (`prahari_live_events_dropped_total`) and never slows requests. At most 20 streams per tenant (more get `429`). A keep-alive comment every 25 s detects dead connections; streams time out after 10 minutes and the browser reconnects. All streams are closed before the web server's graceful shutdown.
 
 **Logs.** The request ID is in the MDC. `LOG_FORMAT=ecs` switches to JSON. No prompt text or PII values are logged.
 
-**Probes.** `/livez` and `/readyz` are public on the main port; readiness includes the database. All actuator endpoints (health details, info, Prometheus) live on the internal management port.
+**Probes.** `/livez` and `/readyz` are public on the main port; readiness includes the database. All actuator endpoints (health details, info, Prometheus) live on the internal management port. Render's health check uses `/livez`, so a short database outage does not restart the instance and reload the embedding model.
 
 ## 10. Security model
 
 - **Gateway callers** use API keys: `pk_live_` + 8-char lookup ID + 32-char secret. Only `HMAC-SHA-256(pepper, key)` is stored. Verification is a prefix lookup plus `MessageDigest.isEqual`. The full key is shown once at creation.
-- **Dashboard users** get a JWT (HS256, 8 h) in an `httpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). State-changing admin calls need a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, so CSRF does not apply there.
+- **Gateway key cache.** Verified keys are cached for 15 s. Revoking a key or changing a policy evicts the cache at once on this instance (and again after the transaction commits); other instances catch up within 15 s.
+- **Dashboard users** get a JWT (HS256, 8 h) in an `httpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). The token carries a token version (`tv`); every request checks it against `users.token_version` and reads the user's current role and tenant from the database (cached 10 s). Logout and a password change bump the version, so every copy of the cookie stops working. Tokens without a version are rejected.
+- **CSRF.** Every state-changing call under `/api/v1`, **including login and demo sign-in**, needs a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, and `/api/v1/demo/**` is public and sessionless (no cookie authority to abuse), so CSRF is not applied there.
 - **Roles.** `VIEWER` (the public demo login) can read but not write; write endpoints require `OWNER` or `ADMIN`.
 - **Tenant isolation.** Every admin query filters by the tenant ID from the session; nothing takes a tenant ID from the client.
-- **Login protection.** 10 attempts per minute per IP; constant-time path for unknown emails.
+- **Login protection.** 10 attempts per minute per IP and 5 failed attempts per minute per account (across all IPs); constant-time path for unknown emails.
+- **Client IP.** Spring's forwarded-header support is off. `ClientIpResolver` takes the n-th `X-Forwarded-For` entry from the right (n = `prahari.network.trusted-proxy-hops`, default 1), so a client cannot spoof its IP by adding entries on the left. The value must match the real number of proxies: behind Vercel's rewrite to Render there may be one more hop, and a value that is too low makes every visitor share one per-IP bucket (check on the first deploy; see [DEPLOYMENT.md](DEPLOYMENT.md)).
 - **Input limits.** Body size (1 MB) and message count (200).
-- **Secrets** come only from environment variables; `.env` is git-ignored.
+- **Secrets** come only from environment variables; `.env` is git-ignored. At start-up `SecretsCheck` rejects a missing, published-default, `change-me`, shorter-than-32-byte, or reused (JWT secret equal to pepper) secret: it stops the app in production (`PRAHARI_SECURE_COOKIES=true`) and warns locally.
+- **Error messages** never echo upstream provider text, SQL or row values; the database driver's server-detail logging is off.
 - **Privacy by default.** Cache and logs hold redacted text; content is stored in logs only when the policy's `store_content` is on.
 
 ## 11. Failure modes
 
 | Failure | Behaviour |
 |---|---|
-| Database down | Authentication of uncached keys, rate limiting, cache and budgets fail; requests return `500 internal_error` with a request ID. `/readyz` reports not-ready because readiness includes the database, so the platform stops routing traffic. Keys verified in the last 30 s still authenticate, but later stages need the database. |
+| Database down | Authentication of uncached keys, rate limiting and budgets fail; requests return `500 internal_error` in the OpenAI envelope with an `x-prahari-request-id` header (errors during key lookup, which runs before the pipeline, are rendered by `GatewayExceptionHandler`'s catch-all). A failed cache lookup alone is skipped and the request continues upstream. `/readyz` reports not-ready because readiness includes the database (Render checks `/livez`, so it does not restart the instance). Keys verified in the last 15 s still authenticate, but later stages need the database. |
 | One provider down | Retryable errors fall back to the next provider; after enough failures the circuit opens and the provider is skipped for 15 s. |
-| All providers down | `503 all_providers_failed`, budget hold released. |
-| Provider fails mid-stream | In-band SSE error event, then `[DONE]`; no fallback (the caller already has partial output). |
+| All providers down | `503 all_providers_failed` (or `502` if the failures point to Prahari's provider configuration), budget hold released. |
+| Provider fails or stalls mid-stream | After 30 s without a chunk (or 5 minutes in total) the stream fails. In-band SSE error event, then `[DONE]`; no fallback (the caller already has partial output). Logged as 502; estimated tokens charged. |
 | Client disconnects mid-stream | Upstream stream closed; logged as `499 client_disconnected`; generated tokens charged. |
-| Crash with an open budget hold | The `budget_reservations` row remains; the sweeper releases it after 10 minutes. |
+| Crash with an open budget hold | The `budget_reservations` row remains; the sweeper releases it after 15 minutes. |
 | Request-log queue full | Entries dropped and counted in `prahari_request_logs_dropped_total`; requests are not slowed. |
 | Crash with queued logs | Queued entries are lost (accepted trade-off, ADR-0012). |
 | Cache write fails | Logged as a warning; the response is still returned. |
-| Embedding model missing at start | Falls back to hashing embeddings and logs a warning. |
+| Embedding model missing at start | Falls back to hashing embeddings and logs a warning. Vectors are tagged by model, so hashing vectors are never compared with MiniLM vectors. |
+| Embedder overloaded | Inference runs on 1–2 platform threads with a bounded queue (256) and a 10 s timeout; when full, the lookup fails fast and the request skips the cache. |
+| Many dashboards open, or a stalled browser | Per-subscriber bounded queues drop that subscriber's events only; the 21st stream for a tenant gets `429`. |

@@ -9,7 +9,14 @@ Budgets must hold under concurrency. A naive check-then-spend (read spent, compa
 
 ## Decision
 
-Use the card-authorization pattern. Before the call, reserve an estimated cost with one conditional `UPDATE ... SET reserved = reserved + :amount WHERE spent + reserved + :amount <= limit RETURNING id` per period. After the call, settle: release the hold and add the actual cost. On errors, release. Track open holds in `budget_reservations` so a sweeper can release holds left by crashed requests after 10 minutes.
+Use the card-authorization pattern. Before the call, reserve an estimated cost with one conditional `UPDATE ... SET reserved = reserved + :amount WHERE spent + reserved + :amount <= limit RETURNING id` per period. After the call, settle: release the hold and add the actual cost. On errors, release. Track open holds in `budget_reservations` so a sweeper can release holds left by crashed requests after 15 minutes (10 minutes before PR #15).
+
+### Update (2026-12, PR #15)
+
+- **Sweeper age 10 → 15 minutes.** Streams can now last up to 5 minutes, and 15 minutes leaves a wide margin, so a live request's hold is never released early.
+- **Settle after a sweep still charges.** Settle deletes the reservation row first; if the sweeper already released the hold, settle subtracts nothing but still adds the actual cost, so slow requests are never free.
+- **Removing a limit keeps spend**, so removing and re-adding a limit cannot reset a budget; **rotating a key carries spend over** to the new key.
+- **Unpriced real models are charged a default price** (USD 1.00 in / 5.00 out per million tokens) instead of zero.
 
 ## Consequences
 

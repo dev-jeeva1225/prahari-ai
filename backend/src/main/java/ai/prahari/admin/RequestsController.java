@@ -118,11 +118,18 @@ public class RequestsController {
         return new Page<>(rows, next);
     }
 
+    /**
+     * Looks a request up by its row id (UUID, used by the dashboard) or by the public
+     * {@code req_...} id that callers see in the {@code x-prahari-request-id} header.
+     */
     @GetMapping("/requests/{id}")
-    public RequestDetail detail(@AuthenticationPrincipal AdminPrincipal me, @PathVariable UUID id) {
+    public RequestDetail detail(@AuthenticationPrincipal AdminPrincipal me, @PathVariable String id) {
+        boolean publicId = id.startsWith("req_");
+        Object key = publicId ? id : UUID.fromString(id);
         return jdbc.sql("SELECT " + SUMMARY_COLUMNS + ", model, fallback_chain::text AS chain, stage_timings::text AS timings,"
-                        + " prompt_redacted, response_redacted, api_key_id FROM request_logs WHERE tenant_id = ? AND id = ?")
-                .params(me.tenantId(), id)
+                        + " prompt_redacted, response_redacted, api_key_id FROM request_logs WHERE tenant_id = ? AND "
+                        + (publicId ? "request_id" : "id") + " = ?")
+                .params(me.tenantId(), key)
                 .query((rs, i) -> new RequestDetail(summary(rs, i), rs.getString("model"),
                         mapper.readTree(rs.getString("chain")), mapper.readTree(rs.getString("timings")),
                         rs.getString("prompt_redacted"), rs.getString("response_redacted"),

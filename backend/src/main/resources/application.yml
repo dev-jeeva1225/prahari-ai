@@ -82,7 +82,7 @@ logging:
 prahari:
   max-request-bytes: 1048576
   max-messages: 200
-  # Upstream provider limits. stream-max must stay below the 10-minute budget-hold sweeper.
+  # Upstream provider limits. stream-max must stay below the 15-minute budget-hold sweeper (BudgetService.STALE_AFTER).
   timeouts:
     provider: 60s       # whole non-streaming call, or until stream headers arrive
     stream-idle: 30s    # longest silence allowed inside a stream

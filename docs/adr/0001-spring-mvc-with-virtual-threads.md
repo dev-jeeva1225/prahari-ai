@@ -11,12 +11,16 @@ The gateway spends most of its time waiting: on PostgreSQL, on embeddings, and a
 
 Use Spring MVC with Java 21 virtual threads (`spring.threads.virtual.enabled=true`). Code is plain blocking Java: JDBC calls, `HttpClient.send`, and a pull-based `ProviderStream.next()`. Each request gets a cheap virtual thread, and blocking unmounts it from its carrier thread.
 
+### Update (2026-12, PR #15)
+
+ONNX embedding inference and tokenization are native calls, so a virtual thread running them pins its carrier; on a fractional-CPU host that stalled other requests. `LocalOnnxEmbeddingProvider` now runs them on 1–2 platform threads with a bounded queue (256) and a 10 s timeout; the request's virtual thread waits on a future and unmounts. The Docker image also sets `-Djdk.virtualThreadScheduler.parallelism=4`, so one pinned carrier cannot stall every request.
+
 ## Consequences
 
 - Code reads top to bottom. The pipeline in `GatewayService.handle` is one method with ordinary try/catch, which is easy to debug and explain.
 - Stack traces and MDC logging work normally.
 - JDBC (not R2DBC) is fine, and pgvector works through plain SQL.
-- Risk: pinning. A virtual thread blocked inside a `synchronized` block pins its carrier. The code avoids `synchronized` on hot paths; Java 24+ removes most pinning cases anyway.
+- Risk: pinning. A virtual thread blocked inside a `synchronized` block, or inside native (JNI) code, pins its carrier. The code avoids `synchronized` on hot paths, and ONNX inference runs on a small platform-thread pool (see the update above). Java 24+ removes the `synchronized` case.
 - The JDBC pool (Hikari) is still the real concurrency limit for database work.
 
 ## Alternatives considered

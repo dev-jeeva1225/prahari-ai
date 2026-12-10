@@ -92,7 +92,9 @@ public class DemoController {
         rateLimiter.tryAcquire("demo-ip:" + clientIp.resolve(request), perMinute, 1)
                 .or(() -> rateLimiter.tryAcquire("demo-global", GLOBAL_PER_MINUTE, 1))
                 .ifPresent(wait -> {
-                    throw GatewayException.rateLimited(wait);
+                    // Visitors have no API key, so the generic "for this API key" message would confuse them.
+                    throw new GatewayException(429, "rate_limit_error", "rate_limit_exceeded",
+                            "Too many demo runs right now. Try again in " + Math.max(1, wait.toSeconds()) + "s.", wait);
                 });
     }
 }

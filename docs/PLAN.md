@@ -5,6 +5,33 @@
 
 Status: Draft v1 · Owner: Jeevan Allu · Date: 2026-12-10
 
+> **Status vs plan (updated 2026-12-11, as of PR #16).** This is the original plan and is kept as written. The built system differs in the places listed below; [ARCHITECTURE.md](ARCHITECTURE.md) and the ADRs describe what exists.
+>
+> - **Pipeline stages** are private methods of `GatewayService` (`validate`, `enforceRateLimits`, `redact`, `lookupCache`, `reserveBudget`, ...), each timed with `ctx.time(...)`, not one class per stage.
+> - **CI** (`.github/workflows/ci.yml`) runs backend build and tests with a JaCoCo *report* (no coverage gate), frontend type check, lint, tests and build, the example chatbot's tests and build, a Docker image build, and gitleaks. There is no SDK-compatibility job and evals do not run in CI: they run by hand (`PRAHARI_EVALS=true`) and their reports are committed in `evals/results/`.
+> - **keepalive.yml** pings `/livez` (not `/actuator/health`), and only when the `BACKEND_URL` repository variable is set.
+> - **Health and metrics:** `/livez` and `/readyz` are public on the main port; all actuator endpoints, including health, are on the internal management port 9091.
+> - **Frontend tooling:** oxlint is used instead of ESLint and Prettier. There are no Playwright end-to-end tests; frontend tests use Vitest and Testing Library.
+> - **Error envelope** also includes `param`: `{"error":{"message","type","param","code"}}`.
+> - **Targets vs measured** (k6 on one laptop with the simulated provider, `loadtest/results/local-2026-12-10.md`, measured before PR #15): throughput was 218 req/s average (target ≥ 300). Gateway overhead p95 was 32 ms on exact hits and 207 ms (p50 61 ms) on cache misses with semantic lookup, from a small sample of 32 misses (target ≤ 40 ms). Neither throughput nor miss-overhead target was met on that laptop; the per-stage means point at the database-bound stages (cache lookup 10.4 ms, rate limit 9.7 ms).
+> - **Rate limiting** is a hand-written SQL token bucket in Postgres (one atomic upsert per check, ADR-0006), not Bucket4j.
+> - **Provider errors and timeouts:** 401/402/403/404 from a provider are retryable configuration faults (fallback, then `502` if the chain ends on one); 408, 429, 5xx, timeouts and connection errors are retryable; other 4xx return at once. Timeouts are connect 3 s, whole call 60 s, stream idle 30 s and stream total 5 min. There is no bulkhead or Resilience4j time limiter.
+> - **Not built:** Cloudflare Turnstile, OpenTelemetry/Jaeger tracing, the Gemini embedding option, `providers`/`model_routes` tables (routes live in `application.yml`), a separate `/app/budgets` page (budgets are on the Keys page), generated OpenAPI client types, react-hook-form and shadcn/ui (custom primitives in `frontend/src/components/ui`), Playwright end-to-end tests, and `CHANGELOG.md`. Mockito is used in only one test (`ResponseCacheTest`); the rest use real objects and a real Postgres. Tests run on JUnit Jupiter 6, not JUnit 5.
+> - **Admin API** differs from the sketch in section 8:
+>
+>   | Plan | Built |
+>   |---|---|
+>   | `DELETE /api/v1/keys/{id}` | `POST /api/v1/keys/{id}/revoke` |
+>   | `/keys/{id}/budgets` | `PUT /api/v1/keys/{id}/budget` |
+>   | (not planned) | `POST /api/v1/keys/{id}/rotate`, `PUT /api/v1/keys/{id}/policy`, `PUT /api/v1/policies/{id}`, `GET /api/v1/auth/csrf` |
+>   | playground `real=true` | the chosen model alias decides simulated vs real |
+>
+> - **Response headers (FR-15)** are a superset of the plan: `x-prahari-cache` (`miss`, `exact`, `semantic`, `guard_blocked`, `bypass`), `x-prahari-cache-similarity`, `x-prahari-redactions`, `x-prahari-redaction-types`, `x-prahari-provider`, `x-prahari-fallbacks`, `x-prahari-cost-inr`, `x-prahari-request-id`.
+> - **Metrics:** stage timings are `prahari_stage_duration_ms` (milliseconds, not seconds); `prahari_fallbacks_total` has no `reason` tag. See ARCHITECTURE.md for the full list.
+> - **API key format:** `pk_live_` + an 8-character lookup id (the stored 16-character prefix) + a 32-character base62 secret; only an HMAC-SHA-256 of the whole key is stored.
+> - **Local stack:** `docker compose -f deploy/docker-compose.yml up` starts only Postgres; the app needs `--profile app` (and `--profile observability` for Prometheus and Grafana).
+> - **Evals** (`evals/results/`): the cache set has 342 labelled pairs plus 36 held-out pairs (plan: ~300); the shipped threshold 0.90 was chosen from the sweep. The PII set has 554 entities plus 110 look-alikes (plan: ~500 strings).
+
 ---
 
 ## 1. Problem

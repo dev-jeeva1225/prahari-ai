@@ -344,6 +344,24 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void databaseErrorDuringKeyLookupStillReturnsTheOpenAiEnvelope() throws Exception {
+        // A fresh key is not in the principal cache yet, so authentication must hit the database.
+        String key = key().plaintext();
+        jdbc.sql("ALTER TABLE api_keys RENAME TO api_keys_offline").update();
+        try {
+            var r = chat(key, userMessage("db down " + UUID.randomUUID(), false));
+            assertThat(r.statusCode()).isEqualTo(500);
+            assertThat(r.headers().firstValue("x-prahari-request-id")).isPresent();
+            JsonNode error = json(r).get("error");
+            assertThat(error.get("code").stringValue()).isEqualTo("internal_error");
+            assertThat(error.get("type").stringValue()).isEqualTo("server_error");
+            assertThat(r.body()).doesNotContain("api_keys").doesNotContain("SQL");
+        } finally {
+            jdbc.sql("ALTER TABLE api_keys_offline RENAME TO api_keys").update();
+        }
+    }
+
+    @Test
     void allowModeNeverWritesRawPiiToTheCache() throws Exception {
         String key = key(policy(Policy.PiiMode.ALLOW, 1000), null).plaintext();
         String body = userMessage("Aadhaar " + AADHAAR + " status " + UUID.randomUUID(), false);

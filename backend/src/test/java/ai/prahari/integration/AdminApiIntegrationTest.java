@@ -288,6 +288,15 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
 
         Session admin = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
         assertThat(admin.get("/api/v1/requests/" + logId).statusCode()).isEqualTo(200);
+
+        // The public request id from x-prahari-request-id resolves too (deep links from client apps),
+        // with the same tenant isolation.
+        String publicId = r.headers().firstValue("x-prahari-request-id").orElseThrow();
+        var byPublicId = admin.get("/api/v1/requests/" + publicId);
+        assertThat(byPublicId.statusCode()).isEqualTo(200);
+        assertThat(json(byPublicId).at("/summary/id").stringValue()).isEqualTo(logId.toString());
+        assertThat(other.get("/api/v1/requests/" + publicId).statusCode()).isEqualTo(404);
+        assertThat(admin.get("/api/v1/requests/not-an-id").statusCode()).isEqualTo(400);
     }
 
     @Test
