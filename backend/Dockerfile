@@ -39,10 +39,21 @@ COPY --from=build --chown=prahari:prahari /extracted/spring-boot-loader/ ./
 COPY --from=build --chown=prahari:prahari /extracted/snapshot-dependencies/ ./
 COPY --from=build --chown=prahari:prahari /extracted/application/ ./
 
+# Render free tier: 512 MB for the whole process, heap and native memory together.
+# Measured in a 512 MB / 0.5 CPU container (60 demo scenario runs):
+#   old flags (Serial GC, 60% heap): ~450 MB anonymous RSS after load; the heap stays at its startup
+#     peak (~290 MB committed) although only ~35 MB is live.
+#   these flags: ~355-380 MB after load. G1's periodic collection hands the startup peak back to
+#     the OS (heap shrinks to ~60 MB committed).
+# The startup peak is the embedding model, read into the heap as one ~90 MB array: a heap
+# below ~280 MB fails at startup with OutOfMemoryError, so keep 60%.
+# C1-only JIT and two malloc arenas cut native overhead. Several virtual-thread carriers keep
+# a pinned native call (ONNX embedding) from stalling every request on a fractional CPU.
 ENV PORT=8080 \
     PRAHARI_EMBEDDING_MODEL_DIR=/app/models/all-MiniLM-L6-v2 \
     PRAHARI_EMBEDDING_CACHE_DIR=/tmp/prahari-onnx \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError"
+    MALLOC_ARENA_MAX=2 \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseG1GC -XX:G1PeriodicGCInterval=30000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:ParallelGCThreads=1 -XX:ConcGCThreads=1 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m -XX:TieredStopAtLevel=1 -Xss512k -XX:+ExitOnOutOfMemoryError -Djdk.virtualThreadScheduler.parallelism=4"
 
 USER prahari
 EXPOSE 8080
