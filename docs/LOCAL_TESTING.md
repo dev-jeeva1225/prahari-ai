@@ -1,17 +1,24 @@
 # Run and test Prahari AI locally, end to end
 
-A handover runbook: set up a laptop, start every part, then walk through each feature in the UI with the expected result. It takes about 30 minutes the first time.
+A hands-on runbook. You start every part of the system on one laptop, then walk through every use case the way a real user, customer and admin would, with the exact expected result for each step. Tick the checklist at the end as you go.
 
-What runs locally:
+- First time: about 60–75 minutes (setup 15, tests 45–60).
+- Later runs: start from [Part B](#part-b-start-everything).
+- Not deployed anywhere: everything here runs on `localhost`.
+
+## What runs locally
 
 | Part | URL | Role |
 |---|---|---|
-| Postgres + pgvector | `localhost:5432` (Docker) | Data, cache vectors, logs |
-| Prahari backend | http://localhost:8080 | The gateway and admin API |
-| Prahari dashboard | http://localhost:5173 | Landing page, public demo, admin dashboard |
-| PaySetu chatbot | http://localhost:5174 | Example customer app that calls the gateway |
+| Postgres 16 + pgvector | `localhost:5432` (Docker) | All data: keys, policies, budgets, rate-limit buckets, cache vectors, request logs |
+| Prahari backend | http://localhost:8080 | The gateway (`/v1/**`) and the dashboard API (`/api/v1/**`) |
+| Backend metrics | http://localhost:9091/actuator/prometheus | Internal management port, never exposed publicly |
+| Prahari dashboard | http://localhost:5173 | Landing page, public live demo, docs, admin dashboard |
+| PaySetu chatbot | http://localhost:5174 | Example customer app (a fictional payments company) that calls the gateway |
 
-Answers come from the built-in **simulated AI** unless Gemini or Groq keys are configured. Everything else (masking, cache, guard, budgets, limits, failover, dashboard) is real.
+Answers come from the built-in **simulated AI providers** unless Gemini or Groq keys are configured. Everything else is real: masking, cache, guard, budgets, rate limits, failover, logging and the dashboard.
+
+**Use made-up data only.** The sample Aadhaar `2345 6789 0124` and PAN `ABCPE1234F` below are synthetic.
 
 ---
 
@@ -22,30 +29,33 @@ Answers come from the built-in **simulated AI** unless Gemini or Groq keys are c
 ```bash
 docker --version   # Docker Desktop installed and running (whale icon in the menu bar)
 java -version      # must say 21
-node -v            # 22 or newer
+node -v            # 22 or newer (Vite 8 needs ^20.19 or >=22.12)
+git --version
 ```
 
-**A2. Go to the project and update it:**
+**A2. Get the latest code:**
 
 ```bash
 cd prahari-ai
 git switch main && git pull --ff-only
 ```
 
-**A3. Create the settings file** (skip if `.env` already exists):
+**A3. Create the backend settings file** (skip if `.env` already exists):
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and set these two lines; leave the rest as is:
+Open `.env` in an editor and set:
 
 ```
 PRAHARI_ADMIN_EMAIL=admin@prahari.local
 PRAHARI_ADMIN_PASSWORD=Admin-Pass-2026
 ```
 
-The password needs at least 12 characters. These values are your dashboard login. `.env` is git-ignored; never commit it.
+- The password needs 12 to 72 characters. These two values are your dashboard login.
+- Leave the `change-me` secrets as they are for local runs. The backend logs a warning about development secrets; that is expected locally. In production it refuses to start with them.
+- `.env` is git-ignored. Never commit it or paste it anywhere.
 
 **A4. Download the embedding model** (about 90 MB, once):
 
@@ -53,7 +63,7 @@ The password needs at least 12 characters. These values are your dashboard login
 ./scripts/fetch-embedding-model.sh
 ```
 
-**A5. Install the frontend packages** (once):
+**A5. Install the frontend packages** (once, and again after `package.json` changes):
 
 ```bash
 (cd frontend && npm install)
@@ -64,7 +74,7 @@ The password needs at least 12 characters. These values are your dashboard login
 
 ## Part B: Start everything
 
-Use four terminal tabs.
+Use four terminal tabs, all starting in the `prahari-ai` folder.
 
 **B1. Tab 1: database, and free the ports**
 
@@ -81,7 +91,15 @@ set -a; source ../.env; set +a
 ./mvnw spring-boot:run
 ```
 
-Wait for `Started PrahariGatewayApplication`. Keep the tab open.
+Wait for `Started PrahariGatewayApplication`. Keep the tab open. On a new database, Flyway applies migrations V1 to V5 first. On an older database it applies only the missing ones; your data is kept.
+
+Look for these log lines:
+
+| Log line | Meaning |
+|---|---|
+| `Development secrets in use` (WARN) | Expected locally |
+| `local ONNX all-MiniLM-L6-v2` | Semantic cache uses the real model. Good |
+| `falling back to hashing embeddings` (WARN) | Model files missing: run A4 and restart. The backend still works, but the semantic cache is much weaker |
 
 **B3. Tab 2: dashboard**
 
@@ -89,167 +107,243 @@ Wait for `Started PrahariGatewayApplication`. Keep the tab open.
 cd frontend && npm run dev
 ```
 
-**B4. Tab 3: chatbot.** Start it in Test 4; it needs an API key first.
+**B4. Tab 3: chatbot.** Start it in Test 5; it needs an API key first.
 
-**B5. Tab 4: health check**
+**B5. Tab 4: smoke checks**
 
 ```bash
-curl -s localhost:8080/readyz
+curl -s localhost:8080/livez          # {"status":"UP"}  the process is alive
+curl -s localhost:8080/readyz         # {"status":"UP"}  alive and the database answers
+curl -s localhost:9091/actuator/prometheus | grep -c '^prahari_'   # a number > 0: metrics work
 ```
 
-Expected: `{"status":"UP"}`.
+Open http://localhost:8080/api/v1/docs: Swagger UI lists the dashboard API.
 
 ---
 
-## Part C: Test checklist
+## Part C: End-to-end test journeys
 
-### Test 1: Public website
+The journeys build on each other, so run them in order. Each step gives **Do** and **Expected**.
 
-1. Open http://localhost:5173. The landing page loads.
-2. Click **Docs**. Quickstart code for Python, Node, Java and curl, plus header and error tables.
-3. Toggle dark mode. The whole site switches theme.
+### Test 1: Public website (visitor)
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | Open http://localhost:5173 | Landing page: hero with an animated request (an Aadhaar number becomes `[AADHAAR_1]`, then a cache-hit badge), measured-results strip, problem cards, code tabs, feature grid |
+| 2 | Hover cards and buttons | Cards lift; button arrows nudge right |
+| 3 | Code block: switch Python / Node.js / curl, click **Copy** | Tabs switch; "Copied" feedback; long lines scroll sideways instead of being cut off |
+| 4 | Click the theme toggle (sun/moon) | Whole site switches between light and dark; reload keeps your choice |
+| 5 | Click **Docs** | Sticky "On this page" sidebar highlights the section you read; quickstart, headers table, errors table (400, 401, 403, 404, 413, 429, 502, 503) |
+| 6 | Open http://localhost:5173/does-not-exist | Friendly 404 page with links home |
+| 7 | Narrow the window to phone width (or browser dev tools, 390 px) | Nothing overflows; header stays on one line |
 
 ### Test 2: Public live demo (no login)
 
-Open http://localhost:5173/demo, pick each scenario and click **Run scenario**.
+Open http://localhost:5173/demo. Pick each scenario tile and click **Run scenario**.
 
 | Scenario | Expected |
 |---|---|
-| Cache | 5 steps: `miss`, `exact`, `semantic`, `miss`, `guard_blocked` (the ₹5000 question is not served the ₹500 answer) |
-| PII | "Provider received" shows placeholders such as `[AADHAAR_1]`; "User received" shows the real values restored |
-| Outage | The primary provider fails and the backup answers; after 5 failures the circuit opens and the last request skips the broken provider |
+| **Cache that knows ₹500 from ₹5000** | 5 steps on a timeline: `miss` → `exact` → `semantic` (similarity shown) → `miss` → `guard_blocked`. The ₹5000 question is **not** served the ₹500 answer, although the wording is almost identical |
+| **Personal data never leaves** | Four panels: "1. User sent" shows the real Aadhaar/PAN; "2. Provider received" shows `[AADHAAR_1]`, `[PAN_1]`; "4. User received" shows the real values restored |
+| **Survive a provider outage** | The primary provider fails and the backup answers. After repeated failures the circuit opens and later requests skip the broken provider at once |
 
-### Test 3: Admin login
+Then click **Run again** about 7 times within a minute: the demo shows "Too many demo runs right now. Try again in Ns." (per-visitor limit: 6 scenario runs per minute). Wait a minute before continuing.
 
-1. Open http://localhost:5173/login.
-2. Sign in with the email and password from A3. You land on **Overview**.
+### Test 3: Sign-in and access control
 
-### Test 4: Create an API key and start the chatbot
-
-1. Sidebar **Keys**, then **Create key**.
-2. Name `paysetu-bot`, policy `default`, daily limit `20`, monthly limit `200`. Create.
-3. Copy the `pk_live_...` value. It is shown only once.
-4. Tab 3:
-
-   ```bash
-   cd examples/paysetu-support
-   cp .env.example .env.local
-   ```
-
-   Paste the key after `PRAHARI_API_KEY=` in `.env.local` and save. Then:
-
-   ```bash
-   npm run dev
-   ```
-
-5. Open http://localhost:5174.
-
-### Test 5: The chatbot, as a customer
-
-Keep **what Prahari did** turned on. Click **New chat** between steps: the cache is shared across customers on the first message of a conversation.
-
-| # | Do | Expected in the side panel |
+| # | Do | Expected |
 |---|---|---|
-| a | **Common question** ("How do I reset my UPI PIN?") | **New question**, roughly 700-900 ms, a small ₹ cost |
-| b | New chat, same question | **Answered from cache**, about 20 ms, ₹0 |
-| c | New chat, **Same meaning** | **Answered from cache (same meaning)** with a similarity score |
-| d | New chat, **Personal details** | **Masked Aadhaar, PAN**; the reply shows your real values |
-| e | New chat, **Amount ₹500**; new chat, **Amount ₹5,000** | For ₹5,000: **Cache refused: details differ**, similarity about 0.99 |
-| f | A follow-up in the same chat | The conversation continues |
-| g | **Open in Prahari dashboard** on any message | That exact request opens in the dashboard |
+| 1 | Open http://localhost:5173/login, click **Continue as demo viewer (read-only)** | Dashboard opens; amber "Read-only demo" banner; Overview shows the demo traffic from Test 2 |
+| 2 | Visit **Keys** and **Policies** | Everything is visible, but create, edit, rotate, revoke and purge actions are hidden |
+| 3 | Sign out (icon at the bottom of the sidebar) | Back on the landing page |
+| 4 | On /login, enter the admin email with a wrong password, **six times** | Attempts 1–5: "Invalid email or password." Attempt 6: "Too many sign-in attempts. Try again in a minute." The limit is per account, so changing networks does not help an attacker |
+| 5 | Wait one minute, then sign in with the real admin email and password | You land on **Overview** with full rights (no read-only banner) |
 
-The counters at the top of the panel (messages, from cache, PII masked, AI cost) go up as you chat.
+### Test 4: Create an API key
 
-### Test 6: The dashboard, as an admin
+1. Sidebar **API keys & budgets** → **Create key**.
+2. Name `paysetu-bot`, policy `default`, daily limit `20`, monthly limit `200`, then create.
+3. A dialog shows the full `pk_live_...` key **once**. Click the copy button, then **I have saved it**.
+4. Expected: a toast confirms the key; the new key row shows its prefix, a green status dot and empty **Today** / **This month** budget bars. Reloading never shows the full key again.
 
-1. **Overview**: requests, cache hit rate, ₹ spent and saved, charts. Put the chatbot next to it and send a message: it appears in the live feed within a second.
-2. **Requests**: filter by cache `exact`; use **Load more** if shown.
-3. Open the **Personal details** request:
-   - the stage waterfall shows the time per pipeline step and the gateway overhead;
-   - the prompt is stored redacted (`[AADHAAR_1]`): raw values are never saved;
-   - the provider attempts are listed.
+### Test 5: The PaySetu chatbot, as a customer
+
+Start the chatbot in Tab 3:
+
+```bash
+cd examples/paysetu-support
+cp .env.example .env.local
+```
+
+Paste the key after `PRAHARI_API_KEY=` in `.env.local`, save, then:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5174 and keep **What Prahari did** visible. The cache is shared across customers, so click **New chat** between steps when told to.
+
+| # | Do | Expected in the reply and the side panel |
+|---|---|---|
+| a | Click the **Common question** card ("How do I reset my UPI PIN?") | A helpful answer; tag **New question**; latency of several hundred ms; a small ₹ cost |
+| b | **New chat**, same question again | **Answered from cache**, about 10–30 ms, ₹0 |
+| c | **New chat**, **Same meaning** ("What are the steps to reset my UPI PIN?") | **Answered from cache (same meaning)** with a similarity score such as 0.96 |
+| d | **New chat**, **Personal details** | Panel: **Masked Aadhaar** and PAN (shield step). The reply shows *your* real values: Prahari restored them after the AI saw only placeholders |
+| e | **New chat**, **Amount ₹500**. Then **New chat**, **Amount ₹5,000** | The ₹5,000 answer is **Cache refused: details differ**, with a very high similarity (about 0.99): same wording, different amount, so the cached answer is not reused |
+| f | Ask a follow-up in the same chat | The conversation continues with context |
+| g | Click **Open in Prahari dashboard** on any message | The dashboard opens that exact request (signs you in first if needed) |
+| h | Toggle the chatbot's theme; narrow the window to phone width | Dark mode works; on mobile the panel opens as a sheet from the bottom |
+
+The panel counters (**Messages**, **Cached**, **Masked**, **AI cost**) rise as you chat.
+
+### Test 6: Watch it all in the dashboard (admin)
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | Put the dashboard **Overview** next to the chatbot; send a chatbot message | The **Live** feed shows the request within a second, with its cache badge; stat tiles and charts update on refresh |
+| 2 | Switch the time range (Last hour / 24 hours / 7 days) | Tiles and charts follow the range |
+| 3 | **Requests**: filter cache = `exact`, then status, then model; **Clear filters** | The table follows each filter; rows are clickable; **Load more** appears when there are many |
+| 4 | Open the **Personal details** request | Header with request id (**Copy ID**), status and cache badges; stage bars show where time went (PII redaction, cache lookup, provider call…); provider attempts timeline |
+| 5 | Look at **Content** on that request | "Content storage disabled by policy." The local admin shares the demo tenant, whose `default` policy does not store content |
+| 6 | **Policies** → **Edit** `default` → turn on **Store redacted prompts and responses in the request log** → save. Send **Personal details** again in a new chatbot chat and open that request | **Content** now shows the prompt with highlighted `[AADHAAR_1]` / `[PAN_1]` chips: only redacted text is ever stored |
+
+Keep **Store redacted content** on for the next tests.
 
 ### Test 7: Playground
 
-Sidebar **Playground**. Send a message that contains a phone number. The result shows what the provider saw next to what the user saw, with cache badge, latency and cost. Send it again for a cache hit.
+Sidebar **Playground**.
 
-### Test 8: Policy blocks PII
+| # | Do | Expected |
+|---|---|---|
+| 1 | Type `Call me on 9876543210 about my refund` and press ⌘/Ctrl+Enter | Result card: **what the provider saw** (`[PHONE_1]`) next to **what you received** (the real number); badges for cache, latency, cost, redactions |
+| 2 | Send it again | Cache hit, ₹0 |
+| 3 | Turn on **Bypass cache** and send again | Always goes to the provider |
+| 4 | Send `My number is 919876543210` (country code without `+`) | Still masked as a phone number |
 
-1. **Policies**, edit `default`, set PII mode to **BLOCK**, save. Changes apply immediately.
-2. Chatbot, new chat, **Personal details**: a friendly message asks you to remove personal details.
-3. Set `default` back to **REDACT** and save.
-4. The **Audit trail** on the same page lists both changes with your email.
+### Test 8: Policies: BLOCK, ALLOW and cache purge
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | **Edit** `default`: PII mode **Block**, save | Toast confirms; the change applies immediately |
+| 2 | Chatbot, new chat, **Personal details** | "For your safety, please remove personal details such as Aadhaar or card numbers and ask again." Nothing reached the AI |
+| 3 | **Edit** `default`: PII mode **Allow**, save. Chatbot, new chat, **Personal details**, twice | Answers work, but the second is **not** a cache hit: with ALLOW, raw personal data reaches the provider, so Prahari refuses to cache it |
+| 4 | Open that request in **Requests** | Stored content shows `[AADHAAR]` / `[PAN]` masks: even in ALLOW mode, raw values are never written to the database |
+| 5 | Set PII mode back to **Redact**, save | Normal behaviour again |
+| 6 | **Purge cache** → confirm. Ask the **Common question** in a new chat | "Purged N cache entries"; the question is a **New question** again |
+| 7 | Scroll to **Audit trail** | Every change above, with your email and time |
 
 ### Test 9: Rate limit
 
-1. Edit `default`: **Requests per minute** = `2`, save.
-2. In the chatbot, send three different questions quickly. The third answer is "Lots of questions right now…".
-3. Set it back to `120`.
+1. **Edit** `default`: **Requests per minute** = `2`, save.
+2. Chatbot: send three *different* questions quickly. The third gets "Lots of questions right now. Please wait a few seconds and try again."
+3. Set it back to `120`, save.
 
 ### Test 10: Budget
 
-1. **Keys**, `paysetu-bot`, **Budget**: daily limit `0.10`, save.
-2. Ask 2-3 new questions (repeats are cache hits and cost nothing). The chatbot answers that it "has reached its usage budget".
-3. The key's **Today** bar shows the budget as used.
-4. Set the daily limit back to `20`.
+1. **API keys & budgets** → `paysetu-bot` → **Budget**: daily limit `0.01`, save.
+2. Chatbot: ask new questions (repeats are cache hits and cost nothing). Within a few questions it answers "Our assistant has reached its usage budget for now. Please try again later."
+3. The key's **Today** bar is full and turns amber and then rose as it fills.
+4. Set the daily limit back to `20`, save. The chatbot answers again.
 
-### Test 11: Revoke a key
+### Test 11: Rotate and revoke keys
 
-1. **Keys**, **Revoke** `paysetu-bot`, confirm.
-2. Any chatbot message now says the assistant "is not configured correctly".
-3. To continue: create a new key, paste it into `.env.local`, restart Tab 3.
+| # | Do | Expected |
+|---|---|---|
+| 1 | **Rotate** `paysetu-bot` | A new key is shown once; the old key is revoked immediately; today's spend carries over to the new key, so the budget bar is unchanged |
+| 2 | Chatbot, any message, still using the old key | "The assistant is not configured correctly. Please contact support." |
+| 3 | Paste the new key into `.env.local`, restart Tab 3 | The chatbot works again |
+| 4 | **Revoke** the new key → confirm | The chatbot shows the "not configured" message on the next message. To continue, create a fresh key and update `.env.local` |
 
-### Test 12: Read-only demo viewer
+### Test 12: Call the gateway directly (developer view)
 
-1. **Sign out**, then **Continue as demo viewer (read-only)** on the login page.
-2. Every page is visible, but create, edit and revoke actions are hidden.
+Create a key on the Keys page, then:
 
-### Test 13: API docs and a direct API call
+```bash
+export PRAHARI_KEY='paste-your-pk_live-key-here'
+H=(-H "Authorization: Bearer $PRAHARI_KEY" -H "Content-Type: application/json")
+U=localhost:8080/v1/chat/completions
+```
 
-1. Open http://localhost:8080/api/v1/docs (Swagger UI).
-2. Call the gateway the way an app would, with a key from the Keys page:
+| # | Command | Expected |
+|---|---|---|
+| 1 | `curl -s -D - -o /dev/null $U "${H[@]}" -d '{"model":"prahari/fast","messages":[{"role":"user","content":"My PAN is ABCPE1234F, refund status?"}]}'` | `200`; headers `x-prahari-request-id`, `x-prahari-cache`, `x-prahari-provider`, `x-prahari-redactions: 1`, `x-prahari-redaction-types: PAN=1`, `x-prahari-cost-inr` |
+| 2 | Same command again | `x-prahari-cache: exact`, `x-prahari-cost-inr: 0` |
+| 3 | `curl -sN $U "${H[@]}" -d '{"model":"prahari/fast","stream":true,"messages":[{"role":"user","content":"Is KYC done for PAN ABCPE1234F?"}]}'` | Server-sent events, word by word; the real PAN appears in the text; ends with `data: [DONE]` |
+| 4 | Command 1 with `-H 'x-prahari-pii-mode: block'` | `403`, code `pii_blocked`. A client can make the policy stricter, never looser |
+| 5 | `curl -s $U "${H[@]}" -d '{"model":"prahari/fast","n":3,"messages":[{"role":"user","content":"hi"}]}'` | `400`, `"param":"n"` |
+| 6 | `curl -s $U "${H[@]}" -d '{"model":"nope","messages":[{"role":"user","content":"hi"}]}'` | `404`, `model_not_found` |
+| 7 | `head -c 1100000 /dev/zero \| tr '\0' a \| curl -s $U "${H[@]}" --data-binary @-` | `413`, `request_too_large`: rejected before the body is read in full |
+| 8 | `curl -s $U -H "Content-Type: application/json" -d '{}'` | `401`, `invalid_api_key` |
+| 9 | `curl -s localhost:8080/v1/models -H "Authorization: Bearer $PRAHARI_KEY"` | The aliases `prahari/fast` and `prahari/smart` |
+
+Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:8080/v1` and use the Prahari key.
+
+### Test 13: Observability
+
+1. `curl -s localhost:9091/actuator/prometheus | grep -E 'prahari_(requests|cache|redactions)' | head` shows counters for the traffic you generated.
+2. Optional, full container stack with Prometheus and Grafana:
 
    ```bash
-   export PRAHARI_KEY='paste-your-pk_live-key-here'
-   curl -i localhost:8080/v1/chat/completions \
-     -H "Authorization: Bearer $PRAHARI_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"model":"prahari/fast","messages":[{"role":"user","content":"My PAN is ABCPE1234F, refund status?"}]}'
+   docker compose -f deploy/docker-compose.yml --profile app --profile observability up --build
    ```
 
-   Look for `x-prahari-cache`, `x-prahari-redaction-types: PAN=1` and `x-prahari-cost-inr` in the response headers.
+   The app is served at http://localhost:3000, Prometheus at http://localhost:9090 and Grafana at http://localhost:3001. Stop the Part B processes first to free port 8080.
 
 ---
 
-## Part D: Stop
+## Part D: Results checklist
 
-Press Ctrl+C in tabs 1-3, then:
+| Test | Area | Pass? |
+|---|---|---|
+| 1 | Public website, theme, docs, 404, mobile | ☐ |
+| 2 | Live demo: cache guard, PII, outage, demo rate limit | ☐ |
+| 3 | Demo viewer read-only, login lockout, admin login | ☐ |
+| 4 | Create key, shown once | ☐ |
+| 5 | Chatbot: miss, exact, semantic, PII restore, guard refusal, dashboard link, mobile | ☐ |
+| 6 | Live feed, filters, request detail, redacted content storage | ☐ |
+| 7 | Playground: provider view vs user view, bypass cache | ☐ |
+| 8 | BLOCK, ALLOW (no cache, masked storage), purge, audit trail | ☐ |
+| 9 | Rate limit | ☐ |
+| 10 | Budget | ☐ |
+| 11 | Rotate and revoke | ☐ |
+| 12 | Direct API: headers, streaming, errors | ☐ |
+| 13 | Metrics (and optional Grafana) | ☐ |
+
+---
+
+## Part E: Stop and reset
+
+Press Ctrl+C in tabs 1–3, then:
 
 ```bash
 docker compose -f deploy/docker-compose.yml down        # keeps the data
-docker compose -f deploy/docker-compose.yml down -v     # also deletes the data
+docker compose -f deploy/docker-compose.yml down -v     # also deletes all data (fresh start next time)
 ```
 
 Next time, start from Part B.
 
-## Part E: Troubleshooting
+## Part F: Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | `Cannot connect to the Docker daemon` | Open Docker Desktop and wait until it is running |
 | `Port 8080 already in use` | `lsof -ti:8080 \| xargs kill` |
-| Login fails | Check `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` in `.env`, restart the backend |
-| Chatbot: "not configured correctly" | Wrong or revoked key in `.env.local`: create a new key, paste it, restart the chatbot |
+| Login fails with the right password | Check `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` in `.env` (12–72 characters), restart the backend |
+| "Too many sign-in attempts" | Wait one minute: 5 failures per account per minute |
+| Chatbot: "not configured correctly" | Wrong, rotated or revoked key in `.env.local`: create a new key, paste it, restart the chatbot |
 | Chatbot: "unavailable right now" | Backend not running: `curl -s localhost:8080/readyz` |
-| No demo key printed in the backend log | Expected on an existing database: the demo key is printed only on first creation. Create a key in the dashboard |
-| Backend fails on the embedding model | Run `./scripts/fetch-embedding-model.sh` |
+| Semantic cache never hits | Log says `falling back to hashing embeddings`: run `./scripts/fetch-embedding-model.sh` and restart the backend |
+| Request detail shows "Content storage disabled by policy" | Expected for the demo tenant: turn on **Store redacted content** in the policy (Test 6) |
+| Demo page: "Too many demo runs right now" | Per-visitor limit of 6 scenario runs per minute: wait a minute |
+| Dashboard shows old UI or errors after `git pull` | Run `npm install` again in `frontend/` and `examples/paysetu-support/`, then restart the dev servers |
 
-## Automated checks
+## Part G: Automated checks
 
-The same features are covered by tests:
+The same features are covered by automated tests:
 
 ```bash
-cd backend && ./mvnw -B verify                          # backend, needs Docker
-cd frontend && npx vitest run                           # dashboard
-cd examples/paysetu-support && npx vitest run           # chatbot
+cd backend && ./mvnw -B verify                                   # all backend tests + coverage, needs Docker
+cd frontend && npx tsc -p tsconfig.app.json --noEmit && npm run lint && npx vitest run && npm run build
+cd examples/paysetu-support && npx vitest run && npm run build
+cd backend && PRAHARI_EVALS=true ./mvnw test -Dtest='*EvalTest' -Dsurefire.failIfNoSpecifiedTests=false   # cache-guard and PII evals
 ```

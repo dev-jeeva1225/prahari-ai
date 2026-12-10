@@ -16,6 +16,6 @@ description: Re-run the Prahari AI cache-safety and PII evals (and optionally th
 3. Integrity rules:
    - `evals/cache/holdout.jsonl` is never used to tune word lists or thresholds. If held-out results get worse, report it; do not edit the held-out set.
    - Recommended threshold must stay >= 0.90 (lower ones over-fit; see the report).
-   - If the recommended threshold changes, update the default in `TenantBootstrap` only after asking.
+   - If the recommended threshold changes, update the default only after asking. It lives in two places: `TenantBootstrap` (new demo policies) and the `similarity_threshold` column default in `V1__baseline.sql`. Changing the DB default needs a new Flyway migration (never edit V1); existing policies keep their stored value unless the migration updates them.
 4. Load test (optional, needs the backend on :8080 and a key the user created on a policy with high rpm/tpm): usage is in the header of `loadtest/gateway.js` and method in `loadtest/results/local-2026-12-10.md`; write `loadtest/results/local-<date>.md`, labelled as laptop measurements.
 5. Update `README.md` "Measured results" rows with the new numbers and the date. Never write numbers that are not in a report file.

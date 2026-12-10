@@ -16,8 +16,9 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 
 ## Status (Dec 2026)
 
-- Built, hardened and merged: backend + dashboard + PaySetu chatbot, UI overhaul (PR #14), backend hardening (PR #15), `learnings/` docs (PR #16).
-- **Not deployed yet.** Plan: Neon (Postgres 16, Singapore, direct non-pooled host) → Render Blueprint from `deploy/render.yaml` → Vercel project for `frontend/` → Vercel project for `examples/paysetu-support/` → run `/deploy-check`.
+- Merged: backend + dashboard + PaySetu chatbot, UI overhaul (PR #14), backend hardening (PR #15). PR #16 (`learnings/`, docs sync, `docs/DEPLOYMENT.md`, end-to-end `docs/LOCAL_TESTING.md`, request-detail lookup by `req_` id) is open: check `gh pr view 16` for its state.
+- Before deploying, the user wants a full manual end-to-end pass locally with `docs/LOCAL_TESTING.md` (13 test journeys + checklist).
+- **Not deployed yet.** Step-by-step runbook: `docs/DEPLOYMENT.md`. Plan: Neon (Postgres 16, Singapore, direct non-pooled host) → Render Blueprint from `deploy/render.yaml` → Vercel project for `frontend/` → Vercel project for `examples/paysetu-support/` → run `/deploy-check`.
 - Deploy follow-ups: if Render's URL is not `prahari-ai.onrender.com`, update the rewrite host in `frontend/vercel.json` via PR. Check `PRAHARI_TRUSTED_PROXY_HOPS` (default 1; may need 2 because dashboard traffic goes Vercel → Render). The chatbot needs a Prahari key created by the admin on the live dashboard. Gemini/Groq keys are optional (simulated providers otherwise).
 - After deploy: live links in README, demo video script, resume bullets, LinkedIn post.
 
@@ -56,7 +57,7 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 198 backend (+2 eval suites, skipped unless `PRAHARI_EVALS=true`), 19 frontend, 7 chatbot. Coverage 91.0% core packages, 87.5% overall.
+Current test baseline: 199 backend (+2 eval suites, skipped unless `PRAHARI_EVALS=true`), 19 frontend, 7 chatbot. Coverage 90.8% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 

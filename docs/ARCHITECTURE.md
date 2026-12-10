@@ -40,7 +40,7 @@ One deployable backend, one PostgreSQL database, one static frontend. No Redis, 
 | 10 | **restore** | Put the original PII values back into the response content and tool-call arguments | Last step before the caller sees the answer |
 | 11 | finish | Metrics, async request log, live dashboard event | Off the critical path |
 
-Errors raised as `GatewayException` are rendered in the OpenAI error envelope (`{"error":{"message","type","param","code"}}`) with the right status and `Retry-After` where relevant. On any error the budget hold is released.
+Errors raised as `GatewayException` are rendered in the OpenAI error envelope (`{"error":{"message","type","param","code"}}`) with the right status and `Retry-After` where relevant. On an error before any output reached the caller, the budget hold is released; a stream that fails midway is settled with estimated tokens instead (see failure modes).
 
 ### Streaming
 
@@ -95,7 +95,7 @@ Not cached: `temperature` above 0.3 (configurable; an absent temperature is trea
 
 ### Entity guard (`EntityFingerprint`)
 
-Embeddings put "Transfer ₹500 to Ravi" and "Transfer ₹5000 to Ravi" almost on top of each other (0.996 cosine similarity with MiniLM). The fingerprint lists the parts that change meaning:
+Embeddings put "Transfer ₹500 to Ravi" and "Transfer ₹5000 to Ravi" almost on top of each other (cosine similarity above 0.99 with MiniLM; the ₹500 vs ₹5000 refund pair measured 0.9965 locally). The fingerprint lists the parts that change meaning:
 
 - PII placeholders, URLs and emails;
 - numbers, normalised so that `5,000` equals `5000`;
@@ -128,7 +128,7 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 | Type | Shape | Extra validation |
 |---|---|---|
 | Aadhaar | 12 digits, first digit 2–9, optional spaces or hyphens | Verhoeff checksum |
-| PAN inside a GSTIN | 15 characters: 2 digits, a PAN, an entity digit, `Z`, a check character | PAN holder type and the GSTIN mod-36 check character; the whole GSTIN is masked as `PAN` |
+| PAN inside a GSTIN | 15 characters: 2 digits, a PAN, an entity character (digit or letter), `Z`, a check character | PAN holder type and the GSTIN mod-36 check character; the whole GSTIN is masked as `PAN` |
 | PAN | 5 letters, 4 digits, 1 letter | 4th letter must be a valid holder type (P, C, H, F, A, T, B, L, J, G) |
 | Card | 13–19 digits with optional separators | Luhn checksum |
 | UPI | `handle@psp` | Not followed by a domain suffix (that is an email) |
@@ -248,7 +248,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 - **Roles.** `VIEWER` (the public demo login) can read but not write; write endpoints require `OWNER` or `ADMIN`.
 - **Tenant isolation.** Every admin query filters by the tenant ID from the session; nothing takes a tenant ID from the client.
 - **Login protection.** 10 attempts per minute per IP and 5 failed attempts per minute per account (across all IPs); constant-time path for unknown emails.
-- **Client IP.** Spring's forwarded-header support is off. `ClientIpResolver` takes the n-th `X-Forwarded-For` entry from the right (n = `prahari.network.trusted-proxy-hops`, default 1), so a client cannot spoof its IP by adding entries on the left.
+- **Client IP.** Spring's forwarded-header support is off. `ClientIpResolver` takes the n-th `X-Forwarded-For` entry from the right (n = `prahari.network.trusted-proxy-hops`, default 1), so a client cannot spoof its IP by adding entries on the left. The value must match the real number of proxies: behind Vercel's rewrite to Render there may be one more hop, and a value that is too low makes every visitor share one per-IP bucket (check on the first deploy; see [DEPLOYMENT.md](DEPLOYMENT.md)).
 - **Input limits.** Body size (1 MB) and message count (200).
 - **Secrets** come only from environment variables; `.env` is git-ignored. At start-up `SecretsCheck` rejects a missing, published-default, `change-me`, shorter-than-32-byte, or reused (JWT secret equal to pepper) secret: it stops the app in production (`PRAHARI_SECURE_COOKIES=true`) and warns locally.
 - **Error messages** never echo upstream provider text, SQL or row values; the database driver's server-detail logging is off.
@@ -258,7 +258,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 
 | Failure | Behaviour |
 |---|---|
-| Database down | Authentication of uncached keys, rate limiting and budgets fail; requests return `500 internal_error` with a request ID. A failed cache lookup alone is skipped and the request continues upstream. `/readyz` reports not-ready because readiness includes the database (Render checks `/livez`, so it does not restart the instance). Keys verified in the last 15 s still authenticate, but later stages need the database. |
+| Database down | Authentication of uncached keys, rate limiting and budgets fail; requests return `500 internal_error` in the OpenAI envelope with an `x-prahari-request-id` header (errors during key lookup, which runs before the pipeline, are rendered by `GatewayExceptionHandler`'s catch-all). A failed cache lookup alone is skipped and the request continues upstream. `/readyz` reports not-ready because readiness includes the database (Render checks `/livez`, so it does not restart the instance). Keys verified in the last 15 s still authenticate, but later stages need the database. |
 | One provider down | Retryable errors fall back to the next provider; after enough failures the circuit opens and the provider is skipped for 15 s. |
 | All providers down | `503 all_providers_failed` (or `502` if the failures point to Prahari's provider configuration), budget hold released. |
 | Provider fails or stalls mid-stream | After 30 s without a chunk (or 5 minutes in total) the stream fails. In-band SSE error event, then `[DONE]`; no fallback (the caller already has partial output). Logged as 502; estimated tokens charged. |

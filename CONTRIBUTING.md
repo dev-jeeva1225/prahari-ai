@@ -4,14 +4,15 @@ Thanks for your interest in Prahari AI.
 
 ## Development setup
 
-Follow the Quickstart in [README.md](README.md). You need Java 21, Node 20+ and Docker.
+Follow the Quickstart in [README.md](README.md). You need Java 21, Node 22 or newer (Vite 8 needs ^20.19 or >=22.12; CI uses 22) and Docker. [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md) walks through running and testing every feature.
 
 ## Before opening a pull request
 
 1. Backend: `cd backend && ./mvnw verify` (unit, integration and architecture tests; Docker must be running for Testcontainers).
-2. Frontend: `cd frontend && npm run lint && npm run build && npx vitest run`.
-3. Add or update tests for behaviour you change. Core packages (`gateway`, `pii`, `cache`, `budget`, `ratelimit`, `provider`) should keep their coverage.
-4. If you change a design decision, add or update an ADR in [docs/adr](docs/adr).
+2. Frontend: `cd frontend && npx tsc -p tsconfig.app.json --noEmit && npm run lint && npx vitest run && npm run build` (zero lint warnings).
+3. Example chatbot: `cd examples/paysetu-support && npx vitest run && npm run build`.
+4. Add or update tests for behaviour you change. Core packages (`gateway`, `gateway.web`, `pii`, `cache`, `budget`, `ratelimit`, `provider`) should keep their coverage.
+5. If you change a design decision, add or update an ADR in [docs/adr](docs/adr). If behaviour changes, update [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [learnings/](learnings/README.md) in the same pull request.
 
 ## Conventions
 

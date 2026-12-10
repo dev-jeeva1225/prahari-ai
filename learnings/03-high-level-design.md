@@ -76,7 +76,7 @@ and non-goals"). Also: detecting names and addresses as PII.
 | Cost | ₹0 to build, run and demo | Free tiers; simulated providers by default; real calls capped per day in the demo |
 | Privacy | Cache and logs hold only redacted text | Enforced in `GatewayService.lookupCache` (bypass when raw PII could be stored) and `finish` (content only when `store_content`) |
 | Availability | Survive one provider failing | Fallback chain plus circuit breakers |
-| Memory | Fit 512 MB | JVM flags in `backend/Dockerfile`; README and Dockerfile comments describe the tuning |
+| Memory | Fit 512 MB | JVM flags in `backend/Dockerfile`; the comments in `backend/Dockerfile` explain each flag |
 | Security | Hashed keys, secrets only from the environment | `ApiKeyService` (HMAC), `SecretsCheck` |
 | Operability | Probes, structured logs, metrics, graceful shutdown | `application.yml` probes, `LOG_FORMAT`, Micrometer, `server.shutdown: graceful` |
 
@@ -233,7 +233,7 @@ flowchart TD
   S --> CS["9. cache_store<br/>redacted answer only"]
   CS --> R
   R --> OUT["Response + x-prahari headers"]
-  OUT -.-> LOG["11. finish (async)<br/>metrics, request log, live event"]
+  OUT -.-> LOG["11. finish<br/>metrics (sync), request log + live event (async)"]
 ```
 
 Why this order (from the class comment and ADRs):
@@ -593,6 +593,8 @@ and (unless `store_content` is on) prompt and response text.
 
 ## 8. Deployment
 
+Step-by-step instructions live in [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md); this section explains the shape.
+
 ```mermaid
 flowchart LR
   subgraph Users
@@ -730,7 +732,7 @@ dashboard sees only requests handled by the instance it is connected to.
 | Failure | What happens | Code |
 |---|---|---|
 | One provider down | Retryable errors fall back to the next provider; after enough failures its circuit opens for 15 s and it is skipped | `RoutingService` |
-| Provider misconfigured (our key or model rejected: 401/402/403/404) | Treated as retryable, so another provider can serve; if all fail this way, `502 all_providers_failed` | `ProviderException.isProviderConfigFault` |
+| Provider misconfigured (our key or model rejected: 401/402/403/404) | Treated as retryable, so another provider can serve; if the chain ends on such a failure (the last provider's error decides), `502 all_providers_failed` | `ProviderException.isProviderConfigFault` |
 | All providers down | `503 all_providers_failed` with `Retry-After` when available; budget hold released | `RoutingService.execute` |
 | Provider rejects the request (400, 413, 422...) | Returned at once with the provider's 4xx status, `type: upstream_error`; no fallback, breaker not tripped | `RoutingService.execute` |
 | Provider stalls | 60 s for a non-streaming call; 30 s idle or 5 min total for a stream | `OpenAiCompatibleProvider` |
@@ -739,7 +741,7 @@ dashboard sees only requests handled by the instance it is connected to.
 | Cache or embedder fails | Request continues to the provider with outcome `bypass` (reason `cache_error`); a cache write failure only logs a warning | `GatewayService.lookupCache`, `maybeStore` |
 | Embedding model missing at start-up | Falls back to the lexical hashing embedder (vectors tagged with their model, so they never mix) | `EmbeddingConfig` |
 | Embedder overloaded | Its bounded queue (256) rejects work at once; the gateway skips the cache | `LocalOnnxEmbeddingProvider` |
-| Database down | Auth of uncached keys, rate limits, budgets fail: `500 internal_error` with the request ID. `/readyz` goes not-ready; `/livez` stays up, so Render does not restart-loop | `application.yml`, `render.yaml` |
+| Database down | Auth of uncached keys, rate limits, budgets fail: `500 internal_error` in the OpenAI envelope with the `x-prahari-request-id` header (key-lookup errors are caught by `GatewayExceptionHandler`'s catch-all, the rest by the pipeline). `/readyz` goes not-ready; `/livez` stays up, so Render does not restart-loop | `application.yml`, `render.yaml` |
 | Budget settle fails after the answer | The answer still goes out; the hold stays for the sweeper | `GatewayService.settle` |
 | Crash with an open budget hold | `budget_reservations` row remains; the sweeper releases holds older than 15 min, every 5 min | `BudgetService.releaseStaleReservations` |
 | Very slow request settles after the sweeper | Actual cost is still recorded (only the hold part is skipped) | `BudgetService.settle` |
@@ -770,7 +772,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 198 backend + 19 frontend + 7 chatbot tests, plus 2 eval suites; 91.0% line coverage of the core packages (gateway, cache, pii, budget, provider, ratelimit), 87.5% overall | README |
+| Tests and coverage | 199 backend + 19 frontend + 7 chatbot tests, plus 2 eval suites; 90.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.5% overall | README |
 
 How to read these:
 

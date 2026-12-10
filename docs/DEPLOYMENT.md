@@ -1,0 +1,146 @@
+# Deploying Prahari AI for free
+
+This runbook deploys the whole system on free tiers:
+
+| Part | Service | Config in the repo |
+|---|---|---|
+| Database | Neon PostgreSQL (pgvector) | none; Flyway creates the schema on first start |
+| Gateway backend | Render web service (Docker) | `deploy/render.yaml`, `backend/Dockerfile` |
+| Dashboard and public pages | Vercel project, root `frontend/` | `frontend/vercel.json` |
+| PaySetu example chatbot | Vercel project, root `examples/paysetu-support/` | `examples/paysetu-support/vercel.json` |
+| Optional keepalive | GitHub Actions | `.github/workflows/keepalive.yml` |
+
+Do the steps in order: each step needs a value from the one before.
+
+Before you start:
+
+- Run the local end-to-end pass in [LOCAL_TESTING.md](LOCAL_TESTING.md).
+- Merge the code you want to deploy to `main`. Render and Vercel build from GitHub.
+- Never paste secrets into chat, issues or commits. Type them only into the Neon, Render and Vercel dashboards.
+
+## 1. Neon: the database
+
+1. Create a Neon project. Pick PostgreSQL 16 and the AWS Singapore region (`ap-southeast-1`), close to Render's Singapore region.
+2. Open the connection details. Choose the **direct** host, not the pooled one (the host name without `-pooler`). Flyway and the Hikari pool work best with a direct connection.
+3. Note three values:
+   - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://<direct-host>/<database>?sslmode=require`
+   - `SPRING_DATASOURCE_USERNAME` = the role name
+   - `SPRING_DATASOURCE_PASSWORD` = the role password
+
+You do not need to create tables or the `vector` extension. Migration `V1__baseline.sql` runs `CREATE EXTENSION IF NOT EXISTS vector` and Flyway applies V1 to V5 on the first start.
+
+## 2. Secrets
+
+Generate two different secrets on your machine. Each must be at least 32 bytes.
+
+```bash
+openssl rand -base64 48   # PRAHARI_SECURITY_KEY_PEPPER
+openssl rand -base64 48   # PRAHARI_SECURITY_JWT_SECRET
+```
+
+Also choose the owner login: `PRAHARI_ADMIN_EMAIL` and `PRAHARI_ADMIN_PASSWORD` (12 to 72 characters).
+
+Rules:
+
+- With `PRAHARI_SECURE_COOKIES=true` (set by the blueprint), `SecretsCheck` stops the app if a secret is missing, shorter than 32 bytes, a published default, contains `change-me`, or if the pepper equals the JWT secret.
+- Changing the pepper later makes every existing API key invalid. Changing the JWT secret signs every user out. Store both in a password manager.
+
+## 3. Render: the backend
+
+1. In Render, choose **New > Blueprint** and connect the `dev-jeeva1225/prahari-ai` repository. Render reads `deploy/render.yaml` and creates the `prahari-ai` web service (free plan, Singapore, Docker, root `backend`).
+2. Fill in the `sync: false` variables when Render asks:
+
+   | Variable | Value |
+   |---|---|
+   | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | from step 1 |
+   | `PRAHARI_SECURITY_KEY_PEPPER` / `PRAHARI_SECURITY_JWT_SECRET` | from step 2 |
+   | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | from step 2 |
+   | `GEMINI_API_KEY` / `GROQ_API_KEY` | optional; leave empty to use only the simulated providers |
+
+   The blueprint already sets `PRAHARI_SECURE_COOKIES=true`, `LOG_FORMAT=ecs`, `DB_POOL_SIZE=5` and `GEMINI_ENABLED`/`GROQ_ENABLED=false`. To use a real provider, set its key and change its `*_ENABLED` value to `true`.
+3. Decide on the two settings the blueprint does not set:
+   - **`SPRINGDOC_ENABLED`** (default `true`). When on, Swagger UI (`/api/v1/docs`) and the OpenAPI spec (`/api/v1/openapi`) are public. That is useful for a portfolio demo: reviewers can browse the API. It also describes every endpoint to anyone. Every endpoint still needs its own authentication, so this is not a hole, but set `false` if you prefer a smaller surface.
+   - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and check it in step 7.
+4. Wait for the first build. The Docker build downloads the embedding model and verifies its SHA-256, so it takes several minutes.
+5. Check the logs for:
+   - Flyway applying migrations V1 to V5.
+   - `Semantic cache embeddings: local ONNX all-MiniLM-L6-v2`. If you see `falling back to hashing embeddings` instead, the model did not load; the app still runs, but semantic hits are lexical only.
+   - No `Refusing to start with weak secrets` error.
+6. Note the service URL. If it is not `https://prahari-ai.onrender.com`, change both rewrite destinations in `frontend/vercel.json` to the real host and merge that change through a pull request before step 4.
+7. Test: `curl -s --max-time 90 https://<backend>/livez` and `curl -s https://<backend>/readyz` both return `{"status":"UP"}`.
+
+Render's health check uses `/livez`, not `/readyz`. A short Neon outage then makes the app not-ready without Render restarting it (a restart would reload the ONNX model).
+
+## 4. Vercel: the dashboard
+
+1. In Vercel, import the repository as a new project. Set the **Root Directory** to `frontend`. Vercel reads `frontend/vercel.json` (Vite, `npm run build`, output `dist`).
+2. No environment variables are needed. The rewrites send `/api/*` and `/v1/*` to Render, so the browser sees one origin. Cookies stay first-party and `SameSite=Strict` works.
+3. Deploy, then open `https://<dashboard>/`. The first API call can take about a minute while Render wakes up; the UI shows a "waking up" banner.
+4. Sign in with the admin email and password from step 2. Run the three demo scenarios on the live demo page.
+
+## 5. Vercel: the PaySetu chatbot
+
+1. On the live dashboard, signed in as the owner, open **Keys** and create a key for the chatbot. Give it a small daily budget. Copy the key once; it is not shown again.
+2. Import the repository again as a second Vercel project. Set the **Root Directory** to `examples/paysetu-support`.
+3. Set the environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `PRAHARI_BASE_URL` | `https://<backend>/v1` (the Render URL, or the dashboard URL plus `/v1`) |
+   | `PRAHARI_API_KEY` | the key from step 1 |
+   | `PRAHARI_MODEL` | `prahari/smart` |
+   | `PRAHARI_DASHBOARD_URL` | `https://<dashboard>` (optional; used for links in the side panel) |
+
+4. Deploy. Ask "How do I reset my UPI PIN?" twice: the second answer is an exact cache hit.
+
+The key lives only in the Vercel Function (`api/chat.ts`). The browser never sees it.
+
+## 6. Optional: keepalive
+
+Render's free plan sleeps after 15 minutes without traffic. `.github/workflows/keepalive.yml` pings `/livez` every 10 minutes, but only when the repository variable `BACKEND_URL` is set (GitHub > Settings > Secrets and variables > Actions > Variables), for example `https://prahari-ai.onrender.com`.
+
+Read Render's current free-tier terms before you enable it. A sleeping backend is acceptable for a demo: the UI explains the wait. Leave `BACKEND_URL` unset if in doubt. The keepalive also uses free instance hours, and Neon compute hours when the app touches the database.
+
+## 7. Check the deployment
+
+Run the `/deploy-check` project skill (`.claude/skills/deploy-check/SKILL.md`). It checks only public endpoints: wake-up, readiness, rewrites, demo scenarios, security headers, private metrics, the demo sign-in with CSRF through the Vercel origin, the SSE live feed through the rewrite, Swagger exposure, the trusted-proxy hops, and the chatbot.
+
+### Trusted-proxy hops
+
+`ClientIpResolver` takes the client IP from `X-Forwarded-For`, counting `PRAHARI_TRUSTED_PROXY_HOPS` entries from the right. Calls that go straight to Render pass one proxy. Dashboard calls go browser → Vercel → Render and may pass one more.
+
+If the value is too low, the resolver picks a proxy address, and every visitor shares one per-IP bucket (demo: 6 scenario runs per minute; login: 10 attempts per minute). If it is too high, a client can spoof its IP with a fake left-hand entry.
+
+Test it as `/deploy-check` describes: hit the per-IP limit from one network, then run once from another network in the same minute. If the second network is also limited, set `PRAHARI_TRUSTED_PROXY_HOPS=2` on Render and test again.
+
+### Manual checklist
+
+- [ ] `/livez` and `/readyz` return `UP`
+- [ ] The dashboard loads; the live demo's cache scenario shows miss, exact, semantic, miss, guard_blocked
+- [ ] The PII scenario masks Aadhaar, PAN, phone and UPI ID; the outage scenario opens the circuit
+- [ ] Owner login works; Keys, Policies, Requests and the live feed load
+- [ ] "Try the demo" signs in as a read-only viewer; write buttons are refused
+- [ ] `https://<backend>/actuator/prometheus` is not reachable (metrics stay on port 9091)
+- [ ] Response headers include `content-security-policy`, `strict-transport-security` and `x-content-type-options`
+- [ ] The chatbot answers, its second identical question is a cache hit, and its requests appear in the dashboard
+- [ ] Swagger exposure matches your `SPRINGDOC_ENABLED` choice
+- [ ] Per-IP limits are per visitor (trusted hops checked)
+
+After the checks pass, add the live links to the README Status line.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Render build fails at the model download | GitHub media URL slow or checksum mismatch | Re-deploy; if the checksum fails again, check `MODEL_SHA256` in `backend/Dockerfile` |
+| App exits with `Refusing to start with weak secrets` | Missing, short, default or reused secret | Fix the variable in Render (step 2 rules) |
+| Logs show connection errors to Neon | Wrong URL, pooled host, or missing `sslmode=require` | Use the direct host and the URL format from step 1 |
+| `/readyz` is `DOWN` but `/livez` is `UP` | Neon is unreachable or waking up | Wait a few seconds; check Neon's status and compute limits |
+| Dashboard API calls return 404 or HTML | Rewrite host in `frontend/vercel.json` does not match the Render URL | Update the host and redeploy |
+| Login returns 403 | CSRF token missing | The SPA handles it; scripts must call `GET /api/v1/auth/csrf` first and send `X-XSRF-TOKEN` |
+| Login works but the next call returns 401 | Cookies not sent; the dashboard is not using the same-origin rewrite | Call `/api/v1` through the Vercel domain, not the Render domain |
+| Live feed never updates | The SSE stream is buffered or cut | Check with `curl -N` through the dashboard origin (`/deploy-check` step 7) |
+| Every visitor gets 429 together | `PRAHARI_TRUSTED_PROXY_HOPS` too low | Raise it to 2 and re-test |
+| Chatbot returns an auth error | Wrong or revoked `PRAHARI_API_KEY`, or `PRAHARI_BASE_URL` without `/v1` | Create a new key and check the URL |
+| Real-provider answers never appear | `*_ENABLED` still `false`, empty key, or the playground's real-call bucket is empty | Set both variables; the bucket refills over 24 hours |
+| First request takes about a minute | Render free instance was asleep | Expected; optionally enable keepalive (step 6) |

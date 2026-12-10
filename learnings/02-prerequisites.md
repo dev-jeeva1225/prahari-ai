@@ -685,6 +685,8 @@ React and uses Zod on its server to validate the conversation.
 
 ## A15. Docker, cloud deploy, environment variables and secrets
 
+(Hands-on deployment steps: [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md).)
+
 - A **container** packages an app with everything it needs to run; **Docker** builds images
   from a `Dockerfile` and runs them. A **multi-stage build** compiles in one image and copies
   only the result into a small runtime image.
@@ -736,8 +738,8 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest` and
 `evals/PiiEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The README reports 198 backend, 19 frontend and 7
-chatbot tests plus 2 eval suites, and 91.0% line coverage of the core packages (87.5% overall).
+results in `loadtest/results/local-2026-12-10.md`. The README reports 199 backend, 19 frontend and 7
+chatbot tests plus 2 eval suites, and 90.8% line coverage of the core packages (87.6% overall).
 
 ### Key takeaways
 
@@ -802,7 +804,7 @@ Part B front to back.
 | Micrometer, Prometheus, Grafana | Metrics, scraping, dashboards | [B30](#b30-micrometer-prometheus-and-grafana) |
 | springdoc-openapi | Generated API docs | [B31](#b31-springdoc-openapi) |
 | UUIDv7 (`uuid-creator`) | Time-ordered IDs | [B32](#b32-uuidv7-with-uuid-creator) |
-| JUnit 5, AssertJ, Mockito | Backend test framework and assertions | [B33](#b33-junit-5-assertj-and-mockito) |
+| JUnit Jupiter 6, AssertJ, Mockito | Backend test framework and assertions | [B33](#b33-junit-5-assertj-and-mockito) |
 | Testcontainers | Real Postgres in tests | [B34](#b34-testcontainers) |
 | WireMock | Fake provider HTTP server in tests | [B35](#b35-wiremock) |
 | ArchUnit | Architecture rules as tests | [B36](#b36-archunit) |
@@ -1920,7 +1922,7 @@ for every row ID, and `newRequestId()` = `req_` + 32 hex characters for
 
 ### B33. JUnit 5, AssertJ and Mockito
 
-**1. What it is.** **JUnit 5** runs Java tests; **AssertJ** writes readable assertions;
+**1. What it is.** **JUnit** (Prahari uses JUnit Jupiter 6.1, the successor of JUnit 5 with the same annotations) runs Java tests; **AssertJ** writes readable assertions;
 **Mockito** creates fake objects. Think of an exam (JUnit), its marking scheme (AssertJ) and
 actors who play other students (Mockito).
 
@@ -1942,7 +1944,7 @@ Postgres.
 - Why do evals not run in a normal `./mvnw verify`?
 - When is a mock better than a real object?
 
-**7. Learn more.** JUnit 5 User Guide; AssertJ "Core assertions guide"; Mockito Javadoc.
+**7. Learn more.** JUnit User Guide; AssertJ "Core assertions guide"; Mockito Javadoc.
 
 ### B34. Testcontainers
 
@@ -2013,7 +2015,7 @@ framework-free; `gateway` uses no repositories; core packages do not depend on `
 
 ### B37. jqwik
 
-**1. What it is.** A property-based testing engine for JUnit 5. Instead of a few examples, it
+**1. What it is.** A property-based testing engine for the JUnit Platform. Instead of a few examples, it
 generates hundreds of random inputs and checks a rule for each. Think of a tireless tester who
 tries every odd way to cut a cake.
 
@@ -2043,8 +2045,8 @@ cut points, restoring chunk by chunk equals restoring the whole text.
 **3. Core concepts.** Agent instruments classes during tests; report in `verify`; line and branch coverage.
 
 **4. How Prahari uses it.** `jacoco-maven-plugin` in `pom.xml`; HTML report in
-`backend/target/site/jacoco/`, uploaded by CI. The README reports 91.0% line coverage of the core
-packages and 87.5% overall. No coverage gate fails the build.
+`backend/target/site/jacoco/`, uploaded by CI. The README reports 90.8% line coverage of the core
+packages and 87.6% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
 
 **5. Commands.** `./mvnw -B verify`, then open `backend/target/site/jacoco/index.html`.
 
@@ -2117,8 +2119,9 @@ listed in `package.json`. Think of Node as the kitchen and npm as the grocery de
 file), `npx` (run a local tool), `"type": "module"` (ES modules).
 
 **4. How Prahari uses it.** Two apps: `frontend/` and `examples/paysetu-support/`, each with its
-own lock file. CI uses Node 22. Scripts: `dev`, `build` (`tsc -b && vite build`), `lint`,
-`test`, `preview`. Not used: Yarn, pnpm, monorepo workspaces.
+own lock file. Use Node 22 or newer (Vite 8 needs ^20.19 or >=22.12; CI uses 22). Scripts: the dashboard has `dev`,
+`build` (`tsc -b && vite build`), `lint` (oxlint) and `preview` (no `test` script: run `npx vitest run`);
+the chatbot has `dev`, `build`, `typecheck`, `test` and `preview` (no `lint`). Not used: Yarn, pnpm, monorepo workspaces.
 
 **5. Commands.** `npm ci`, `npm run dev`, `npm run build`, `npx vitest run`.
 
@@ -2491,7 +2494,7 @@ Try to answer each before looking at the code. Answers are in the linked section
 1. Why does the gateway return `401` before reading the request body? (§A1, `ChatCompletionsController`)
 2. What is the difference between a `429` with code `rate_limit_exceeded` and one with `insufficient_quota`? (§A8)
 3. After a streaming response has sent its first chunk, how can the server report an error? (§A3)
-4. Two sentences have cosine similarity 0.996. Can they still need different answers? Give an example. (§A4)
+4. Two sentences have cosine similarity above 0.99. Can they still need different answers? Give an example. (§A4)
 5. Name four request properties that must be part of a chat cache key. (§A5, `CacheKeys.OUTPUT_PARAMS`)
 6. Why does a 12-digit order number usually not get masked as an Aadhaar number? (§A6)
 7. Why is HMAC-SHA-256 acceptable for API keys when passwords need BCrypt? (§A7)

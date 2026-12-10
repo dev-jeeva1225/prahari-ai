@@ -1,7 +1,7 @@
 # 01 · Functional overview: what Prahari does and for whom
 
 > Read this first. It explains the product in plain language, with no code. Every behaviour
-> described here is taken from the code on `main` (after PR #15); file pointers are given so you
+> described here is taken from the code as of PR #16; file pointers are given so you
 > can check. Terms in **bold** are defined in the [glossary](#glossary) at the end.
 
 ---
@@ -68,7 +68,7 @@ bill grows silently.
 - **Entity guard.** The semantic cache refuses to reuse an answer when a detail differs, for
   example "transfer ₹500 to Ravi" versus "transfer ₹5000 to Ravi". A plain semantic cache would
   happily return the wrong answer, because the two sentences look almost identical to an
-  embedding model (README and ADR-0004 report a similarity of 0.996).
+  embedding model (similarity above 0.99; the ₹500 vs ₹5000 refund pair measured 0.9965 locally).
 - **Budgets in INR.** Each API key can have a daily and a monthly rupee limit. When it is used
   up, requests are refused instead of spending more.
 - **Rate limits.** Each key has a requests-per-minute and a tokens-per-minute limit.
@@ -99,8 +99,9 @@ If your feature depends on one provider, it goes down with it.
 **What Prahari does:**
 
 - A **model alias** such as `prahari/smart` maps to an ordered list of providers
-  (Gemini, then Groq, in `application.yml`).
-- If the first provider fails with a retryable error (timeout, 429, 5xx, connection failure),
+  (Gemini, then Groq, then `simulated-primary` when no real provider is configured, in `application.yml`).
+- If the first provider fails with a retryable error (timeout, 408, 429, 5xx, connection failure,
+  or 401/402/403/404, which mean Prahari's own provider key or model name is wrong),
   Prahari tries the next one. The app sees one successful answer.
 - A **circuit breaker** per provider stops calling a provider that keeps failing, so requests
   do not each wait for a timeout.

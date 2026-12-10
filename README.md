@@ -4,8 +4,7 @@
 
 An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-data leaks, and survives provider outages. Teams change one line, the base URL, and every LLM call is protected.
 
-> **Live demo:** `https://<your-app>.vercel.app` *(TODO: add after deployment)*
-> **Demo video:** *(TODO: add 2-minute recording)*
+> **Status (Dec 2026):** feature-complete and tested locally; **not deployed yet**. The live demo, the PaySetu chatbot link and a 2-minute demo video will be added after deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ---
 
@@ -25,7 +24,7 @@ The demo page runs three scripted scenarios. Each one sends real requests throug
 
 | Scenario | What you see |
 |---|---|
-| **Cache** | Ask a question (provider, about 700 ms). Ask again (exact cache hit, about 10 ms). Reword it (semantic hit). Then send "transfer ₹500 to Ravi" followed by "transfer ₹5000 to Ravi": similarity is 0.996, and the **entity guard refuses the hit** because the amount differs. |
+| **Cache** | Ask a question (provider, about 700 ms). Ask again (exact cache hit, about 10 ms). Reword it (semantic hit). Then send "Please transfer ₹500 to Ravi today" followed by the ₹5000 version: the prompts are almost identical (similarity above 0.99), and the **entity guard refuses the hit** because the amount differs. |
 | **PII** | A message with Aadhaar, PAN, phone and UPI ID. Side by side: what the provider received (`[AADHAAR_1]`, `[PAN_1]` ...) and what the user got back (real values restored). |
 | **Outage** | The primary provider fails for this run only. The first requests fall back to the secondary provider. After 5 failures the circuit breaker opens, and the failing provider is skipped without a network call. All 6 requests succeed. |
 
@@ -87,7 +86,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 
 **Reliability**
 - Model aliases (`prahari/fast`, `prahari/smart`) map to ordered provider chains.
-- Fallback on retryable errors only (timeouts, 429, 5xx, connection failures, and 401/402/403/404, which point to the gateway's own provider key or model name); other 4xx errors (the request itself is wrong) return at once.
+- Fallback on retryable errors only (timeouts, 408, 429, 5xx, connection failures, and 401/402/403/404, which point to the gateway's own provider key or model name); other 4xx errors (the request itself is wrong) return at once.
 - One circuit breaker per provider (Resilience4j).
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
@@ -154,11 +153,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 198 backend + 19 frontend + 7 chatbot, plus 2 eval suites / 91.0% of the core packages (gateway, cache, pii, budget, provider, ratelimit), 87.5% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 199 backend + 19 frontend + 7 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
-Requirements: Java 21, Node 20+, Docker.
+Requirements: Java 21, Node 22 or newer (Vite 8 needs ^20.19 or >=22.12; CI uses 22), Docker. For a guided walkthrough of every feature, follow [docs/LOCAL_TESTING.md](docs/LOCAL_TESTING.md).
 
 ```bash
 # 1. Database (PostgreSQL 16 + pgvector)
@@ -191,11 +190,18 @@ curl -s http://localhost:8080/v1/chat/completions \
 
 Run it twice: the second response has `x-prahari-cache: exact`.
 
-To run the whole stack in containers instead, see the profiles described at the top of `deploy/docker-compose.yml` (`--profile app`, optional `--profile observability`).
+To run the whole stack in containers instead:
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile app up --build                            # dashboard :3000, backend :8080
+docker compose -f deploy/docker-compose.yml --profile app --profile observability up --build    # + Prometheus :9090, Grafana :3001
+```
+
+Scripts that sign in to the dashboard API need the CSRF token, also for login: call `GET /api/v1/auth/csrf`, then send the `XSRF-TOKEN` cookie value back as the `X-XSRF-TOKEN` header. Prometheus metrics are served only on the management port (9091), never on the public port.
 
 ## Configuration
 
-All settings are environment variables (see `backend/src/main/resources/application.yml`).
+All settings are environment variables (see `backend/src/main/resources/application.yml`; the log retention default lives in `observability/MaintenanceJobs.java`).
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -203,19 +209,24 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `SPRING_DATASOURCE_USERNAME` / `_PASSWORD` | `prahari` / `prahari` | Database credentials |
 | `DB_POOL_SIZE` | `10` | Hikari pool size |
 | `PORT` | `8080` | HTTP port |
+| `MANAGEMENT_PORT` | `9091` | Internal port for `/actuator/prometheus` and health details; never expose it publicly |
+| `SPRINGDOC_ENABLED` | `true` | Serves Swagger UI at `/api/v1/docs` and the OpenAPI spec. Set `false` to hide the API description |
 | `LOG_FORMAT` | *(plain)* | Set to `ecs` or `logstash` for JSON logs |
 | `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes, at least 32 bytes. **Required in production.** |
 | `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes and different from the pepper. **Required in production.** |
 | `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS. Also marks a production instance: it then refuses to start with missing, short, reused or default secrets. Generate each with `openssl rand -base64 48`. |
-| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. |
+| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. Behind Vercel's rewrite to Render there may be an extra hop: if it is set too low, every visitor shares one per-IP bucket. Verify on the first deploy ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). |
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |
 | `PRAHARI_EMBEDDING_CACHE_DIR` | temp dir | Cache directory if the model must be downloaded |
 | `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint |
 | `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
-| `PRAHARI_DEMO_REAL_CALLS_PER_DAY` | `50` | Global daily cap on real-provider calls from the public playground |
-| `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password ≥ 12 chars) |
+| `GEMINI_MODEL` / `GROQ_MODEL` | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names for the real providers |
+| `PRAHARI_DEMO_ENABLED` | `true` | Public demo scenarios, playground and the read-only demo viewer |
+| `PRAHARI_DEMO_REAL_CALLS_PER_DAY` | `50` | Real-provider calls from the public playground: a global token bucket of this size that refills over 24 hours (rolling, not reset at midnight) |
+| `PRAHARI_REQUEST_LOG_RETENTION_DAYS` | `30` | Request logs of every tenant older than this are deleted; demo traffic is kept for fewer days |
+| `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password 12 to 72 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
 
 Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Gemini, then Groq, then `simulated-primary`. A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
@@ -236,11 +247,18 @@ prahari-ai/
 │       ├── tenancy/        tenants, API keys, policies, bootstrap
 │       ├── admin/          dashboard API, auth, audit
 │       ├── demo/           live demo scenarios and playground
-│       └── observability/  request log writer, live events, maintenance jobs
-├── frontend/           React 19 + TypeScript + Vite + Tailwind
-├── deploy/             docker-compose and deployment config
+│       ├── observability/  request log writer, live events, maintenance jobs
+│       └── common/         properties, errors, ClientIpResolver, SecretsCheck
+├── frontend/           React 19 + TypeScript + Vite + Tailwind (dashboard and public pages)
+├── examples/
+│   └── paysetu-support/  example customer chatbot (OpenAI SDK, Vercel Function)
+├── evals/              cache-safety and PII datasets, generators, results
+├── loadtest/           k6 script and laptop results
+├── learnings/          newcomer guide: functional overview, prerequisites, HLD, LLD
+├── deploy/             docker-compose, Render blueprint, nginx, Prometheus/Grafana
 ├── scripts/            helper scripts (embedding model fetch)
-└── docs/               plan, architecture, ADRs, interview guide
+├── .github/            CI, CodeQL, Dependabot, keepalive workflows
+└── docs/               architecture, ADRs, local testing, deployment, interview guide, plan
 ```
 
 ## Tech stack
@@ -248,7 +266,7 @@ prahari-ai/
 - **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, Spring AI Transformers (ONNX), Micrometer + Prometheus, springdoc-openapi.
 - **Data:** PostgreSQL 16 + pgvector (HNSW index).
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Zod, Recharts.
-- **Testing:** JUnit 5, AssertJ, Testcontainers, WireMock, jqwik, ArchUnit, Vitest, Testing Library.
+- **Testing:** JUnit Jupiter 6, AssertJ, Testcontainers, WireMock, jqwik, ArchUnit, Vitest, Testing Library.
 
 ## Deployment (zero cost)
 
@@ -257,7 +275,10 @@ prahari-ai/
 | Frontend | Vercel | `/api/*` and `/v1/*` are rewritten to the backend, so the browser sees one origin |
 | Backend | Render (Docker) | Sleeps after 15 minutes idle; the first request takes about a minute. The UI shows a "waking up" banner. 512 MB RAM. |
 | Database | Neon PostgreSQL | 1 GB storage and limited compute hours; scales to zero when idle. Maintenance jobs keep data small. |
-| LLMs | Simulated by default; Gemini and Groq free tiers optional | Free quotas are small and change often. The public playground caps real calls per day. |
+| Chatbot | Vercel (second project, root `examples/paysetu-support`) | Its server function holds the Prahari key |
+| LLMs | Simulated by default; Gemini and Groq free tiers optional | Free quotas are small and change often. The public playground caps real calls. |
+
+An optional GitHub Actions workflow (`.github/workflows/keepalive.yml`) pings `/livez` every 10 minutes when the `BACKEND_URL` repository variable is set. Step-by-step instructions: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Roadmap and non-goals
 
@@ -265,10 +286,14 @@ Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes d
 
 ## Documentation
 
+- [Learnings: start here if you are new](learnings/README.md) (functional overview, prerequisites, HLD, LLD)
 - [Run and test locally, end to end](docs/LOCAL_TESTING.md)
+- [Deploy for free (Neon, Render, Vercel)](docs/DEPLOYMENT.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr)
 - [Product and engineering plan](docs/PLAN.md)
+- [Interview guide](docs/INTERVIEW_GUIDE.md)
+- [PaySetu example chatbot](examples/paysetu-support/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 
 ## License

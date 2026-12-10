@@ -2,7 +2,7 @@
 
 > This file goes class by class and algorithm by algorithm. It assumes the HLD
 > ([03-high-level-design.md](03-high-level-design.md)). Every class, method, constant and SQL
-> statement named here exists on `main` (after PR #15). Line numbers are avoided on purpose;
+> statement named here exists as of PR #16. Line numbers are avoided on purpose;
 > search for the class and method name instead.
 >
 > Path shorthand: `…/prahari/` = `backend/src/main/java/ai/prahari/`.
@@ -183,7 +183,7 @@ or the wait time. Bucket keys used in the code:
 | `PoliciesController` | List, create, update policies (update clears cached principals); purge cache; list audit events (latest 100). |
 | `RequestsController` | Request list with keyset pagination, request detail, summary metrics, time series, live-event stream. |
 | `AuditService` | Append-only `audit_events` writes and reads. |
-| `AdminExceptionHandler` | RFC 9457 problem details for the admin package. Messages are fixed strings, never library exception text (which could leak SQL or values). `AccessDeniedException` → 403 "This account is read-only." |
+| `AdminExceptionHandler` | RFC 9457 problem details for the admin package. Messages are fixed strings, never library exception text (which could leak SQL or values); bean-validation errors list `field: message` from the DTO annotations. `AccessDeniedException` → 403 "This account is read-only." |
 
 ### 2.11 `demo`
 
@@ -921,10 +921,12 @@ ended without error. A store failure is logged and ignored.
 #### Reserve (`BudgetService.reserve`, `@Transactional`)
 
 ```text
+// The caller (GatewayService.reserveBudget) computes the amount first:
+//   amount = PricingService.costInr(primary provider of alias, Usage(estimated prompt, estimated completion))
+//   prompt ≈ Σ(4 + chars/4) per message; completion = max_completion_tokens or max_tokens or 512
 limits = cached limits for key (30 s)
 if no daily and no monthly limit: return Reservation.NONE
-estimate = PricingService.costInr(primary provider of alias, Usage(estimated prompt, estimated completion))
-           // prompt ≈ Σ(4 + chars/4) per message; completion = max_completion_tokens or max_tokens or 512
+estimate = amount
 for each configured period (DAY = today in IST, MONTH = first of this month in IST):
     INSERT INTO budget_periods (...) VALUES (...) ON CONFLICT (api_key_id, period_type, period_start) DO NOTHING
     UPDATE budget_periods SET reserved_inr = reserved_inr + :amount, updated_at = now()
@@ -1439,7 +1441,7 @@ All demo endpoints also share a global 120/min bucket. Errors are `{title, code}
 
 ## 7. Configuration that matters
 
-All in `backend/src/main/resources/application.yml`; environment variables override.
+Almost all in `backend/src/main/resources/application.yml` (the log-retention default is a `@Value` default in `observability/MaintenanceJobs.java`); environment variables override.
 
 | Property (env var) | Default | Effect |
 |---|---|---|
@@ -1466,11 +1468,14 @@ All in `backend/src/main/resources/application.yml`; environment variables overr
 | `prahari.cache.eligible-max-temperature` | 0.3 | Above this, bypass |
 | `prahari.embedding.provider` (`PRAHARI_EMBEDDING_PROVIDER`) | `local` | `local` or `hashing` |
 | `prahari.embedding.model-dir` (`PRAHARI_EMBEDDING_MODEL_DIR`) | `models/all-MiniLM-L6-v2` | Pre-fetched model files |
+| `prahari.embedding.resource-cache-dir` (`PRAHARI_EMBEDDING_CACHE_DIR`) | temp dir | Where a downloaded model is cached |
+| `springdoc.*.enabled` (`SPRINGDOC_ENABLED`) | true | Swagger UI at `/api/v1/docs` and the OpenAPI spec |
 | `prahari.providers.gemini/groq.enabled/api-key` (`GEMINI_ENABLED`, `GEMINI_API_KEY`, `GROQ_...`) | off | Real providers |
+| route models (`GEMINI_MODEL`, `GROQ_MODEL`) | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names |
 | `prahari.routes` | see below | Alias chains |
-| `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` | true / 50 / 7 | Demo |
+| `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` (`PRAHARI_DEMO_ENABLED`, `PRAHARI_DEMO_REAL_CALLS_PER_DAY`) | true / 50 / 7 | Demo |
 | `prahari.request-log-retention-days` (`PRAHARI_REQUEST_LOG_RETENTION_DAYS`) | 30 | Log retention |
-| `prahari.bootstrap.admin-email/admin-password/print-dev-key` | empty / empty / false | Owner account and dev key printing |
+| `prahari.bootstrap.admin-email/admin-password/print-dev-key` (`PRAHARI_ADMIN_EMAIL`, `PRAHARI_ADMIN_PASSWORD`, `PRAHARI_PRINT_DEV_KEY`) | empty / empty / false | Owner account and dev key printing |
 
 Default routes:
 
@@ -1616,7 +1621,7 @@ Files: `examples/paysetu-support/server/chat.ts` (logic), `api/chat.ts` (Vercel 
 
 ```text
 POST /api/chat (api/chat.ts):
-    body text > 64 KiB → 413 too_large
+    body text > 64 Ki characters (JavaScript `length`, UTF-16 units) → 413 too_large
     invalid JSON → 400
     result = handleChat(body, process.env); respond with cache-control: no-store
 

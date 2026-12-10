@@ -31,7 +31,7 @@ You need the Prahari backend running (see the main README) and a Prahari API key
 | "How do I reset my UPI PIN?", then **New chat** and ask again | First: sent to the AI. Second: answered from cache in about 20 ms at ₹0. |
 | "What are the steps to reset my UPI PIN?" | Different words, same meaning: served from the semantic cache. |
 | The Aadhaar and PAN question | Both masked before the AI call; the reply shows the real values again. |
-| The ₹500 question, then the ₹5,000 question in a new chat | Similarity is about 0.998, but the entity guard refuses to reuse the ₹500 answer. |
+| The ₹500 question, then the ₹5,000 question in a new chat | Similarity is above 0.99, but the entity guard refuses to reuse the ₹500 answer. |
 
 The cache works across customers on the **first message** of a conversation, which is where most repeated support questions are. Follow-up messages carry the conversation history, so they are only reused for an identical conversation.
 

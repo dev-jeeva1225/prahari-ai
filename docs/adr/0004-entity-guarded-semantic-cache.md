@@ -5,7 +5,7 @@
 
 ## Context
 
-A semantic cache serves a stored answer when a new prompt is similar enough to an old one. Sentence embeddings capture topic and wording, not exact values. With all-MiniLM-L6-v2, "Please transfer ₹500 to Ravi today" and "Please transfer ₹5000 to Ravi today" have cosine similarity 0.996. Any threshold low enough to catch real paraphrases also serves the ₹500 answer to the ₹5000 request. In finance or support flows, that is a correctness bug, not a cache miss.
+A semantic cache serves a stored answer when a new prompt is similar enough to an old one. Sentence embeddings capture topic and wording, not exact values. With all-MiniLM-L6-v2, "Please transfer ₹500 to Ravi today" and "Please transfer ₹5000 to Ravi today" have cosine similarity above 0.99. Any threshold low enough to catch real paraphrases also serves the ₹500 answer to the ₹5000 request. In finance or support flows, that is a correctness bug, not a cache miss.
 
 ## Decision
 
@@ -32,6 +32,6 @@ Measured after the change (`evals/results/cache-eval.md`): at 0.90 the guarded f
 
 ## Alternatives considered
 
-- **Higher threshold only (0.98+):** still fails on the ₹500/₹5000 case (0.996) while losing most paraphrases.
+- **Higher threshold only (0.98+):** still fails on the ₹500/₹5000 case (similarity above 0.99) while losing most paraphrases.
 - **LLM judge per candidate:** accurate but adds a model call to every lookup, defeating the purpose of a cache.
 - **NER model:** better names and entities, but another model to host on a 512 MB free instance.
