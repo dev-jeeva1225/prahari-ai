@@ -23,7 +23,7 @@ import { cn } from '@/lib/cn'
 const stagger = (i: number) => ({ '--i': i }) as CSSProperties
 
 const metrics = [
-  { value: '0', unit: 'wrong answers', label: 'served from cache on 312 labelled pairs, vs 93 without the entity guard' },
+  { value: '0', unit: 'wrong answers', label: 'served from cache on 216 near-duplicate pairs, vs 104 without the entity guard' },
   { value: '100%', unit: 'PII recall', label: 'and precision on 554 synthetic Indian PII values across 7 types' },
   { value: '33', unit: 'ms p95', label: 'for a cache hit, vs about 700 ms for a provider call' },
   { value: '218', unit: 'req/s', label: 'on a laptop load test with 0 errors' },
