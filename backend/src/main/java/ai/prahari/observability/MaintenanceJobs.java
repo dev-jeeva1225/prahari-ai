@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,7 @@ import ai.prahari.tenancy.TenantBootstrap;
 
 /**
  * Housekeeping that keeps the database small (Neon's free tier has 1 GB) and the public demo
- * healthy: expired cache entries, old request logs, idle rate-limit buckets, and demo budget resets.
+ * healthy: expired cache entries, old request logs (all tenants, plus a shorter window for the demo), idle rate-limit buckets, and demo budget resets.
  */
 @Component
 public class MaintenanceJobs {
@@ -28,14 +29,19 @@ public class MaintenanceJobs {
     private final TenantBootstrap bootstrap;
     private final PrahariProperties props;
     private final Clock clock;
+    /** Request logs of every tenant are kept this long; the public demo keeps fewer (prahari.demo.retention-days). */
+    private final int logRetentionDays;
 
     public MaintenanceJobs(JdbcClient jdbc, CacheRepository cache, TenantBootstrap bootstrap, PrahariProperties props,
-                           Clock clock) {
+                           Clock clock,
+                           @Value("${prahari.request-log-retention-days:${PRAHARI_REQUEST_LOG_RETENTION_DAYS:30}}")
+                           int logRetentionDays) {
         this.jdbc = jdbc;
         this.cache = cache;
         this.bootstrap = bootstrap;
         this.props = props;
         this.clock = clock;
+        this.logRetentionDays = logRetentionDays;
     }
 
     @Scheduled(fixedDelayString = "PT15M", initialDelayString = "PT2M")
@@ -43,13 +49,14 @@ public class MaintenanceJobs {
         OffsetDateTime now = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC));
         int cacheRows = cache.deleteExpired(now.toInstant());
         int buckets = jdbc.sql("DELETE FROM rate_limit_buckets WHERE updated_at < ?").param(now.minusDays(1)).update();
-        int logs = 0;
+        int logs = jdbc.sql("DELETE FROM request_logs WHERE created_at < ?")
+                .param(now.minusDays(logRetentionDays)).update();
         if (bootstrap.demo() != null) {
-            logs = jdbc.sql("DELETE FROM request_logs WHERE tenant_id = ? AND created_at < ?")
+            logs += jdbc.sql("DELETE FROM request_logs WHERE tenant_id = ? AND created_at < ?")
                     .params(bootstrap.demo().tenantId(), now.minusDays(props.demo().retentionDays())).update();
         }
         if (cacheRows + buckets + logs > 0) {
-            log.info("Maintenance removed {} cache entries, {} rate-limit buckets, {} demo request logs",
+            log.info("Maintenance removed {} cache entries, {} rate-limit buckets, {} request logs",
                     cacheRows, buckets, logs);
         }
     }
