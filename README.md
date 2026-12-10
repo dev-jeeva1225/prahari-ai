@@ -204,9 +204,10 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `DB_POOL_SIZE` | `10` | Hikari pool size |
 | `PORT` | `8080` | HTTP port |
 | `LOG_FORMAT` | *(plain)* | Set to `ecs` or `logstash` for JSON logs |
-| `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes. **Set in production.** |
-| `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes. **Set in production.** |
-| `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
+| `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes, at least 32 bytes. **Required in production.** |
+| `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes and different from the pepper. **Required in production.** |
+| `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS. Also marks a production instance: it then refuses to start with missing, short, reused or default secrets. Generate each with `openssl rand -base64 48`. |
+| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. |
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |

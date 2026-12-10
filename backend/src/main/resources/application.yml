@@ -30,7 +30,9 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework
+  # Forwarded headers are not applied: Spring would trust the leftmost X-Forwarded-For entry,
+  # which the client controls. ClientIpResolver reads only the entries our proxies add.
+  forward-headers-strategy: none
   tomcat:
     max-swallow-size: 2MB
     max-http-form-post-size: 2MB
@@ -81,7 +83,16 @@ prahari:
     key-pepper: ${PRAHARI_SECURITY_KEY_PEPPER:local-dev-pepper-change-me}
     jwt-secret: ${PRAHARI_SECURITY_JWT_SECRET:local-dev-jwt-secret-change-me-at-least-32-bytes}
     jwt-ttl: 8h
+    # true marks a production instance: startup then refuses missing or default secrets.
     secure-cookies: ${PRAHARI_SECURE_COOKIES:false}
+  network:
+    # How many proxies in front of the app append to X-Forwarded-For (Render's edge: 1).
+    # The client IP used for per-IP limits is that many entries from the right.
+    trusted-proxy-hops: ${PRAHARI_TRUSTED_PROXY_HOPS:1}
+  pricing:
+    # Charged for a real model with no model_pricing row, in USD per million tokens.
+    default-input-per-mtok: 1.00
+    default-output-per-mtok: 5.00
   cache:
     eligible-max-temperature: 0.3
   embedding:

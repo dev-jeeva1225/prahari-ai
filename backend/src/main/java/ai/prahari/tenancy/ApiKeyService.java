@@ -15,6 +15,8 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -30,11 +32,17 @@ import ai.prahari.common.PrahariProperties;
  * full key (with a server-side pepper) is stored. The first 16 characters are the lookup
  * prefix, so verification is one indexed read plus a constant-time comparison.
  * Verified keys are cached briefly so the hot path does not hit the database every request.
+ *
+ * <p>Changes that affect a cached key (revoke, policy change) evict it immediately and again after
+ * the transaction commits. The second eviction closes a race: a request that reads the row
+ * between the first eviction and the commit still sees the old state and would re-cache it.
+ * Other gateway instances drop their cached copy within the cache TTL.
  */
 @Service
 public class ApiKeyService {
 
     public static final String KEY_PREFIX = "pk_live_";
+    static final Duration CACHE_TTL = Duration.ofSeconds(15);
     private static final int LOOKUP_LENGTH = 8;
     private static final int SECRET_LENGTH = 32;
     private static final char[] BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".toCharArray();
@@ -49,7 +57,7 @@ public class ApiKeyService {
     private final SecretKeySpec pepper;
     private final Cache<String, ApiKeyPrincipal> principalCache = Caffeine.newBuilder()
             .maximumSize(10_000)
-            .expireAfterWrite(Duration.ofSeconds(30))
+            .expireAfterWrite(CACHE_TTL)
             .build();
 
     public ApiKeyService(ApiKeyRepository keys, PolicyRepository policies, Clock clock, PrahariProperties props) {
@@ -110,13 +118,30 @@ public class ApiKeyService {
     @Transactional
     public boolean revoke(UUID tenantId, UUID keyId) {
         boolean revoked = keys.revoke(tenantId, keyId);
-        invalidateAll();
+        keys.findById(tenantId, keyId).ifPresent(r -> evictNowAndAfterCommit(r.keyHash()));
         return revoked;
     }
 
     /** Drops cached principals; called after any key or policy change so it takes effect at once. */
     public void invalidateAll() {
         principalCache.invalidateAll();
+        afterCommit(principalCache::invalidateAll);
+    }
+
+    private void evictNowAndAfterCommit(String keyHash) {
+        principalCache.invalidate(keyHash);
+        afterCommit(() -> principalCache.invalidate(keyHash));
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        }
     }
 
     String hash(String plaintext) {

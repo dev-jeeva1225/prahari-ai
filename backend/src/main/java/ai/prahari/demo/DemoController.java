@@ -17,11 +17,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import ai.prahari.common.ClientIpResolver;
 import ai.prahari.common.GatewayException;
 import ai.prahari.ratelimit.RateLimiter;
 
 /**
- * Public endpoints behind the live demo page. Every call is limited per IP, runs against the
+ * Public endpoints behind the live demo page. Every call is limited per IP and globally, runs against the
  * demo tenant, and uses simulated providers unless a real model is explicitly chosen.
  */
 @RestController
@@ -36,12 +37,17 @@ public class DemoController {
                                   boolean bypassCache) {
     }
 
+    /** All visitors together: caps database growth even if per-IP limits are evaded. */
+    static final int GLOBAL_PER_MINUTE = 120;
+
     private final DemoScenarios scenarios;
     private final RateLimiter rateLimiter;
+    private final ClientIpResolver clientIp;
 
-    public DemoController(DemoScenarios scenarios, RateLimiter rateLimiter) {
+    public DemoController(DemoScenarios scenarios, RateLimiter rateLimiter, ClientIpResolver clientIp) {
         this.scenarios = scenarios;
         this.rateLimiter = rateLimiter;
+        this.clientIp = clientIp;
     }
 
     @GetMapping("/models")
@@ -83,7 +89,8 @@ public class DemoController {
     }
 
     private void limit(HttpServletRequest request, int perMinute) {
-        rateLimiter.tryAcquire("demo-ip:" + request.getRemoteAddr(), perMinute, 1)
+        rateLimiter.tryAcquire("demo-ip:" + clientIp.resolve(request), perMinute, 1)
+                .or(() -> rateLimiter.tryAcquire("demo-global", GLOBAL_PER_MINUTE, 1))
                 .ifPresent(wait -> {
                     throw GatewayException.rateLimited(wait);
                 });
