@@ -11,9 +11,15 @@ public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoClosea
 
     private final TransformersEmbeddingModel model;
 
-    public LocalOnnxEmbeddingProvider(String resourceCacheDir) throws Exception {
+    public LocalOnnxEmbeddingProvider(String resourceCacheDir, String modelDir) throws Exception {
         this.model = new TransformersEmbeddingModel();
         this.model.setResourceCacheDirectory(resourceCacheDir);
+        java.nio.file.Path dir = java.nio.file.Path.of(modelDir).toAbsolutePath();
+        if (java.nio.file.Files.isRegularFile(dir.resolve("model.onnx"))) {
+            // Pre-fetched files: no network access at startup.
+            this.model.setModelResource("file:" + dir.resolve("model.onnx"));
+            this.model.setTokenizerResource("file:" + dir.resolve("tokenizer.json"));
+        }
         this.model.afterPropertiesSet();
     }
 

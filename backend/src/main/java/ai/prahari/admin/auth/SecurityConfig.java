@@ -30,7 +30,7 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt) throws Exception {
         http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(c -> c.spa().ignoringRequestMatchers("/v1/**", "/api/v1/auth/login", "/api/v1/auth/demo"))
+                .csrf(c -> c.spa().ignoringRequestMatchers("/v1/**", "/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/demo/**"))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable())

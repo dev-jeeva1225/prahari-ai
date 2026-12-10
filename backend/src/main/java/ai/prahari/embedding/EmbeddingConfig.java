@@ -17,8 +17,11 @@ public class EmbeddingConfig {
         String choice = props.embedding().provider();
         if ("local".equalsIgnoreCase(choice)) {
             try {
-                EmbeddingProvider local = new LocalOnnxEmbeddingProvider(props.embedding().resourceCacheDir());
-                log.info("Semantic cache embeddings: local ONNX all-MiniLM-L6-v2");
+                EmbeddingProvider local = new LocalOnnxEmbeddingProvider(props.embedding().resourceCacheDir(), props.embedding().modelDir());
+                long t0 = System.nanoTime();
+                local.embed("warm up the ONNX session so the first request is not slow");
+                log.info("Semantic cache embeddings: local ONNX all-MiniLM-L6-v2 (warm-up {} ms)",
+                        (System.nanoTime() - t0) / 1_000_000);
                 return local;
             } catch (Exception e) {
                 log.warn("Local ONNX embedding model failed to load ({}); falling back to hashing embeddings", e.toString());

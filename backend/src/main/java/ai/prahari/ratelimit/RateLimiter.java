@@ -29,8 +29,11 @@ public class RateLimiter {
      * @return empty when allowed, otherwise how long until enough tokens are available
      */
     public Optional<Duration> tryAcquire(String bucketKey, int perMinute, int cost) {
-        double capacity = perMinute;
-        double ratePerSecond = perMinute / 60.0;
+        return tryAcquire(bucketKey, perMinute, perMinute / 60.0, cost);
+    }
+
+    /** General form: a bucket of {@code capacity} tokens refilling at {@code ratePerSecond}. */
+    public Optional<Duration> tryAcquire(String bucketKey, double capacity, double ratePerSecond, int cost) {
         if (cost > capacity) {
             return Optional.of(Duration.ofSeconds(60));
         }

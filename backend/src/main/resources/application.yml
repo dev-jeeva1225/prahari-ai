@@ -1,6 +1,9 @@
 spring:
   application:
     name: prahari-gateway
+  autoconfigure:
+    # Dashboard users live in our own table; Boot's in-memory default user is not wanted.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   threads:
     virtual:
       enabled: true
@@ -18,6 +21,9 @@ spring:
   servlet:
     multipart:
       enabled: false
+  mvc:
+    problemdetails:
+      enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -72,6 +78,8 @@ prahari:
   embedding:
     provider: ${PRAHARI_EMBEDDING_PROVIDER:local}
     resource-cache-dir: ${PRAHARI_EMBEDDING_CACHE_DIR:${java.io.tmpdir}/prahari-onnx}
+    # Directory with model.onnx + tokenizer.json (see scripts/fetch-embedding-model.sh).
+    model-dir: ${PRAHARI_EMBEDDING_MODEL_DIR:models/all-MiniLM-L6-v2}
   providers:
     simulated:
       enabled: true

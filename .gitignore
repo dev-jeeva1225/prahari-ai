@@ -14,3 +14,4 @@ loadtest/results/*.json
 .vscode/
 *.iml
 .DS_Store
+backend/models/
