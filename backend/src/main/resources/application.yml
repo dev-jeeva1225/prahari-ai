@@ -16,6 +16,9 @@ spring:
       minimum-idle: 1
       idle-timeout: 60000
       connection-timeout: 5000
+      data-source-properties:
+        # Server error messages can inline the failing row (redacted prompts); keep them out of logs.
+        logServerErrorDetail: false
   flyway:
     locations: classpath:db/migration
   servlet:
@@ -25,7 +28,8 @@ spring:
     problemdetails:
       enabled: true
   lifecycle:
-    timeout-per-shutdown-phase: 20s
+    # Render sends SIGKILL 30 s after SIGTERM: graceful shutdown (15 s) plus the request-log drain must fit.
+    timeout-per-shutdown-phase: 15s
 
 server:
   port: ${PORT:8080}

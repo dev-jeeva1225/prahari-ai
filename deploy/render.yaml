@@ -10,7 +10,8 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /readyz
+    # Liveness, not readiness: a Neon blip must not make Render restart the instance (and reload ONNX).
+    healthCheckPath: /livez
     autoDeploy: true
     envVars:
       - key: SPRING_DATASOURCE_URL
