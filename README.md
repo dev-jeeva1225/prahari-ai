@@ -264,6 +264,7 @@ Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes d
 
 ## Documentation
 
+- [Run and test locally, end to end](docs/LOCAL_TESTING.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr)
 - [Product and engineering plan](docs/PLAN.md)
