@@ -54,7 +54,22 @@ public class RateLimiter {
         if (remaining.isPresent()) {
             return Optional.empty();
         }
-        double available = jdbc.sql("""
+        return Optional.of(waitFor(cost, available(bucketKey, capacity, ratePerSecond), ratePerSecond));
+    }
+
+    /**
+     * Checks a {@code perMinute} bucket without taking tokens: empty when at least one token is
+     * available, otherwise how long until one is. Used to count only failures (for example wrong
+     * passwords) while still refusing further attempts once the bucket is empty.
+     */
+    public Optional<Duration> peek(String bucketKey, int perMinute) {
+        double rate = perMinute / 60.0;
+        double available = available(bucketKey, perMinute, rate);
+        return available >= 1 ? Optional.empty() : Optional.of(waitFor(1, available, rate));
+    }
+
+    private double available(String bucketKey, double capacity, double ratePerSecond) {
+        return jdbc.sql("""
                 SELECT LEAST(:capacity, tokens + EXTRACT(EPOCH FROM (clock_timestamp() - updated_at)) * :rate)
                 FROM rate_limit_buckets WHERE bucket_key = :key""")
                 .param("key", bucketKey)
@@ -62,8 +77,11 @@ public class RateLimiter {
                 .param("rate", ratePerSecond)
                 .query(Double.class)
                 .optional()
-                .orElse(0.0);
+                .orElse(capacity);
+    }
+
+    private static Duration waitFor(int cost, double available, double ratePerSecond) {
         double seconds = Math.max(1.0, (cost - available) / ratePerSecond);
-        return Optional.of(Duration.ofSeconds((long) Math.ceil(seconds)));
+        return Duration.ofSeconds((long) Math.ceil(seconds));
     }
 }

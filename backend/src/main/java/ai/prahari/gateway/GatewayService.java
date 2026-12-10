@@ -5,14 +5,17 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -36,6 +39,7 @@ import ai.prahari.common.PrahariProperties;
 import ai.prahari.observability.LiveEvents;
 import ai.prahari.observability.RequestLogEntry;
 import ai.prahari.observability.RequestLogWriter;
+import ai.prahari.pii.PiiDetector;
 import ai.prahari.pii.PiiType;
 import ai.prahari.pii.RedactionSession;
 import ai.prahari.pii.StreamingRestorer;
@@ -79,11 +83,20 @@ public class GatewayService {
     private final ObjectMapper mapper;
     private final PrahariProperties props;
     private final Clock clock;
+    private final Duration providerTimeout;
+    private final Duration streamIdleTimeout;
+    private final Duration maxStreamDuration;
 
     public GatewayService(ApiKeyService apiKeys, RateLimiter rateLimiter, ResponseCache cache, BudgetService budgets,
                           PricingService pricing, RoutingService routing, RequestLogWriter logWriter,
                           LiveEvents liveEvents, MeterRegistry meters, ObjectMapper mapper, PrahariProperties props,
-                          Clock clock) {
+                          Clock clock,
+                          @Value("${prahari.timeouts.provider:60s}") Duration providerTimeout,
+                          @Value("${prahari.timeouts.stream-idle:30s}") Duration streamIdleTimeout,
+                          @Value("${prahari.timeouts.stream-max:5m}") Duration maxStreamDuration) {
+        this.providerTimeout = providerTimeout;
+        this.streamIdleTimeout = streamIdleTimeout;
+        this.maxStreamDuration = maxStreamDuration;
         this.apiKeys = apiKeys;
         this.rateLimiter = rateLimiter;
         this.cache = cache;
@@ -123,11 +136,22 @@ public class GatewayService {
             }
             ctx.time("budget", () -> reserveBudget(ctx));
             return ctx.stream ? callStreaming(ctx, sink) : callNonStreaming(ctx);
+        } catch (ClientDisconnectedException e) {
+            // The caller left; nothing to report to them.
+            ctx.httpStatus = 499;
+            ctx.errorCode = "client_disconnected";
+            safeRelease(ctx);
+            finish(ctx);
+            return null;
         } catch (GatewayException e) {
             ctx.httpStatus = e.status();
             ctx.errorCode = e.code();
             safeRelease(ctx);
             finish(ctx);
+            if (ctx.committed) {
+                reportInBand(sink, e.type(), e.code(), e.getMessage());
+                return null;
+            }
             throw e;
         } catch (RuntimeException e) {
             ctx.httpStatus = 500;
@@ -135,8 +159,22 @@ public class GatewayService {
             safeRelease(ctx);
             finish(ctx);
             log.error("Unexpected gateway error for {}", ctx.requestId, e);
-            throw new GatewayException(500, "server_error", "internal_error",
-                    "Internal gateway error. Request id: " + ctx.requestId);
+            String message = "Internal gateway error. Request id: " + ctx.requestId;
+            if (ctx.committed) {
+                // Headers are sent: a JSON error response is no longer possible.
+                reportInBand(sink, "server_error", "internal_error", message);
+                return null;
+            }
+            throw new GatewayException(500, "server_error", "internal_error", message);
+        }
+    }
+
+    private static void reportInBand(StreamSink sink, String type, String code, String message) {
+        try {
+            sink.error(type, code, message);
+            sink.done();
+        } catch (RuntimeException ignored) {
+            // the caller is gone or the stream is broken; nothing more to do
         }
     }
 
@@ -158,6 +196,11 @@ public class GatewayService {
             if (!m.isObject() || Json.text(m, "role") == null) {
                 throw GatewayException.invalidRequest("Each message needs a 'role'.");
             }
+        }
+        JsonNode n = body.get("n");
+        if (n != null && !n.isNull() && !(n.isIntegralNumber() && n.canConvertToInt() && n.intValue() == 1)) {
+            // Several choices multiply the cost past the budget hold, and only one choice can be cached.
+            throw new InvalidParameterException("n", "Only n=1 is supported.");
         }
         if (!routing.hasAlias(model)) {
             throw new GatewayException(404, "invalid_request_error", "model_not_found",
@@ -203,18 +246,17 @@ public class GatewayService {
         for (JsonNode message : ctx.request.get("messages")) {
             ObjectNode m = (ObjectNode) message;
             JsonNode content = m.get("content");
-            if (content == null) {
-                continue;
-            }
-            if (content.isString()) {
+            if (content != null && content.isString()) {
                 m.put("content", ctx.redaction.redact(content.stringValue()));
-            } else if (content.isArray()) {
+            } else if (content != null && content.isArray()) {
                 for (JsonNode part : content) {
                     if (part.isObject() && "text".equals(Json.text(part, "type")) && part.get("text") != null) {
                         ((ObjectNode) part).put("text", ctx.redaction.redact(Json.text(part, "text")));
                     }
                 }
             }
+            // Earlier assistant turns carry tool-call arguments, which hold user data too.
+            forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redact(args)));
         }
         ctx.promptRedacted = lastUserText(ctx.request);
         if (mode == Policy.PiiMode.BLOCK && ctx.redaction.hasRedactions()) {
@@ -241,8 +283,74 @@ public class GatewayService {
             ctx.cacheBypassReason = reason;
             return;
         }
-        ctx.cacheKeys = CacheKeys.of(ctx.modelAlias, ctx.request, mapper);
-        ctx.lookup = cache.lookup(ctx.principal.tenantId(), policy, ctx.cacheKeys);
+        if (mayHoldRawPii(ctx, policy) && containsDetectablePii(ctx.request)) {
+            // ALLOW mode, or a policy that redacts only some types: caching would store raw PII.
+            ctx.cacheBypassReason = "unredacted_pii";
+            return;
+        }
+        try {
+            ctx.cacheKeys = CacheKeys.of(ctx.modelAlias, ctx.request, mapper);
+            ctx.lookup = cache.lookup(ctx.principal.tenantId(), policy, ctx.cacheKeys);
+        } catch (RuntimeException e) {
+            // The cache is an optimisation: if it or the embedder fails, serve the request upstream.
+            log.warn("Cache lookup failed for {}: {}", ctx.requestId, e.getClass().getSimpleName());
+            meters.counter("prahari_cache_errors_total", "stage", "lookup").increment();
+            ctx.cacheKeys = null;
+            ctx.lookup = null;
+            ctx.cacheBypassReason = "cache_error";
+        }
+    }
+
+    /** True unless every known PII type was already redacted from the request. */
+    /** Replaces every detectable PII value with a non-restorable {@code [TYPE]} mask before storage. */
+    static String maskForStorage(String text) {
+        if (text == null) {
+            return null;
+        }
+        List<PiiDetector.Match> matches = PiiDetector.detect(text, EnumSet.allOf(PiiType.class));
+        if (matches.isEmpty()) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        int cursor = 0;
+        for (PiiDetector.Match m : matches) {
+            out.append(text, cursor, m.start()).append('[').append(m.type().name()).append(']');
+            cursor = m.end();
+        }
+        return out.append(text, cursor, text.length()).toString();
+    }
+
+    private static boolean mayHoldRawPii(GatewayContext ctx, Policy policy) {
+        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(EnumSet.allOf(PiiType.class));
+    }
+
+    private static boolean containsDetectablePii(ObjectNode request) {
+        RedactionSession probe = new RedactionSession(EnumSet.allOf(PiiType.class));
+        for (JsonNode message : request.get("messages")) {
+            probe.redact(CacheKeysAccess.content(message));
+            forEachToolArguments(message, (fn, args) -> probe.redact(args));
+            if (probe.hasRedactions()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Visits {@code tool_calls[].function.arguments} and the legacy {@code function_call.arguments}. */
+    private static void forEachToolArguments(JsonNode message, java.util.function.BiConsumer<ObjectNode, String> visitor) {
+        JsonNode calls = message.get("tool_calls");
+        if (calls != null && calls.isArray()) {
+            for (JsonNode call : calls) {
+                if (call.get("function") instanceof ObjectNode fn && fn.get("arguments") != null
+                        && fn.get("arguments").isString()) {
+                    visitor.accept(fn, fn.get("arguments").stringValue());
+                }
+            }
+        }
+        if (message.get("function_call") instanceof ObjectNode fn && fn.get("arguments") != null
+                && fn.get("arguments").isString()) {
+            visitor.accept(fn, fn.get("arguments").stringValue());
+        }
     }
 
     private void reserveBudget(GatewayContext ctx) {
@@ -268,6 +376,7 @@ public class GatewayService {
 
         if (ctx.stream) {
             sink.begin(headers(ctx));
+            ctx.committed = true;
             ObjectNode first = chunk(id, created, cached.upstreamModel());
             ObjectNode delta = ((ObjectNode) first.get("choices").get(0)).putObject("delta");
             delta.put("role", "assistant");
@@ -314,8 +423,7 @@ public class GatewayService {
         ObjectNode body = result.response().body();
         ctx.usage = result.response().usage().total() > 0 ? result.response().usage() : estimateUsage(ctx, body);
         ctx.costInr = pricing.costInr(ctx.provider, ctx.upstreamModel, ctx.usage);
-        ctx.time("budget", () -> budgets.settle(ctx.reservation, ctx.costInr));
-        ctx.reservation = BudgetService.Reservation.NONE;
+        settle(ctx);
 
         JsonNode choices = body.get("choices");
         JsonNode firstChoice = choices != null && choices.isArray() && !choices.isEmpty() ? choices.get(0) : null;
@@ -328,10 +436,14 @@ public class GatewayService {
         ctx.time("restore", () -> {
             if (choices != null) {
                 for (JsonNode c : choices) {
-                    JsonNode m = c.get("message");
-                    if (m instanceof ObjectNode mo && mo.get("content") != null && mo.get("content").isString()) {
+                    if (!(c.get("message") instanceof ObjectNode mo)) {
+                        continue;
+                    }
+                    if (mo.get("content") != null && mo.get("content").isString()) {
                         mo.put("content", ctx.redaction.restore(mo.get("content").stringValue()));
                     }
+                    // Tools must receive real values, not placeholders.
+                    forEachToolArguments(mo, (fn, args) -> fn.put("arguments", ctx.redaction.restore(args)));
                 }
             }
         });
@@ -346,7 +458,10 @@ public class GatewayService {
         ctx.upstreamModel = result.model();
         long streamStart = System.nanoTime();
 
+        // One restorer per choice for content, and one per (choice, tool call) for tool arguments,
+        // so a placeholder split across chunks is still restored.
         Map<Integer, StreamingRestorer> restorers = new HashMap<>();
+        Map<Integer, Map<Integer, StreamingRestorer>> toolRestorers = new HashMap<>();
         Map<Integer, StringBuilder> redactedText = new HashMap<>();
         String finishReason = null;
         boolean toolCalls = false;
@@ -354,35 +469,44 @@ public class GatewayService {
 
         try (ProviderStream stream = result.stream()) {
             sink.begin(headers(ctx));
+            ctx.committed = true;
             ObjectNode chunk = result.firstChunk();
             while (chunk != null) {
                 JsonNode choices = chunk.get("choices");
                 boolean usageOnly = choices == null || choices.isEmpty();
                 if (choices != null) {
-                    for (JsonNode c : choices) {
+                    for (JsonNode node : choices) {
+                        if (!(node instanceof ObjectNode c)) {
+                            continue;
+                        }
                         int index = Json.intValue(c, "index", 0);
                         choiceCount = Math.max(choiceCount, index + 1);
-                        JsonNode delta = c.get("delta");
-                        if (delta instanceof ObjectNode d) {
-                            if (d.has("tool_calls")) {
-                                toolCalls = true;
+                        String fr = Json.text(c, "finish_reason");
+                        // A finish chunk may have no delta; one is added so held-back text goes out before it.
+                        ObjectNode d = c.get("delta") instanceof ObjectNode existing ? existing
+                                : fr != null ? c.putObject("delta") : null;
+                        if (d == null) {
+                            continue;
+                        }
+                        StreamingRestorer restorer = restorers.computeIfAbsent(index, i -> ctx.redaction.streamingRestorer());
+                        String text = Json.text(d, "content");
+                        if (text != null) {
+                            redactedText.computeIfAbsent(index, i -> new StringBuilder()).append(text);
+                            d.put("content", restorer.push(text));
+                        }
+                        if (d.has("tool_calls")) {
+                            toolCalls = true;
+                            restoreToolCallDeltas(ctx, d, toolRestorers.computeIfAbsent(index, i -> new TreeMap<>()));
+                        }
+                        if (fr != null) {
+                            String rest = restorer.flush();
+                            if (!rest.isEmpty()) {
+                                String current = Json.text(d, "content");
+                                d.put("content", (current == null ? "" : current) + rest);
                             }
-                            String text = Json.text(d, "content");
-                            StreamingRestorer restorer = restorers.computeIfAbsent(index, i -> ctx.redaction.streamingRestorer());
-                            if (text != null) {
-                                redactedText.computeIfAbsent(index, i -> new StringBuilder()).append(text);
-                                d.put("content", restorer.push(text));
-                            }
-                            String fr = Json.text(c, "finish_reason");
-                            if (fr != null) {
-                                String rest = restorer.flush();
-                                if (!rest.isEmpty()) {
-                                    String current = Json.text(d, "content");
-                                    d.put("content", (current == null ? "" : current) + rest);
-                                }
-                                if (index == 0) {
-                                    finishReason = fr;
-                                }
+                            flushToolRestorers(d, toolRestorers.remove(index));
+                            if (index == 0) {
+                                finishReason = fr;
                             }
                         }
                     }
@@ -395,45 +519,45 @@ public class GatewayService {
             }
             // Anything still held back (stream ended without a finish_reason) is emitted now.
             for (var entry : restorers.entrySet()) {
+                ObjectNode tail = chunk("chatcmpl-" + ctx.requestId.substring(4), clock.instant().getEpochSecond(), ctx.upstreamModel);
+                ObjectNode c = (ObjectNode) tail.get("choices").get(0);
+                c.put("index", entry.getKey());
+                ObjectNode d = c.putObject("delta");
                 String rest = entry.getValue().flush();
                 if (!rest.isEmpty()) {
-                    ObjectNode tail = chunk("chatcmpl-" + ctx.requestId.substring(4), clock.instant().getEpochSecond(), ctx.upstreamModel);
-                    ObjectNode c = (ObjectNode) tail.get("choices").get(0);
-                    c.put("index", entry.getKey());
-                    c.putObject("delta").put("content", rest);
-                    c.putNull("finish_reason");
+                    d.put("content", rest);
+                }
+                flushToolRestorers(d, toolRestorers.remove(entry.getKey()));
+                c.putNull("finish_reason");
+                if (!d.isEmpty()) {
                     sink.chunk(tail);
                 }
             }
             sink.done();
-            ctx.usage = stream.usage() != null ? stream.usage()
-                    : new Usage(estimatePromptTokens(ctx.request),
-                            Usage.estimateTokens(redactedText.getOrDefault(0, new StringBuilder()).toString()), true);
+            result.outcome().succeeded();
+            ctx.usage = stream.usage() != null ? stream.usage() : estimatedStreamUsage(ctx, redactedText);
         } catch (ProviderException e) {
             // Mid-stream failure: the response is already committed, so report it in-band.
+            result.outcome().failed(e);
             ctx.httpStatus = 502;
             ctx.errorCode = e.reason();
-            try {
-                sink.error("upstream_error", e.reason(), e.getMessage());
-                sink.done();
-            } catch (ClientDisconnectedException ignored) {
-                // nobody left to tell
-            }
-            ctx.usage = new Usage(estimatePromptTokens(ctx.request),
-                    Usage.estimateTokens(redactedText.getOrDefault(0, new StringBuilder()).toString()), true);
+            log.info("Stream from {} failed mid-way for {}: {}", ctx.provider, ctx.requestId, e.reason());
+            reportInBand(sink, "upstream_error", e.reason(),
+                    "The model provider stopped the response early. Retry the request.");
+            ctx.usage = estimatedStreamUsage(ctx, redactedText);
         } catch (ClientDisconnectedException e) {
             // The caller went away; the upstream stream is closed by try-with-resources. Charge what was generated.
             ctx.httpStatus = 499;
             ctx.errorCode = "client_disconnected";
-            ctx.usage = new Usage(estimatePromptTokens(ctx.request),
-                    Usage.estimateTokens(redactedText.getOrDefault(0, new StringBuilder()).toString()), true);
+            ctx.usage = estimatedStreamUsage(ctx, redactedText);
         } finally {
+            // No-op if an outcome was already reported; otherwise the provider was not at fault.
+            result.outcome().succeeded();
             ctx.stageMillis.merge("stream", (System.nanoTime() - streamStart) / 1_000_000.0, Double::sum);
         }
 
         ctx.costInr = pricing.costInr(ctx.provider, ctx.upstreamModel, ctx.usage);
-        ctx.time("budget", () -> budgets.settle(ctx.reservation, ctx.costInr));
-        ctx.reservation = BudgetService.Reservation.NONE;
+        settle(ctx);
         String content = redactedText.containsKey(0) ? redactedText.get(0).toString() : null;
         ctx.responseRedacted = content;
         if (ctx.errorCode == null) {
@@ -441,6 +565,60 @@ public class GatewayService {
         }
         finish(ctx);
         return null;
+    }
+
+    private static void restoreToolCallDeltas(GatewayContext ctx, ObjectNode delta, Map<Integer, StreamingRestorer> byTool) {
+        JsonNode calls = delta.get("tool_calls");
+        if (calls == null || !calls.isArray()) {
+            return;
+        }
+        for (JsonNode call : calls) {
+            int toolIndex = Json.intValue(call, "index", 0);
+            if (call.get("function") instanceof ObjectNode fn && fn.get("arguments") != null
+                    && fn.get("arguments").isString()) {
+                StreamingRestorer r = byTool.computeIfAbsent(toolIndex, i -> ctx.redaction.streamingRestorer());
+                fn.put("arguments", r.push(fn.get("arguments").stringValue()));
+            }
+        }
+    }
+
+    /** Emits held-back tool arguments as extra {@code tool_calls} deltas, which clients append by index. */
+    private static void flushToolRestorers(ObjectNode delta, Map<Integer, StreamingRestorer> byTool) {
+        if (byTool == null) {
+            return;
+        }
+        byTool.forEach((toolIndex, restorer) -> {
+            String rest = restorer.flush();
+            if (rest.isEmpty()) {
+                return;
+            }
+            ArrayNode calls = delta.get("tool_calls") instanceof ArrayNode existing ? existing : delta.putArray("tool_calls");
+            ObjectNode call = calls.addObject();
+            call.put("index", toolIndex);
+            call.putObject("function").put("arguments", rest);
+        });
+    }
+
+    private static Usage estimatedStreamUsage(GatewayContext ctx, Map<Integer, StringBuilder> redactedText) {
+        int completion = 0;
+        for (StringBuilder text : redactedText.values()) {
+            completion += Usage.estimateTokens(text.toString());
+        }
+        return new Usage(estimatePromptTokens(ctx.request), completion, true);
+    }
+
+    /**
+     * Charges the actual cost. If that fails after the answer was produced, the answer still goes
+     * out: the hold is left in place for the sweeper rather than released at zero.
+     */
+    private void settle(GatewayContext ctx) {
+        try {
+            ctx.time("budget", () -> budgets.settle(ctx.reservation, ctx.costInr));
+        } catch (RuntimeException e) {
+            log.warn("Budget settle failed for {}; leaving the hold for the sweeper: {}", ctx.requestId,
+                    e.getClass().getSimpleName());
+        }
+        ctx.reservation = BudgetService.Reservation.NONE;
     }
 
     private void maybeStore(GatewayContext ctx, String content, String finishReason, boolean toolCalls, int choices) {
@@ -497,13 +675,21 @@ public class GatewayService {
             counts.forEach((t, n) -> redactions.put(t.name(), n));
         }
         boolean storeContent = ctx.principal.policy().storeContent();
+        String storedPrompt = null;
+        String storedResponse = null;
+        if (storeContent) {
+            boolean scrub = mayHoldRawPii(ctx, ctx.principal.policy());
+            // ALLOW mode or a partial policy sends some PII upstream on purpose; it is still never persisted.
+            storedPrompt = scrub ? maskForStorage(ctx.promptRedacted) : ctx.promptRedacted;
+            storedResponse = scrub ? maskForStorage(ctx.responseRedacted) : ctx.responseRedacted;
+        }
         RequestLogEntry entry = new RequestLogEntry(
                 Ids.newId(), ctx.principal.tenantId(), ctx.principal.keyId(), ctx.principal.keyPrefix(), ctx.requestId,
                 alias, ctx.provider, ctx.upstreamModel, status, ctx.httpStatus, ctx.errorCode, cacheOutcome,
                 ctx.lookup != null ? ctx.lookup.similarity() : null,
                 ctx.usage.promptTokens(), ctx.usage.completionTokens(), ctx.costInr, ctx.savedInr, redactions,
                 List.copyOf(ctx.attempts), roundTimings(ctx.stageMillis), latency, ctx.stream,
-                storeContent ? ctx.promptRedacted : null, storeContent ? ctx.responseRedacted : null,
+                storedPrompt, storedResponse,
                 clock.instant());
         logWriter.submit(entry);
         liveEvents.publish(ctx.principal.tenantId(), entry);
@@ -554,7 +740,7 @@ public class GatewayService {
     // ---------------------------------------------------------------- helpers
 
     private CallOptions callOptions(GatewayContext ctx) {
-        return new CallOptions(Duration.ofSeconds(60), ctx.overrides.faultPlan());
+        return new CallOptions(providerTimeout, ctx.overrides.faultPlan(), streamIdleTimeout, maxStreamDuration);
     }
 
     private CircuitBreakerRegistry breakers(GatewayContext ctx) {

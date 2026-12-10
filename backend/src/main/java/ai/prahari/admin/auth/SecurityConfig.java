@@ -11,7 +11,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+
+import ai.prahari.common.PrahariProperties;
 
 /**
  * Two kinds of callers:
@@ -27,17 +30,23 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, UserSessions sessions,
+                                           PrahariProperties props) throws Exception {
         http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(c -> c.spa().ignoringRequestMatchers("/v1/**", "/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/demo/**"))
+                // Login and demo sign-in need the token too: otherwise another site could post a
+                // form that silently replaces the visitor's session (login CSRF). The SPA already
+                // sends the header on every POST. The public demo endpoints carry no session.
+                .csrf(c -> c.spa()
+                        .csrfTokenRepository(csrfTokens(props))
+                        .ignoringRequestMatchers("/v1/**", "/api/v1/demo/**"))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable())
                 .headers(h -> h
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new SessionCookieFilter(jwt), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new SessionCookieFilter(jwt, sessions), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/v1/**").permitAll()
                         .requestMatchers("/livez", "/readyz").permitAll()
@@ -49,6 +58,16 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated());
         return http.build();
+    }
+
+    /**
+     * Forwarded headers are not trusted (see ClientIpResolver), so behind the platform's TLS proxy
+     * every request looks like plain HTTP. The cookie's Secure flag therefore follows configuration.
+     */
+    private static CookieCsrfTokenRepository csrfTokens(PrahariProperties props) {
+        CookieCsrfTokenRepository repo = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repo.setCookieCustomizer(cookie -> cookie.secure(props.security().secureCookies()).sameSite("Strict"));
+        return repo;
     }
 
     @Bean

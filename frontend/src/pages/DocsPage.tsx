@@ -79,13 +79,16 @@ const requestHeaders: [string, string][] = [
 ]
 
 const errors: [string, string, string][] = [
+  ['400', 'invalid_request', 'The body is not valid JSON, has no messages, or uses an unsupported parameter such as n > 1. The param field names it.'],
   ['401', 'invalid_api_key', 'Missing, malformed, revoked or expired key. Checked before the body is read.'],
   ['403', 'pii_blocked', 'The key\'s policy is BLOCK and the request contains personal data. The response lists the types, never the values.'],
   ['403', 'model_not_allowed', 'The key\'s policy does not allow this model alias.'],
   ['404', 'model_not_found', 'Unknown model alias. The message lists the available ones.'],
+  ['413', 'request_too_large', 'The body is larger than 1 MB. It is rejected before it is read in full.'],
   ['429', 'rate_limit_exceeded', 'Request or token rate limit hit. Honour the Retry-After header (seconds).'],
   ['429', 'insufficient_quota', 'The key\'s daily or monthly ₹ budget is used up.'],
-  ['503', 'all_providers_failed', 'Every provider in the alias\'s fallback chain failed or has an open circuit.'],
+  ['503', 'all_providers_failed', 'Every provider in the alias\'s fallback chain failed or has an open circuit. Retry after the Retry-After header.'],
+  ['502', 'all_providers_failed', 'Every provider rejected the gateway\'s own key or model name. A configuration problem; retrying will not help.'],
 ]
 
 const aliases: [string, string][] = [

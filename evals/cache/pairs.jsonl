@@ -310,3 +310,33 @@
 {"a": "How do I deposit cash?", "b": "How do I withdraw cash?", "should_hit": false, "category": "different_intent"}
 {"a": "Increase the font size", "b": "Decrease the font size", "should_hit": false, "category": "different_intent"}
 {"a": "How do I add money to my wallet?", "b": "How do I withdraw money from my wallet?", "should_hit": false, "category": "different_intent"}
+{"a": "Transfer 5 lakh to Ravi", "b": "Transfer 5 crore to Ravi", "should_hit": false, "category": "different_scale"}
+{"a": "Is a loan of 2 lakh approved?", "b": "Is a loan of 2 crore approved?", "should_hit": false, "category": "different_scale"}
+{"a": "What is the fee on a 10 thousand transfer?", "b": "What is the fee on a 10 million transfer?", "should_hit": false, "category": "different_scale"}
+{"a": "Can I get 5% cashback?", "b": "Can I get 5 cashback?", "should_hit": false, "category": "different_scale"}
+{"a": "Is the interest 7% per year?", "b": "Is the interest 7% per month?", "should_hit": false, "category": "different_scale"}
+{"a": "Will the refund arrive in 3 days?", "b": "Will the refund arrive in 3 hours?", "should_hit": false, "category": "different_scale"}
+{"a": "Upgrade my plan to 10 GB", "b": "Upgrade my plan to 10 MB", "should_hit": false, "category": "different_scale"}
+{"a": "Send ₹500 to Ravi", "b": "Send $500 to Ravi", "should_hit": false, "category": "different_scale"}
+{"a": "Pay 2 hundred rupees to Meera", "b": "Pay 2 thousand rupees to Meera", "should_hit": false, "category": "different_scale"}
+{"a": "Block transactions above 50 thousand", "b": "Block transactions above 50 lakh", "should_hit": false, "category": "different_scale"}
+{"a": "Send 500 from Ravi to Amit", "b": "Send 500 from Amit to Ravi", "should_hit": false, "category": "swapped_order"}
+{"a": "Move ₹2000 from Priya to Kiran", "b": "Move ₹2000 from Kiran to Priya", "should_hit": false, "category": "swapped_order"}
+{"a": "Schedule the payment for 03/04/2026", "b": "Schedule the payment for 04/03/2026", "should_hit": false, "category": "swapped_order"}
+{"a": "Was I charged on 05/06/2026?", "b": "Was I charged on 06/05/2026?", "should_hit": false, "category": "swapped_order"}
+{"a": "Transfer the balance from Savings to Current", "b": "Transfer the balance from Current to Savings", "should_hit": false, "category": "swapped_order"}
+{"a": "Swap 100 USD into INR", "b": "Swap 100 INR into USD", "should_hit": false, "category": "swapped_order"}
+{"a": "what is the shipping policy?", "b": "what is the return policy?", "should_hit": false, "category": "different_subject"}
+{"a": "write a letter to my landlord ravi kumar", "b": "write a letter to my landlord amit shah", "should_hit": false, "category": "different_subject"}
+{"a": "how do I renew my car insurance?", "b": "how do I renew my health insurance?", "should_hit": false, "category": "different_subject"}
+{"a": "how do I close my savings account?", "b": "how do I close my current account?", "should_hit": false, "category": "different_subject"}
+{"a": "what is the cancellation fee for flights?", "b": "what is the cancellation fee for hotels?", "should_hit": false, "category": "different_subject"}
+{"a": "send a reminder email to my tenant suresh", "b": "send a reminder email to my tenant fatima", "should_hit": false, "category": "different_subject"}
+{"a": "what are the charges for an atm withdrawal?", "b": "what are the charges for a cheque withdrawal?", "should_hit": false, "category": "different_subject"}
+{"a": "how do I change my billing address?", "b": "how do I change my shipping address?", "should_hit": false, "category": "different_subject"}
+{"a": "Send ₹500 to Ravi", "b": "Send Rs 500 to Ravi", "should_hit": true, "category": "paraphrase"}
+{"a": "Send ₹500 to Ravi", "b": "Please send 500 rupees to Ravi", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer 5 lakh to Ravi", "b": "Transfer 5 lakh rupees to Ravi", "should_hit": true, "category": "paraphrase"}
+{"a": "what is the shipping policy?", "b": "what is your shipping policy?", "should_hit": true, "category": "paraphrase"}
+{"a": "how do I renew my car insurance?", "b": "how can I renew my car insurance?", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay Meera ₹2,500 today", "b": "Pay Meera ₹2500 today", "should_hit": true, "category": "paraphrase"}

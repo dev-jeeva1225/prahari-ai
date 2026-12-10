@@ -12,16 +12,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ApiKeyRepository {
 
+    /** {@code tenantActive} is false when the key's tenant is suspended: its keys stop working. */
     public record ApiKeyRow(UUID id, UUID tenantId, UUID policyId, String name, String prefix, String keyHash,
-                            String status, Instant lastUsedAt, Instant expiresAt, Instant createdAt) {
+                            String status, Instant lastUsedAt, Instant expiresAt, Instant createdAt,
+                            boolean tenantActive) {
 
         public boolean usable(Instant now) {
-            return "ACTIVE".equals(status) && (expiresAt == null || expiresAt.isAfter(now));
+            return tenantActive && "ACTIVE".equals(status) && (expiresAt == null || expiresAt.isAfter(now));
         }
     }
 
-    private static final String COLUMNS =
-            "id, tenant_id, policy_id, name, prefix, key_hash, status, last_used_at, expires_at, created_at";
+    private static final String SELECT = """
+            SELECT k.id, k.tenant_id, k.policy_id, k.name, k.prefix, k.key_hash, k.status, k.last_used_at,
+                   k.expires_at, k.created_at, t.status = 'ACTIVE' AS tenant_active
+            FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
+            """;
 
     private final JdbcClient jdbc;
 
@@ -30,21 +35,21 @@ public class ApiKeyRepository {
     }
 
     public Optional<ApiKeyRow> findByPrefix(String prefix) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM api_keys WHERE prefix = ?")
+        return jdbc.sql(SELECT + "WHERE k.prefix = ?")
                 .param(prefix)
                 .query(ApiKeyRepository::map)
                 .optional();
     }
 
     public Optional<ApiKeyRow> findById(UUID tenantId, UUID id) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM api_keys WHERE tenant_id = ? AND id = ?")
+        return jdbc.sql(SELECT + "WHERE k.tenant_id = ? AND k.id = ?")
                 .params(tenantId, id)
                 .query(ApiKeyRepository::map)
                 .optional();
     }
 
     public List<ApiKeyRow> findAll(UUID tenantId) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM api_keys WHERE tenant_id = ? ORDER BY created_at DESC")
+        return jdbc.sql(SELECT + "WHERE k.tenant_id = ? ORDER BY k.created_at DESC")
                 .param(tenantId)
                 .query(ApiKeyRepository::map)
                 .list();
@@ -85,7 +90,8 @@ public class ApiKeyRepository {
                 rs.getString("status"),
                 toInstant(rs.getObject("last_used_at", OffsetDateTime.class)),
                 toInstant(rs.getObject("expires_at", OffsetDateTime.class)),
-                toInstant(rs.getObject("created_at", OffsetDateTime.class)));
+                toInstant(rs.getObject("created_at", OffsetDateTime.class)),
+                rs.getBoolean("tenant_active"));
     }
 
     private static Instant toInstant(OffsetDateTime t) {

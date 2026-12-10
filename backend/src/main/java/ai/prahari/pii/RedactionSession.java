@@ -13,14 +13,24 @@ import java.util.regex.Pattern;
  * Redaction state for one request. The same value always maps to the same placeholder
  * (for example {@code [AADHAAR_1]}) so the model can still refer to it consistently.
  * The placeholder-to-value map lives only in memory for the lifetime of the request.
+ *
+ * <p>Text that already looks like a placeholder is neutralized before redaction (a zero-width
+ * space goes after the '['), so a caller who types {@code [PHONE_1]} cannot make the restore
+ * step print a phone number that was masked elsewhere in the conversation.
  */
 public final class RedactionSession {
 
     /** Matches any placeholder this class can produce. */
-    public static final Pattern PLACEHOLDER = Pattern.compile("\\[(EMAIL|AADHAAR|PAN|CARD|UPI|IFSC|PHONE)_(\\d{1,4})]");
+    public static final Pattern PLACEHOLDER = Pattern.compile("\\[(EMAIL|AADHAAR|PAN|CARD|UPI|IFSC|PHONE)_(\\d{1,6})]");
 
-    /** Longest possible placeholder, e.g. "[AADHAAR_9999]". Bounds the streaming hold-back. */
-    public static final int MAX_PLACEHOLDER_LENGTH = "[AADHAAR_9999]".length();
+    /**
+     * Longest possible placeholder, e.g. "[AADHAAR_999999]". Bounds the streaming hold-back.
+     * Six digits are enough: a request body is capped at a few MiB and every value is several characters.
+     */
+    public static final int MAX_PLACEHOLDER_LENGTH = "[AADHAAR_999999]".length();
+
+    private static final int MAX_INDEX = 999_999;
+    private static final String NEUTRAL_OPEN = "[​";
 
     private final Set<PiiType> enabled;
     private final Map<String, String> valueToPlaceholder = new HashMap<>();
@@ -33,35 +43,69 @@ public final class RedactionSession {
 
     /** Replaces every detected value in {@code text} with its placeholder. */
     public String redact(String text) {
-        List<PiiDetector.Match> matches = PiiDetector.detect(text, enabled);
-        if (matches.isEmpty()) {
+        if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return text;
         }
-        StringBuilder out = new StringBuilder(text.length());
+        String safe = neutralizePlaceholders(text);
+        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled);
+        if (matches.isEmpty()) {
+            return safe;
+        }
+        StringBuilder out = new StringBuilder(safe.length());
         int cursor = 0;
         for (PiiDetector.Match m : matches) {
-            out.append(text, cursor, m.start());
+            out.append(safe, cursor, m.start());
             out.append(placeholderFor(m.type(), m.value()));
             cursor = m.end();
         }
-        out.append(text, cursor, text.length());
+        out.append(safe, cursor, safe.length());
         return out.toString();
+    }
+
+    /** Breaks placeholder-shaped text the caller wrote, so it never restores to a real value. */
+    static String neutralizePlaceholders(String text) {
+        if (text.indexOf('[') < 0) {
+            return text;
+        }
+        Matcher m = PLACEHOLDER.matcher(text);
+        if (!m.find()) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length() + 8);
+        int cursor = 0;
+        do {
+            out.append(text, cursor, m.start()).append(NEUTRAL_OPEN).append(text, m.start() + 1, m.end());
+            cursor = m.end();
+        } while (m.find());
+        return out.append(text, cursor, text.length()).toString();
     }
 
     private String placeholderFor(PiiType type, String value) {
         String key = type.name() + '\u0000' + normalize(type, value);
-        return valueToPlaceholder.computeIfAbsent(key, k -> {
-            int n = counters.merge(type, 1, Integer::sum);
-            String placeholder = "[" + type.name() + "_" + n + "]";
-            placeholderToValue.put(placeholder, value);
-            return placeholder;
-        });
+        String existing = valueToPlaceholder.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        int n = counters.getOrDefault(type, 0) + 1;
+        if (n > MAX_INDEX) {
+            throw new IllegalStateException("Too many distinct " + type + " values in one request");
+        }
+        counters.put(type, n);
+        String placeholder = "[" + type.name() + "_" + n + "]";
+        valueToPlaceholder.put(key, placeholder);
+        placeholderToValue.put(placeholder, value);
+        return placeholder;
     }
 
     private static String normalize(PiiType type, String value) {
         return switch (type) {
-            case AADHAAR, CARD, PHONE -> PiiDetector.digitsOnly(value);
-            case EMAIL, UPI, PAN, IFSC -> value.toLowerCase();
+            case AADHAAR, CARD -> PiiDetector.digitsOnly(value);
+            // "+91 98765 43210", "09876543210" and "9876543210" are the same number.
+            case PHONE -> {
+                String d = PiiDetector.digitsOnly(value);
+                yield d.length() > 10 ? d.substring(d.length() - 10) : d;
+            }
+            case EMAIL, UPI, PAN, IFSC -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
         };
     }
 

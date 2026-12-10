@@ -8,7 +8,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -42,14 +44,20 @@ public class KeysController {
     }
 
     public record CreateKey(@NotBlank @Size(max = 80) String name, @NotNull UUID policyId,
-                            @DecimalMin("0") BigDecimal dailyLimitInr, @DecimalMin("0") BigDecimal monthlyLimitInr) {
+                            @DecimalMin("0") @DecimalMax(MAX_LIMIT) @Digits(integer = 10, fraction = 6) BigDecimal dailyLimitInr,
+                            @DecimalMin("0") @DecimalMax(MAX_LIMIT) @Digits(integer = 10, fraction = 6) BigDecimal monthlyLimitInr) {
     }
+
+    /** Ten crore rupees: far above any real budget, well inside NUMERIC(16,6). */
+    static final String MAX_LIMIT = "1000000000";
 
     /** The only response that ever contains a key's plaintext. */
     public record CreatedKey(KeyView key, String plaintext) {
     }
 
-    public record BudgetUpdate(@DecimalMin("0") BigDecimal dailyLimitInr, @DecimalMin("0") BigDecimal monthlyLimitInr) {
+    public record BudgetUpdate(
+            @DecimalMin("0") @DecimalMax(MAX_LIMIT) @Digits(integer = 10, fraction = 6) BigDecimal dailyLimitInr,
+            @DecimalMin("0") @DecimalMax(MAX_LIMIT) @Digits(integer = 10, fraction = 6) BigDecimal monthlyLimitInr) {
     }
 
     public record PolicyAssignment(@NotNull UUID policyId) {
@@ -97,10 +105,18 @@ public class KeysController {
     public CreatedKey rotate(@AuthenticationPrincipal AdminPrincipal me, @PathVariable UUID id) {
         var old = keyRepository.findById(me.tenantId(), id)
                 .orElseThrow(() -> new AdminExceptionHandler.NotFoundException("API key not found"));
+        if (!"ACTIVE".equals(old.status())) {
+            // Rotating a revoked key would quietly bring it back to life.
+            throw new AdminExceptionHandler.ConflictException("Only active keys can be rotated.");
+        }
         var limits = budgets.limits(id);
         var issued = apiKeys.issue(me.tenantId(), old.policyId(), old.name());
         budgets.setLimits(me.tenantId(), issued.id(), limits.dailyInr(), limits.monthlyInr());
-        apiKeys.revoke(me.tenantId(), id);
+        // The new key continues today's and this month's spend instead of starting from zero.
+        budgets.carryOverUsage(me.tenantId(), id, issued.id());
+        if (!apiKeys.revoke(me.tenantId(), id)) {
+            throw new AdminExceptionHandler.ConflictException("The key was revoked while rotating it.");
+        }
         audit.record(me, "key.rotated", "api_key", id, Map.of("newKeyId", issued.id().toString()));
         return new CreatedKey(view(me.tenantId(), keyRepository.findById(me.tenantId(), issued.id()).orElseThrow()),
                 issued.plaintext());
@@ -145,7 +161,7 @@ public class KeysController {
 
     private void requirePolicy(AdminPrincipal me, UUID policyId) {
         policies.findById(me.tenantId(), policyId)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown policy " + policyId));
+                .orElseThrow(() -> new AdminExceptionHandler.BadRequestException("Unknown policy."));
     }
 
     private KeyView view(UUID tenantId, ApiKeyRepository.ApiKeyRow r) {

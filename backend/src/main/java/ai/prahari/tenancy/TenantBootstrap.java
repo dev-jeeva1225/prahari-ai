@@ -2,6 +2,7 @@ package ai.prahari.tenancy;
 
 import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -76,7 +77,9 @@ public class TenantBootstrap implements ApplicationRunner {
 
         Policy policy = policies.findAll(tenantId).stream().filter(p -> p.name().equals("default")).findFirst()
                 .orElseGet(() -> policies.insert(new Policy(null, tenantId, "default", Policy.PiiMode.REDACT,
-                        EnumSet.allOf(PiiType.class), true, true, 0.90, 86_400, Set.of(), 120, 200_000, true)));
+                        // storeContent=false: visitors type into the public demo, and anything the
+                        // detector misses must not be stored or shown to other anonymous viewers.
+                        EnumSet.allOf(PiiType.class), true, true, 0.90, 86_400, Set.of(), 120, 200_000, false)));
 
         UUID keyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
                 .params(tenantId, DEMO_KEY_NAME).query(UUID.class).optional()
@@ -110,12 +113,18 @@ public class TenantBootstrap implements ApplicationRunner {
             log.warn("PRAHARI_ADMIN_PASSWORD is shorter than 12 characters; admin user not created");
             return;
         }
-        int updated = jdbc.sql("UPDATE users SET password_hash = ?, updated_at = now() WHERE email = ?")
-                .params(passwords.encode(password), email.toLowerCase()).update();
-        if (updated == 0) {
+        String normalized = email.toLowerCase(Locale.ROOT);
+        var existingHash = jdbc.sql("SELECT password_hash FROM users WHERE email = ?").param(normalized)
+                .query(String.class).optional();
+        if (existingHash.isEmpty()) {
             jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'OWNER')")
-                    .params(Ids.newId(), tenantId, email.toLowerCase(), passwords.encode(password)).update();
+                    .params(Ids.newId(), tenantId, normalized, passwords.encode(password)).update();
             log.info("Created admin user {}", email);
+        } else if (!passwords.matches(password, existingHash.get())) {
+            // A new password revokes every session signed in with the old one.
+            jdbc.sql("UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = now() WHERE email = ?")
+                    .params(passwords.encode(password), normalized).update();
+            log.info("Updated the admin password and signed out existing sessions");
         }
     }
 }

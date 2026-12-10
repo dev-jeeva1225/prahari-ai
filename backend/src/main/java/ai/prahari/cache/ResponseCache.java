@@ -13,7 +13,7 @@ import ai.prahari.tenancy.Policy;
 
 /**
  * Two-level response cache: exact match first (a hash lookup), then semantic match
- * (embedding + pgvector + entity guard). Only redacted text is ever stored.
+ * (embedding + pgvector + entity fingerprint + {@link ContentGuard}). Only redacted text is ever stored.
  */
 @Service
 public class ResponseCache {
@@ -70,15 +70,26 @@ public class ResponseCache {
             return new Lookup(Outcome.MISS, null, null, null, fingerprint, null, null);
         }
 
-        float[] vector = embeddings.embed(keys.finalUserMessage());
+        String prompt = keys.finalUserMessage();
+        // A prompt longer than the model's input would be cut off before embedding; two such prompts
+        // that differ only near the end would look identical, so they get exact matching only.
+        if (embeddings.truncates(prompt)) {
+            return new Lookup(Outcome.MISS, null, null, null, fingerprint, null, null);
+        }
+        float[] vector = embeddings.embed(prompt);
+        if (!usable(vector)) {
+            // e.g. "👍" with the hashing provider: a zero vector has no direction, so no similarity.
+            return new Lookup(Outcome.MISS, null, null, null, fingerprint, null, null);
+        }
         List<CacheRepository.Entry> candidates =
-                repository.findNearest(tenantId, keys.scopeHash(), vector, now, CANDIDATES);
+                repository.findNearest(tenantId, keys.scopeHash(), embeddings.name(), vector, now, CANDIDATES);
         CacheRepository.Entry blocked = null;
         for (CacheRepository.Entry c : candidates) {
-            if (c.similarity() < policy.similarityThreshold()) {
-                break; // sorted best first
+            if (!(c.similarity() >= policy.similarityThreshold())) {
+                break; // sorted best first; a NaN similarity also stops here
             }
-            if (c.entityFingerprint().equals(fingerprint)) {
+            if (c.entityFingerprint().equals(fingerprint)
+                    && !ContentGuard.conflicts(prompt, c.promptRedacted(), c.completion().content())) {
                 repository.recordHit(c.id());
                 return new Lookup(Outcome.SEMANTIC, c.completion(), c.similarity(), vector, fingerprint, null,
                         c.promptRedacted());
@@ -97,13 +108,32 @@ public class ResponseCache {
 
     public void store(UUID tenantId, UUID apiKeyId, Policy policy, String modelAlias, CacheKeys.Keys keys,
                       Lookup lookup, CachedCompletion completion) {
-        float[] vector = lookup.embedding();
-        if (vector == null && policy.semanticCacheEnabled()) {
-            vector = embeddings.embed(keys.finalUserMessage());
+        String prompt = keys.finalUserMessage();
+        float[] vector = null;
+        if (policy.semanticCacheEnabled() && !embeddings.truncates(prompt)) {
+            vector = lookup.embedding() != null ? lookup.embedding() : embeddings.embed(prompt);
+            if (!usable(vector)) {
+                vector = null; // stored for exact matching only
+            }
         }
         repository.insert(Ids.newId(), tenantId, apiKeyId, keys.scopeHash(), keys.exactHash(), vector,
-                lookup.fingerprint(), keys.finalUserMessage(), completion, modelAlias,
+                vector == null ? null : embeddings.name(), lookup.fingerprint(), prompt, completion, modelAlias,
                 clock.instant().plusSeconds(policy.cacheTtlSeconds()));
+    }
+
+    /** A vector can be compared only when it has a direction and no NaN or infinite parts. */
+    static boolean usable(float[] v) {
+        if (v == null) {
+            return false;
+        }
+        double norm = 0;
+        for (float x : v) {
+            if (!Float.isFinite(x)) {
+                return false;
+            }
+            norm += x * x;
+        }
+        return norm > 1e-12;
     }
 
     public int purge(UUID tenantId, UUID apiKeyId) {

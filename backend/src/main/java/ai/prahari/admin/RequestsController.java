@@ -86,7 +86,7 @@ public class RequestsController {
         if (cursor != null && !cursor.isBlank()) {
             String[] parts = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8).split("\\|");
             if (parts.length != 2) {
-                throw new IllegalArgumentException("Invalid cursor");
+                throw new AdminExceptionHandler.BadRequestException("Invalid cursor.");
             }
             sql.append(" AND (created_at, id) < (:cursorTime, :cursorId)");
             params.put("cursorTime", OffsetDateTime.parse(parts[0]));
@@ -211,7 +211,7 @@ public class RequestsController {
             case "1h" -> Duration.ofHours(1);
             case "24h" -> Duration.ofHours(24);
             case "7d" -> Duration.ofDays(7);
-            default -> throw new IllegalArgumentException("range must be one of 1h, 24h, 7d");
+            default -> throw new AdminExceptionHandler.BadRequestException("range must be one of 1h, 24h, 7d");
         };
         return OffsetDateTime.now(ZoneOffset.UTC).minus(d);
     }

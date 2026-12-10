@@ -143,18 +143,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Measured on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Evals measured on 2026-12-11, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
-| Semantic cache false-hit rate, **without** entity guard | 48.4% at 0.90 (93 wrong answers / 192 negatives) | `evals/` labelled prompt pairs |
-| Semantic cache false-hit rate, **with** entity guard | 0% on 192 negatives; 4.8% (1/21) on a held-out set never used for tuning | same dataset |
-| Semantic cache hit rate on true paraphrases | 72.5% at 0.90 (75% without guard) | same dataset |
+| Semantic cache false-hit rate, **without** entity guard | 48.1% at 0.90 (104 wrong answers / 216 negatives) | `evals/` labelled prompt pairs |
+| Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
+| Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 554 synthetic entities across 7 types; 0/110 false detections on look-alikes | `evals/` synthetic PII set |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage of core packages | 104 backend + 19 frontend, plus 2 eval suites / 87.9% (84.7% overall) | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 198 backend + 19 frontend + 7 chatbot, plus 2 eval suites / 91.0% of the core packages (gateway, cache, pii, budget, provider, ratelimit), 87.5% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -204,9 +204,10 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `DB_POOL_SIZE` | `10` | Hikari pool size |
 | `PORT` | `8080` | HTTP port |
 | `LOG_FORMAT` | *(plain)* | Set to `ecs` or `logstash` for JSON logs |
-| `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes. **Set in production.** |
-| `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes. **Set in production.** |
-| `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
+| `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes, at least 32 bytes. **Required in production.** |
+| `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes and different from the pepper. **Required in production.** |
+| `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS. Also marks a production instance: it then refuses to start with missing, short, reused or default secrets. Generate each with `openssl rand -base64 48`. |
+| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. |
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |

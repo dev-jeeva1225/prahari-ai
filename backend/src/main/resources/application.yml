@@ -16,6 +16,9 @@ spring:
       minimum-idle: 1
       idle-timeout: 60000
       connection-timeout: 5000
+      data-source-properties:
+        # Server error messages can inline the failing row (redacted prompts); keep them out of logs.
+        logServerErrorDetail: false
   flyway:
     locations: classpath:db/migration
   servlet:
@@ -25,12 +28,15 @@ spring:
     problemdetails:
       enabled: true
   lifecycle:
-    timeout-per-shutdown-phase: 20s
+    # Render sends SIGKILL 30 s after SIGTERM: graceful shutdown (15 s) plus the request-log drain must fit.
+    timeout-per-shutdown-phase: 15s
 
 server:
   port: ${PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework
+  # Forwarded headers are not applied: Spring would trust the leftmost X-Forwarded-For entry,
+  # which the client controls. ClientIpResolver reads only the entries our proxies add.
+  forward-headers-strategy: none
   tomcat:
     max-swallow-size: 2MB
     max-http-form-post-size: 2MB
@@ -76,12 +82,26 @@ logging:
 prahari:
   max-request-bytes: 1048576
   max-messages: 200
+  # Upstream provider limits. stream-max must stay below the 10-minute budget-hold sweeper.
+  timeouts:
+    provider: 60s       # whole non-streaming call, or until stream headers arrive
+    stream-idle: 30s    # longest silence allowed inside a stream
+    stream-max: 5m      # longest a stream may run in total
   inr-per-usd: ${PRAHARI_INR_PER_USD:88.0}
   security:
     key-pepper: ${PRAHARI_SECURITY_KEY_PEPPER:local-dev-pepper-change-me}
     jwt-secret: ${PRAHARI_SECURITY_JWT_SECRET:local-dev-jwt-secret-change-me-at-least-32-bytes}
     jwt-ttl: 8h
+    # true marks a production instance: startup then refuses missing or default secrets.
     secure-cookies: ${PRAHARI_SECURE_COOKIES:false}
+  network:
+    # How many proxies in front of the app append to X-Forwarded-For (Render's edge: 1).
+    # The client IP used for per-IP limits is that many entries from the right.
+    trusted-proxy-hops: ${PRAHARI_TRUSTED_PROXY_HOPS:1}
+  pricing:
+    # Charged for a real model with no model_pricing row, in USD per million tokens.
+    default-input-per-mtok: 1.00
+    default-output-per-mtok: 5.00
   cache:
     eligible-max-temperature: 0.3
   embedding:

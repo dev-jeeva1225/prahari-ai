@@ -47,7 +47,7 @@ public class PoliciesController {
             boolean semanticCacheEnabled,
             @DecimalMin("0.5") @DecimalMax("1.0") double similarityThreshold,
             @Min(60) @Max(2_592_000) int cacheTtlSeconds,
-            @NotNull Set<String> allowedModels,
+            @NotNull @Size(max = 50) Set<@NotBlank @Size(max = 100) String> allowedModels,
             @Min(1) @Max(100_000) int rpmLimit,
             @Min(100) @Max(100_000_000) int tpmLimit,
             boolean storeContent) {

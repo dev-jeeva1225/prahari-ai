@@ -17,6 +17,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import tools.jackson.databind.JsonNode;
 
+import ai.prahari.cache.ContentGuard;
 import ai.prahari.cache.EntityFingerprint;
 import ai.prahari.embedding.LocalOnnxEmbeddingProvider;
 
@@ -25,7 +26,8 @@ import ai.prahari.embedding.LocalOnnxEmbeddingProvider;
  *
  * <p>For each pair, "a" is the cached prompt and "b" the new request. A predicted hit means the
  * cache would serve a's answer for b. Without the guard a hit needs only cosine similarity above
- * the threshold; with the guard the entity fingerprints must also be equal. A false hit (serving
+ * the threshold; with the guard the entity fingerprints must also be equal and {@link ContentGuard}
+ * must find no swapped neighbouring word. A false hit (serving
  * a cached answer to a request with a different meaning) is the costly error.
  *
  * <p>Uses the real all-MiniLM-L6-v2 ONNX model (run scripts/fetch-embedding-model.sh first).
@@ -36,7 +38,7 @@ import ai.prahari.embedding.LocalOnnxEmbeddingProvider;
 class CacheEvalTest {
 
     private record Pair(String a, String b, boolean shouldHit, String category, double similarity,
-                        boolean fingerprintsEqual) {
+                        boolean guardPasses) {
     }
 
     private record Metrics(int tp, int fp, int fn, int negatives) {
@@ -84,7 +86,9 @@ class CacheEvalTest {
                 .append("generator: `evals/cache/generate.py`). Embeddings: all-MiniLM-L6-v2 (ONNX, 384 dims), cosine similarity.\n\n")
                 .append("- **Without guard**: hit when similarity ≥ threshold (a plain semantic cache).\n")
                 .append("- **With guard**: hit when similarity ≥ threshold **and** the entity fingerprints are equal ")
-                .append("(numbers, amounts, IDs, names, dates, negations).\n")
+                .append("(numbers in order, currencies, scale and unit words, IDs, names, dates, negations) **and** the ")
+                .append("content guard finds no swapped word next to a shared one (\"shipping policy\" vs \"return policy\"). ")
+                .append("The content guard's echo check needs a cached answer, which these pairs do not have, so it is not measured here.\n")
                 .append("- **False-hit rate** = wrong answers served / pairs that must miss. This is the error that matters.\n\n");
 
         md.append("## Threshold sweep\n\n")
@@ -132,7 +136,7 @@ class CacheEvalTest {
             List<Pair> ps = e.getValue();
             double mean = ps.stream().mapToDouble(Pair::similarity).average().orElse(0);
             long plainHits = ps.stream().filter(p -> p.similarity() >= recommended).count();
-            long guardHits = ps.stream().filter(p -> p.similarity() >= recommended && p.fingerprintsEqual()).count();
+            long guardHits = ps.stream().filter(p -> p.similarity() >= recommended && p.guardPasses()).count();
             md.append(String.format("| %s | %d | %s | %.3f | %s | %s |%n", e.getKey(), ps.size(), ps.getFirst().shouldHit() ? "yes" : "no",
                     mean, EvalFiles.pct((double) plainHits / ps.size()), EvalFiles.pct((double) guardHits / ps.size())));
         }
@@ -141,11 +145,11 @@ class CacheEvalTest {
         List<String> fps = new ArrayList<>();
         List<String> fns = new ArrayList<>();
         for (Pair p : pairs) {
-            boolean hit = p.similarity() >= recommended && p.fingerprintsEqual();
+            boolean hit = p.similarity() >= recommended && p.guardPasses();
             if (hit && !p.shouldHit()) {
                 fps.add(String.format("- False hit (%s, %.3f): \"%s\" → \"%s\"", p.category(), p.similarity(), p.a(), p.b()));
             } else if (!hit && p.shouldHit()) {
-                String why = p.similarity() < recommended ? String.format("similarity %.3f", p.similarity()) : "guard: fingerprints differ";
+                String why = p.similarity() < recommended ? String.format("similarity %.3f", p.similarity()) : "guard refused";
                 fns.add(String.format("- Missed paraphrase (%s): \"%s\" → \"%s\"", why, p.a(), p.b()));
             }
         }
@@ -161,7 +165,7 @@ class CacheEvalTest {
         double shipped = 0.90;
         md.append(String.format("%n## False hits with the guard at %.2f (current policy default)%n%n", shipped));
         List<String> shippedFps = pairs.stream()
-                .filter(p -> !p.shouldHit() && p.similarity() >= shipped && p.fingerprintsEqual())
+                .filter(p -> !p.shouldHit() && p.similarity() >= shipped && p.guardPasses())
                 .map(p -> String.format("- %s (%.3f): \"%s\" → \"%s\"", p.category(), p.similarity(), p.a(), p.b()))
                 .toList();
         shippedFps.forEach(s -> md.append(s).append('\n'));
@@ -184,7 +188,7 @@ class CacheEvalTest {
             }
             md.append(String.format("%nFalse hits on the held-out set with the guard at %.2f:%n%n", recommended));
             List<String> hfps = holdout.stream()
-                    .filter(p -> !p.shouldHit() && p.similarity() >= recommended && p.fingerprintsEqual())
+                    .filter(p -> !p.shouldHit() && p.similarity() >= recommended && p.guardPasses())
                     .map(p -> String.format("- %s (%.3f): \"%s\" → \"%s\"", p.category(), p.similarity(), p.a(), p.b()))
                     .toList();
             hfps.forEach(x -> md.append(x).append('\n'));
@@ -207,7 +211,8 @@ class CacheEvalTest {
             float[] va = vectors.computeIfAbsent(a, embeddings::embed);
             float[] vb = vectors.computeIfAbsent(b, embeddings::embed);
             out.add(new Pair(a, b, row.get("should_hit").asBoolean(), row.get("category").stringValue(),
-                    cosine(va, vb), EntityFingerprint.of(a).equals(EntityFingerprint.of(b))));
+                    cosine(va, vb), EntityFingerprint.of(a).equals(EntityFingerprint.of(b))
+                            && !ContentGuard.conflicts(b, a, null)));
         }
         return out;
     }
@@ -218,7 +223,7 @@ class CacheEvalTest {
         int fn = 0;
         int negatives = 0;
         for (Pair p : pairs) {
-            boolean hit = p.similarity() >= threshold && (!guard || p.fingerprintsEqual());
+            boolean hit = p.similarity() >= threshold && (!guard || p.guardPasses());
             if (!p.shouldHit()) {
                 negatives++;
             }

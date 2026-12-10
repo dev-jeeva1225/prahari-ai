@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -17,18 +18,26 @@ import ai.prahari.common.Json;
  * Builds cache keys from an (already redacted) chat request.
  *
  * <ul>
- *   <li><b>Scope</b>: everything except the final user message: model alias, earlier turns, and the
- *       parameters that change output. Semantic lookups only compare entries within the same scope,
- *       so a different system prompt or conversation history can never produce a hit.</li>
- *   <li><b>Exact key</b>: scope plus the final user message with whitespace normalized.</li>
+ *   <li><b>Scope</b>: everything except the final user message's text: model alias, earlier turns
+ *       (role, content, name, tool calls), the final message's name, and the parameters that change
+ *       output. Semantic lookups only compare entries within the same scope, so a different system
+ *       prompt or conversation history can never produce a hit.</li>
+ *   <li><b>Exact key</b>: scope plus the final user message with whitespace normalized. Line breaks
+ *       and indentation are kept, because they carry meaning in code and YAML.</li>
  * </ul>
+ *
+ * <p>Temperature: a request without {@code temperature} expresses no preference and stays cacheable;
+ * an explicit temperature above the policy limit asks for varied output and bypasses the cache.
  */
 public final class CacheKeys {
 
     /** Request parameters that change the output and therefore belong in the key. */
     private static final List<String> OUTPUT_PARAMS = List.of(
             "temperature", "top_p", "max_tokens", "max_completion_tokens", "response_format", "stop", "seed",
-            "presence_penalty", "frequency_penalty", "reasoning_effort");
+            "presence_penalty", "frequency_penalty", "reasoning_effort", "logit_bias", "verbosity", "top_k",
+            "min_p", "repetition_penalty", "modalities", "prediction", "web_search_options");
+
+    private static final Pattern INLINE_SPACE = Pattern.compile("[ \\t\\u00A0]+");
 
     public record Keys(String scopeHash, String exactHash, String finalUserMessage) {
     }
@@ -49,7 +58,12 @@ public final class CacheKeys {
             ObjectNode h = history.addObject();
             h.put("role", Json.text(m, "role"));
             h.put("content", normalize(contentOf(m)));
+            copyIfPresent(m, h, "name");
+            copyIfPresent(m, h, "tool_calls");
+            copyIfPresent(m, h, "tool_call_id");
+            copyIfPresent(m, h, "function_call");
         }
+        copyIfPresent(last, scope, "name");
         ObjectNode params = scope.putObject("params");
         for (String p : OUTPUT_PARAMS) {
             if (request.has(p)) {
@@ -59,6 +73,13 @@ public final class CacheKeys {
         String scopeHash = sha256(mapper.writeValueAsString(scope));
         String exactHash = sha256(scopeHash + "\n" + finalUser);
         return new Keys(scopeHash, exactHash, finalUser);
+    }
+
+    private static void copyIfPresent(JsonNode from, ObjectNode to, String field) {
+        JsonNode v = from.get(field);
+        if (v != null && !v.isNull()) {
+            to.set(field, v);
+        }
     }
 
     /** Reasons a request may not be cached, or null when it may. */
@@ -81,11 +102,14 @@ public final class CacheKeys {
         if (!"user".equals(Json.text(last, "role"))) {
             return "last_message_not_user";
         }
-        JsonNode content = last.get("content");
-        if (content != null && content.isArray()) {
-            for (JsonNode part : content) {
-                if (!"text".equals(Json.text(part, "type"))) {
-                    return "non_text_content";
+        // Images or audio anywhere in the conversation are not part of the key, so they rule out caching.
+        for (JsonNode message : messages) {
+            JsonNode content = message.get("content");
+            if (content != null && content.isArray()) {
+                for (JsonNode part : content) {
+                    if (!"text".equals(Json.text(part, "type"))) {
+                        return "non_text_content";
+                    }
                 }
             }
         }
@@ -112,8 +136,25 @@ public final class CacheKeys {
         return sb.toString();
     }
 
+    /**
+     * Trims the ends, normalizes line endings and collapses runs of spaces inside a line.
+     * Leading indentation and line breaks are kept.
+     */
     static String normalize(String s) {
-        return s.strip().replaceAll("\\s+", " ");
+        String[] lines = s.strip().replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+        StringBuilder out = new StringBuilder(s.length());
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].stripTrailing();
+            int indent = 0;
+            while (indent < line.length() && (line.charAt(indent) == ' ' || line.charAt(indent) == '\t')) {
+                indent++;
+            }
+            if (i > 0) {
+                out.append('\n');
+            }
+            out.append(line, 0, indent).append(INLINE_SPACE.matcher(line.substring(indent)).replaceAll(" "));
+        }
+        return out.toString();
     }
 
     static String sha256(String s) {
