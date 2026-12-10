@@ -143,13 +143,13 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Measured on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Evals measured on 2026-12-11, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
-| Semantic cache false-hit rate, **without** entity guard | 48.4% at 0.90 (93 wrong answers / 192 negatives) | `evals/` labelled prompt pairs |
-| Semantic cache false-hit rate, **with** entity guard | 0% on 192 negatives; 4.8% (1/21) on a held-out set never used for tuning | same dataset |
-| Semantic cache hit rate on true paraphrases | 72.5% at 0.90 (75% without guard) | same dataset |
+| Semantic cache false-hit rate, **without** entity guard | 48.1% at 0.90 (104 wrong answers / 216 negatives) | `evals/` labelled prompt pairs |
+| Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
+| Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 554 synthetic entities across 7 types; 0/110 false detections on look-alikes | `evals/` synthetic PII set |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |

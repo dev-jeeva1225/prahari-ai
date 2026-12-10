@@ -158,6 +158,8 @@ public final class EntityFingerprint {
                 parts.add(new Part(at, "pol:" + POLAR_FORMS.getOrDefault(lower, lower)));
             } else if (TIME_WORDS.contains(lower)) {
                 parts.add(new Part(at, "time:" + lower));
+            } else if (token.length() >= 2 && token.equals(token.toUpperCase(Locale.ROOT)) && !NOT_NAMES.contains(lower)) {
+                parts.add(new Part(at, "acr:" + lower)); // UPI, KYC, SBI: their own kind, ordered apart from names
             } else if (!sentenceStart && Character.isUpperCase(token.charAt(0)) && !NOT_NAMES.contains(lower)) {
                 parts.add(new Part(at, "name:" + lower));
             }
@@ -167,10 +169,19 @@ public final class EntityFingerprint {
         List<String> tokens = new ArrayList<>(parts.size());
         parts.forEach(p -> tokens.add(p.token()));
         bindCurrencies(tokens);
-        return String.join("|", tokens);
+        List<String> bound = bindToAmounts(tokens);
+        // Order matters within one kind of entity (two names, two numbers), not across kinds:
+        // "remind me on Saturday to pay Meera" and "pay Meera on Saturday" carry the same details.
+        bound.sort(Comparator.comparing(EntityFingerprint::kind)); // stable: keeps order within a kind
+        return String.join("|", bound);
     }
 
-    /** "₹500", "Rs 500" and "500 rupees" all become num:500|cur:inr. */
+    private static String kind(String token) {
+        int colon = token.indexOf(':');
+        return colon < 0 ? token : token.substring(0, colon);
+    }
+
+    /** "₹500", "Rs 500" and "500 rupees" all become num:500 followed by cur:inr. */
     private static void bindCurrencies(List<String> tokens) {
         for (int i = 0; i + 1 < tokens.size(); i++) {
             if (tokens.get(i).startsWith("cur:") && tokens.get(i + 1).startsWith("num:")) {
@@ -180,6 +191,20 @@ public final class EntityFingerprint {
                 i++;
             }
         }
+    }
+
+    /** Folds the scale, unit and currency words that follow a number into it: num:5:lakh:inr. */
+    private static List<String> bindToAmounts(List<String> tokens) {
+        List<String> out = new ArrayList<>(tokens.size());
+        for (String t : tokens) {
+            boolean qualifier = t.startsWith("unit:") || t.startsWith("cur:");
+            if (qualifier && !out.isEmpty() && out.getLast().startsWith("num:")) {
+                out.set(out.size() - 1, out.getLast() + ":" + t.substring(t.indexOf(':') + 1));
+            } else {
+                out.add(t);
+            }
+        }
+        return out;
     }
 
     /** Replaces matches with spaces of the same length, so positions stay comparable. */
