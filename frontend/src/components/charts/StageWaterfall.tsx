@@ -30,7 +30,7 @@ export function StageWaterfall({ timings, totalMs }: { timings: Record<string, n
   const total = Math.max(totalMs, measured, 1)
   const offsets = entries.map((_, i) => entries.slice(0, i).reduce((sum, [, v]) => sum + v, 0))
 
-  if (entries.length === 0) return <p className="text-sm text-slate-500">No stage timings recorded.</p>
+  if (entries.length === 0) return <p className="text-sm text-zinc-500">No stage timings recorded.</p>
 
   return (
     <div className="space-y-2" role="list" aria-label="Pipeline stage timings">
@@ -38,20 +38,31 @@ export function StageWaterfall({ timings, totalMs }: { timings: Record<string, n
         const left = ((offsets[i] ?? 0) / total) * 100
         const width = Math.max((value / total) * 100, 0.4)
         return (
-          <div key={stage} role="listitem" className="grid grid-cols-[10rem_1fr_4.5rem] items-center gap-3 text-sm">
-            <span className="truncate text-slate-600 dark:text-slate-300">{stageLabels[stage] ?? stage}</span>
-            <div className="relative h-5 rounded bg-slate-100 dark:bg-slate-800">
+          <div
+            key={stage}
+            role="listitem"
+            className="group grid grid-cols-[minmax(0,8rem)_1fr_4.5rem] items-center gap-3 rounded-md px-1 py-0.5 text-sm transition-colors hover:bg-zinc-50 sm:grid-cols-[10rem_1fr_4.5rem] dark:hover:bg-zinc-800/40"
+          >
+            <span className="truncate text-zinc-600 dark:text-zinc-300">{stageLabels[stage] ?? stage}</span>
+            <div className="relative h-4 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800/80">
               <div
-                className={`absolute inset-y-0 rounded ${stage === 'provider' || stage === 'stream' ? 'bg-sky-500' : 'bg-brand-500'}`}
-                style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}
+                className={`absolute inset-y-0 origin-left animate-[bar-grow_0.7s_var(--ease-out-expo)_both] rounded-full transition-[filter] group-hover:brightness-110 ${
+                  stage === 'provider' || stage === 'stream'
+                    ? 'bg-gradient-to-r from-sky-400 to-sky-500'
+                    : 'bg-gradient-to-r from-brand-400 to-brand-500'
+                }`}
+                style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%`, animationDelay: `${i * 70}ms` }}
               />
             </div>
-            <span className="text-right tabular-nums text-slate-600 dark:text-slate-300">{stageMs(value)}</span>
+            <span className="text-right tabular-nums text-zinc-600 dark:text-zinc-300">{stageMs(value)}</span>
           </div>
         )
       })}
-      <p className="pt-1 text-xs text-slate-500">
-        Total {ms(totalMs)} · gateway overhead {stageMs(Math.max(0, measured - (timings.provider ?? 0) - (timings.stream ?? 0)))}
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-xs text-zinc-500">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-500" aria-hidden />Gateway</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-sky-500" aria-hidden />Provider</span>
+        <span className="ml-auto">
+        Total {ms(totalMs)} · gateway overhead {stageMs(Math.max(0, measured - (timings.provider ?? 0) - (timings.stream ?? 0)))}</span>
       </p>
     </div>
   )

@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/primitives'
 
 function initialTheme(): 'light' | 'dark' {
   const saved = localStorage.getItem('theme')
@@ -17,13 +17,13 @@ export function ThemeToggle() {
   }, [theme])
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+    <IconButton
+      label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
     >
-      {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </Button>
+      <span key={theme} className="animate-[scale-in_0.25s_var(--ease-out-expo)_both]">
+        {theme === 'dark' ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+      </span>
+    </IconButton>
   )
 }

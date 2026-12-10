@@ -71,7 +71,8 @@ describe('RequestDetailPage', () => {
     expect(screen.getByText('Provider call')).toBeInTheDocument()
     expect(screen.getByText(/simulated-primary · failed/)).toBeInTheDocument()
     expect(screen.getByText(/simulated-fallback · success/)).toBeInTheDocument()
-    expect(screen.getByText('My UPI is [UPI_1]')).toBeInTheDocument()
+    expect(screen.getByLabelText('My UPI is [UPI_1]')).toBeInTheDocument()
+    expect(screen.getByText('[UPI_1]').tagName).toBe('MARK')
     expect(screen.getByText('Content storage disabled by policy.')).toBeInTheDocument()
   })
 

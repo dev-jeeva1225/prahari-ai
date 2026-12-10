@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Lock } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowLeft, Clock, Coins, Cpu, Hash, Lock, PiggyBank, ShieldCheck, Sparkles } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { AttemptBadge, CacheBadge, RedactionBadges, StatusBadge } from '@/components/badges'
+import { CopyButton } from '@/components/CopyButton'
+import { attemptLabel, attemptTone } from '@/components/attempts'
+import { CacheBadge, RedactedText, RedactionBadges, StatusBadge } from '@/components/badges'
 import { StageWaterfall } from '@/components/charts/StageWaterfall'
-import { Card, CardHeader, ErrorState, PageHeader, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, CardHeader, ErrorState, Skeleton } from '@/components/ui/primitives'
+import { cn } from '@/lib/cn'
 import { api } from '@/lib/api'
 import { dateTime, inr, ms } from '@/lib/format'
 import { RequestDetailSchema } from '@/lib/schemas'
@@ -18,8 +21,11 @@ export function RequestDetailPage() {
   })
 
   const back = (
-    <Link to="/app/requests" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-400">
-      <ArrowLeft className="size-4" aria-hidden /> All requests
+    <Link
+      to="/app/requests"
+      className="group inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+    >
+      <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden /> All requests
     </Link>
   )
 
@@ -28,7 +34,8 @@ export function RequestDetailPage() {
       <div className="space-y-4">
         {back}
         <Skeleton className="h-10 w-80" />
-        <Skeleton className="h-48 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-56 w-full rounded-xl" />
       </div>
     )
   }
@@ -45,64 +52,95 @@ export function RequestDetailPage() {
 
   const { summary: s, fallbackChain, stageTimings, promptRedacted, responseRedacted, model } = detail.data
 
+  const st = (i: number) => ({ '--i': i }) as CSSProperties
+
   return (
     <div className="space-y-6">
       {back}
-      <PageHeader
-        title={s.requestId}
-        description={`${dateTime(s.createdAt)} · ${s.modelAlias}${model ? ` → ${model}` : ''}${s.streamed ? ' · streamed' : ''}`}
-        action={<StatusBadge status={s.status} httpStatus={s.httpStatus} />}
-      />
+      <header className="flex animate-in flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">Request</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="break-all font-mono text-xl font-semibold tracking-tight sm:text-2xl">{s.requestId}</h1>
+            <CopyButton value={s.requestId} label="Copy ID" />
+          </div>
+          <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+            {dateTime(s.createdAt)} · <span className="font-mono">{s.modelAlias}</span>
+            {model ? <> → <span className="font-mono">{model}</span></> : null}
+            {s.streamed ? ' · streamed' : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CacheBadge outcome={s.cacheOutcome} />
+          <StatusBadge status={s.status} httpStatus={s.httpStatus} />
+        </div>
+      </header>
 
-      <Card>
-        <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Latency">{ms(s.latencyMs)}</Field>
-          <Field label="Cache"><CacheBadge outcome={s.cacheOutcome} /></Field>
-          <Field label="Similarity">{s.similarity != null ? s.similarity.toFixed(4) : '—'}</Field>
-          <Field label="Provider">{s.provider ?? '—'}</Field>
-          <Field label="Tokens (prompt / completion)">
+      <Card className="animate-in" style={st(1)}>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 lg:grid-cols-4">
+          <Field icon={Clock} label="Latency">{ms(s.latencyMs)}</Field>
+          <Field icon={Sparkles} label="Similarity">{s.similarity != null ? s.similarity.toFixed(4) : '—'}</Field>
+          <Field icon={Cpu} label="Provider"><span className="font-mono text-[13px]">{s.provider ?? '—'}</span></Field>
+          <Field icon={Hash} label="Tokens in / out">
             {s.promptTokens} / {s.completionTokens}
           </Field>
-          <Field label="Cost">{inr(s.costInr)}</Field>
-          <Field label="Saved by cache">{inr(s.savedInr)}</Field>
-          <Field label="PII masked"><RedactionBadges counts={s.redactionCounts} /></Field>
-          {s.errorCode && <Field label="Error">{s.errorCode}</Field>}
+          <Field icon={Coins} label="Cost">{inr(s.costInr)}</Field>
+          <Field icon={PiggyBank} label="Saved by cache">
+            <span className={cn(s.savedInr > 0 && 'text-brand-600 dark:text-brand-400')}>{inr(s.savedInr)}</span>
+          </Field>
+          <Field icon={ShieldCheck} label="PII masked"><RedactionBadges counts={s.redactionCounts} /></Field>
+          {s.errorCode && <Field label="Error"><Badge tone="red" className="font-mono">{s.errorCode}</Badge></Field>}
         </dl>
       </Card>
 
-      <Card>
-        <CardHeader title="Pipeline stages" description="Where the time went, in pipeline order." />
-        <div className="p-5">
-          <StageWaterfall timings={stageTimings} totalMs={s.latencyMs} />
-        </div>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="animate-in lg:col-span-3" style={st(2)}>
+          <CardHeader title="Pipeline stages" description="Where the time went, in pipeline order." />
+          <div className="p-5">
+            <StageWaterfall timings={stageTimings} totalMs={s.latencyMs} />
+          </div>
+        </Card>
 
-      <Card>
-        <CardHeader title="Provider attempts" description="Fallback chain for this request." />
-        <div className="p-5">
-          {fallbackChain.length === 0 ? (
-            <p className="text-sm text-slate-500">No provider call: answered from cache or rejected before routing.</p>
-          ) : (
-            <ol className="space-y-2">
-              {fallbackChain.map((a, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="w-5 text-slate-400">{i + 1}.</span>
-                  <AttemptBadge attempt={a} />
-                  <span className="text-slate-500">{a.model ?? ''}</span>
-                  {a.reason && <span className="text-slate-500">{a.reason}</span>}
-                  <span className="ml-auto tabular-nums">{ms(a.latencyMs)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </Card>
+        <Card className="animate-in lg:col-span-2" style={st(3)}>
+          <CardHeader title="Provider attempts" description="Fallback chain for this request." />
+          <div className="p-5">
+            {fallbackChain.length === 0 ? (
+              <p className="text-sm text-zinc-500">No provider call: answered from cache or rejected before routing.</p>
+            ) : (
+              <ol className="relative space-y-4 border-l border-zinc-200 pl-5 dark:border-zinc-800">
+                {fallbackChain.map((a, i) => {
+                  const tone = attemptTone(a)
+                  return (
+                    <li key={i} className="relative">
+                      <span
+                        className={cn(
+                          'absolute -left-[26px] top-1 grid size-3 place-items-center rounded-full ring-4 ring-white dark:ring-zinc-900',
+                          tone === 'green' ? 'bg-emerald-500' : tone === 'amber' ? 'bg-amber-500' : 'bg-rose-500',
+                        )}
+                        aria-hidden
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge tone={tone} title={a.reason ?? undefined}>{attemptLabel(a)}</Badge>
+                        <span className="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{ms(a.latencyMs)}</span>
+                      </div>
+                      <p className="mt-1 font-mono text-xs text-zinc-500">
+                        {a.model ?? ''}
+                        {a.reason ? ` · ${a.reason}` : ''}
+                      </p>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </div>
+        </Card>
+      </div>
 
-      <Card>
+      <Card className="animate-in" style={st(4)}>
         <CardHeader
           title="Content"
           description={
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5">
               <Lock className="size-3.5" aria-hidden /> Stored redacted; raw values are never persisted.
             </span>
           }
@@ -116,23 +154,30 @@ export function RequestDetailPage() {
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, children, icon: Icon }: { label: string; children: ReactNode; icon?: typeof Clock }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="mt-1 text-sm font-medium tabular-nums">{children}</dd>
+      <dt className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+        {Icon && <Icon className="size-3.5" aria-hidden />}
+        {label}
+      </dt>
+      <dd className="mt-1 text-sm font-semibold tabular-nums">{children}</dd>
     </div>
   )
 }
 
 function ContentBlock({ title, text }: { title: string; text: string | null }) {
   return (
-    <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</p>
+    <div className="min-w-0">
+      <p className="text-xs font-medium text-zinc-500">{title}</p>
       {text == null ? (
-        <p className="mt-2 text-sm text-slate-500 italic">Content storage disabled by policy.</p>
+        <p className="mt-2 rounded-lg border border-dashed border-zinc-200 p-4 text-sm italic text-zinc-500 dark:border-zinc-800">
+          Content storage disabled by policy.
+        </p>
       ) : (
-        <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-50 p-3 font-mono text-sm whitespace-pre-wrap break-words dark:bg-slate-950">{text}</pre>
+        <div className="mt-2 max-h-80 overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-4 font-mono text-[13px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950">
+          <RedactedText text={text} />
+        </div>
       )}
     </div>
   )

@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router'
 import { AppLayout } from '@/layouts/AppLayout'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { LandingPage } from '@/pages/LandingPage'
+import { RouteErrorPage } from '@/pages/RouteErrorPage'
 import { Skeleton } from '@/components/ui/primitives'
 import {
   DemoPage,
@@ -28,6 +29,7 @@ function page(node: ReactNode) {
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/demo', element: page(<DemoPage />) },
@@ -38,6 +40,7 @@ export const router = createBrowserRouter([
   {
     path: '/app',
     element: <AppLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: page(<OverviewPage />) },
       { path: 'requests', element: page(<RequestsPage />) },

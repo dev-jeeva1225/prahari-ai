@@ -1,4 +1,7 @@
-import { NavLink, Outlet } from 'react-router'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { ArrowUpRight } from 'lucide-react'
+import { GithubIcon } from '@/components/icons'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
@@ -10,28 +13,60 @@ const links = [
   { to: '/app', label: 'Dashboard' },
 ]
 
+const REPO_URL = 'https://github.com/dev-jeeva1225/prahari-ai'
+
 export function PublicLayout() {
+  const [scrolled, setScrolled] = useState(false)
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [pathname])
+
   return (
     <div className="flex min-h-screen flex-col">
       <WakeUpBanner />
-      <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <header
+        className={cn(
+          'sticky top-0 z-30 border-b transition-[background-color,border-color,box-shadow] duration-300',
+          scrolled ? 'glass border-zinc-200/70 shadow-sm dark:border-zinc-800/80' : 'border-transparent bg-transparent',
+        )}
+      >
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
-          <nav className="flex items-center gap-1" aria-label="Main">
+          <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
             {links.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
-                    isActive && 'text-brand-700 dark:text-brand-400',
+                    'relative whitespace-nowrap rounded-lg px-2 py-2 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 sm:px-3 dark:text-zinc-400 dark:hover:text-white',
+                    'after:absolute after:inset-x-3 after:-bottom-px after:h-px after:scale-x-0 after:bg-brand-500 after:transition-transform after:duration-300 hover:after:scale-x-100',
+                    isActive && 'text-zinc-950 after:scale-x-100 dark:text-white',
                   )
                 }
               >
                 {l.label}
               </NavLink>
             ))}
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Source code on GitHub"
+              title="Source code on GitHub"
+              className="ml-1 hidden size-9 place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:grid dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+            >
+              <GithubIcon className="size-4" />
+            </a>
             <ThemeToggle />
           </nav>
         </div>
@@ -39,8 +74,21 @@ export function PublicLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 py-8 text-center text-sm text-slate-500 dark:border-slate-800">
-        Prahari AI · open source under MIT · built by Jeevan Allu
+      <footer className="border-t border-zinc-200/70 dark:border-zinc-800/80">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <Logo />
+            <span className="hidden text-zinc-400 sm:inline">·</span>
+            <span>Open source under MIT. Built by Jeevan Allu.</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <NavLink to="/demo" className="transition-colors hover:text-zinc-900 dark:hover:text-white">Demo</NavLink>
+            <NavLink to="/docs" className="transition-colors hover:text-zinc-900 dark:hover:text-white">Docs</NavLink>
+            <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-zinc-900 dark:hover:text-white">
+              GitHub <ArrowUpRight className="size-3.5" aria-hidden />
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   )
