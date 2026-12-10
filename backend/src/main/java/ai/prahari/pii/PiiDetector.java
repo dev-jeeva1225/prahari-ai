@@ -1,0 +1,108 @@
+package ai.prahari.pii;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Finds Indian personal data in free text. Each type is a regular expression for the shape
+ * plus, where one exists, a checksum or structural rule that rejects look-alikes.
+ */
+public final class PiiDetector {
+
+    public record Match(PiiType type, int start, int end, String value) {
+        int length() {
+            return end - start;
+        }
+    }
+
+    private record Rule(PiiType type, Pattern pattern, Predicate<String> validator) {
+    }
+
+    /** PAN 4th character: the holder type (P person, C company, H HUF, F firm, ...). */
+    private static final Set<Character> PAN_HOLDER_TYPES = Set.of('A', 'B', 'C', 'F', 'G', 'H', 'L', 'J', 'P', 'T');
+
+    private static final List<Rule> RULES = List.of(
+            new Rule(PiiType.EMAIL,
+                    Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63})*\\.[A-Za-z]{2,24}\\b"),
+                    v -> true),
+            new Rule(PiiType.AADHAAR,
+                    Pattern.compile("(?<![\\d])[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![\\d])"),
+                    v -> Checksums.verhoeffValid(digitsOnly(v))),
+            new Rule(PiiType.PAN,
+                    Pattern.compile("\\b[A-Za-z]{5}\\d{4}[A-Za-z]\\b"),
+                    v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(3)))),
+            new Rule(PiiType.CARD,
+                    Pattern.compile("(?<![\\d])\\d(?:[ -]?\\d){12,18}(?![\\d])"),
+                    v -> {
+                        String d = digitsOnly(v);
+                        return d.length() >= 13 && d.length() <= 19 && Checksums.luhnValid(d);
+                    }),
+            new Rule(PiiType.UPI,
+                    Pattern.compile("(?<![\\w.@-])[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}(?![\\w@]|\\.[A-Za-z])"),
+                    v -> true),
+            new Rule(PiiType.IFSC,
+                    Pattern.compile("\\b[A-Z]{4}0[A-Z0-9]{6}\\b"),
+                    v -> true),
+            new Rule(PiiType.PHONE,
+                    Pattern.compile("(?<![\\d+])(?:\\+91[ -]?|0)?[6-9]\\d{4}[ -]?\\d{5}(?![\\d])"),
+                    v -> true));
+
+    private PiiDetector() {
+    }
+
+    /**
+     * Returns non-overlapping matches ordered by position. When matches overlap the longest
+     * wins; on equal length the type declared first in {@link PiiType} wins.
+     */
+    public static List<Match> detect(String text, Set<PiiType> enabled) {
+        if (text == null || text.isEmpty() || enabled.isEmpty()) {
+            return List.of();
+        }
+        List<Match> candidates = new ArrayList<>();
+        for (Rule rule : RULES) {
+            if (!enabled.contains(rule.type())) {
+                continue;
+            }
+            Matcher m = rule.pattern().matcher(text);
+            while (m.find()) {
+                String value = m.group();
+                if (rule.validator().test(value)) {
+                    candidates.add(new Match(rule.type(), m.start(), m.end(), value));
+                }
+            }
+        }
+        candidates.sort((a, b) -> {
+            if (a.length() != b.length()) {
+                return Integer.compare(b.length(), a.length());
+            }
+            if (a.type() != b.type()) {
+                return Integer.compare(a.type().ordinal(), b.type().ordinal());
+            }
+            return Integer.compare(a.start(), b.start());
+        });
+        List<Match> accepted = new ArrayList<>();
+        for (Match c : candidates) {
+            boolean overlaps = accepted.stream().anyMatch(a -> c.start() < a.end() && a.start() < c.end());
+            if (!overlaps) {
+                accepted.add(c);
+            }
+        }
+        accepted.sort((a, b) -> Integer.compare(a.start(), b.start()));
+        return accepted;
+    }
+
+    static String digitsOnly(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '0' && ch <= '9') {
+                sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+}

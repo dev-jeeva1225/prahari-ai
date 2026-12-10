@@ -1,0 +1,121 @@
+package ai.prahari.tenancy;
+
+import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import ai.prahari.budget.BudgetService;
+import ai.prahari.common.Ids;
+import ai.prahari.common.PrahariProperties;
+import ai.prahari.pii.PiiType;
+
+/**
+ * Makes sure the demo tenant, its policy, its API key and budget exist, and creates the admin
+ * user from environment variables if configured. Idempotent: safe on every start.
+ */
+@Component
+public class TenantBootstrap implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(TenantBootstrap.class);
+
+    public static final String DEMO_SLUG = "demo";
+    public static final String DEMO_KEY_NAME = "demo-support-bot";
+    public static final String DEMO_VIEWER_EMAIL = "viewer@demo.prahari";
+
+    private final JdbcClient jdbc;
+    private final PolicyRepository policies;
+    private final ApiKeyService apiKeys;
+    private final BudgetService budgets;
+    private final PasswordEncoder passwords;
+    private final PrahariProperties props;
+    private final TransactionTemplate tx;
+
+    private volatile DemoTenant demo;
+
+    public record DemoTenant(UUID tenantId, UUID policyId, UUID keyId, UUID viewerUserId) {
+    }
+
+    public TenantBootstrap(JdbcClient jdbc, PolicyRepository policies, ApiKeyService apiKeys, BudgetService budgets,
+                           PasswordEncoder passwords, PrahariProperties props, TransactionTemplate tx) {
+        this.jdbc = jdbc;
+        this.policies = policies;
+        this.apiKeys = apiKeys;
+        this.budgets = budgets;
+        this.passwords = passwords;
+        this.props = props;
+        this.tx = tx;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        demo = tx.execute(status -> ensureDemoTenant());
+        ensureAdmin(demo.tenantId());
+    }
+
+    public DemoTenant demo() {
+        return demo;
+    }
+
+    private DemoTenant ensureDemoTenant() {
+        UUID tenantId = jdbc.sql("SELECT id FROM tenants WHERE slug = ?").param(DEMO_SLUG).query(UUID.class).optional()
+                .orElseGet(() -> {
+                    UUID id = Ids.newId();
+                    jdbc.sql("INSERT INTO tenants (id, name, slug) VALUES (?, ?, ?)").params(id, "Demo Fintech Co.", DEMO_SLUG).update();
+                    return id;
+                });
+
+        Policy policy = policies.findAll(tenantId).stream().filter(p -> p.name().equals("default")).findFirst()
+                .orElseGet(() -> policies.insert(new Policy(null, tenantId, "default", Policy.PiiMode.REDACT,
+                        EnumSet.allOf(PiiType.class), true, true, 0.90, 86_400, Set.of(), 120, 200_000, true)));
+
+        UUID keyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
+                .params(tenantId, DEMO_KEY_NAME).query(UUID.class).optional()
+                .orElseGet(() -> {
+                    var issued = apiKeys.issue(tenantId, policy.id(), DEMO_KEY_NAME);
+                    budgets.setLimits(tenantId, issued.id(), new BigDecimal("50"), new BigDecimal("500"));
+                    if (props.bootstrap().printDevKey()) {
+                        log.info("Created demo API key (shown once, dev only): {}", issued.plaintext());
+                    }
+                    return issued.id();
+                });
+
+        UUID viewerId = jdbc.sql("SELECT id FROM users WHERE email = ?").param(DEMO_VIEWER_EMAIL).query(UUID.class).optional()
+                .orElseGet(() -> {
+                    UUID id = Ids.newId();
+                    // The viewer never logs in with a password; the demo endpoint issues its session.
+                    jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'VIEWER')")
+                            .params(id, tenantId, DEMO_VIEWER_EMAIL, "!disabled").update();
+                    return id;
+                });
+        return new DemoTenant(tenantId, policy.id(), keyId, viewerId);
+    }
+
+    private void ensureAdmin(UUID tenantId) {
+        String email = props.bootstrap().adminEmail();
+        String password = props.bootstrap().adminPassword();
+        if (email == null || email.isBlank() || password == null || password.isBlank()) {
+            return;
+        }
+        if (password.length() < 12) {
+            log.warn("PRAHARI_ADMIN_PASSWORD is shorter than 12 characters; admin user not created");
+            return;
+        }
+        int updated = jdbc.sql("UPDATE users SET password_hash = ?, updated_at = now() WHERE email = ?")
+                .params(passwords.encode(password), email.toLowerCase()).update();
+        if (updated == 0) {
+            jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'OWNER')")
+                    .params(Ids.newId(), tenantId, email.toLowerCase(), passwords.encode(password)).update();
+            log.info("Created admin user {}", email);
+        }
+    }
+}

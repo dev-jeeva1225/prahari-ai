@@ -1,0 +1,104 @@
+spring:
+  application:
+    name: prahari-gateway
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/prahari}
+    username: ${SPRING_DATASOURCE_USERNAME:prahari}
+    password: ${SPRING_DATASOURCE_PASSWORD:prahari}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: 1
+      idle-timeout: 60000
+      connection-timeout: 5000
+  flyway:
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  tomcat:
+    max-swallow-size: 2MB
+    max-http-form-post-size: 2MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    build:
+      enabled: true
+  metrics:
+    tags:
+      application: prahari-gateway
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi
+  swagger-ui:
+    path: /api/v1/docs
+  paths-to-match: /api/v1/**
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
+
+prahari:
+  max-request-bytes: 1048576
+  max-messages: 200
+  inr-per-usd: ${PRAHARI_INR_PER_USD:88.0}
+  security:
+    key-pepper: ${PRAHARI_SECURITY_KEY_PEPPER:local-dev-pepper-change-me}
+    jwt-secret: ${PRAHARI_SECURITY_JWT_SECRET:local-dev-jwt-secret-change-me-at-least-32-bytes}
+    jwt-ttl: 8h
+    secure-cookies: ${PRAHARI_SECURE_COOKIES:false}
+  cache:
+    eligible-max-temperature: 0.3
+  embedding:
+    provider: ${PRAHARI_EMBEDDING_PROVIDER:local}
+    resource-cache-dir: ${PRAHARI_EMBEDDING_CACHE_DIR:${java.io.tmpdir}/prahari-onnx}
+  providers:
+    simulated:
+      enabled: true
+    gemini:
+      enabled: ${GEMINI_ENABLED:false}
+      base-url: https://generativelanguage.googleapis.com/v1beta/openai
+      api-key: ${GEMINI_API_KEY:}
+    groq:
+      enabled: ${GROQ_ENABLED:false}
+      base-url: https://api.groq.com/openai/v1
+      api-key: ${GROQ_API_KEY:}
+  routes:
+    "[prahari/fast]":
+      - provider: simulated-primary
+        model: sim-primary
+      - provider: simulated-fallback
+        model: sim-fallback
+    "[prahari/smart]":
+      - provider: simulated-primary
+        model: sim-primary
+      - provider: simulated-fallback
+        model: sim-fallback
+  demo:
+    enabled: ${PRAHARI_DEMO_ENABLED:true}
+    real-calls-per-day: ${PRAHARI_DEMO_REAL_CALLS_PER_DAY:50}
+    retention-days: 7
+  bootstrap:
+    admin-email: ${PRAHARI_ADMIN_EMAIL:}
+    admin-password: ${PRAHARI_ADMIN_PASSWORD:}
+    print-dev-key: ${PRAHARI_PRINT_DEV_KEY:false}
