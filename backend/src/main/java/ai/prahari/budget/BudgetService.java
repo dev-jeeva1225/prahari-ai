@@ -42,6 +42,7 @@ public class BudgetService {
 
     private static final Logger log = LoggerFactory.getLogger(BudgetService.class);
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+    static final Duration STALE_AFTER = Duration.ofMinutes(15);
 
     public record Limits(BigDecimal dailyInr, BigDecimal monthlyInr) {
         static final Limits NONE = new Limits(null, null);
@@ -107,12 +108,40 @@ public class BudgetService {
     }
 
     private void updateCurrentLimit(UUID apiKeyId, String type, LocalDate start, BigDecimal limit) {
-        if (limit == null) {
-            jdbc.sql("DELETE FROM budget_periods WHERE api_key_id = ? AND period_type = ? AND period_start = ?")
-                    .params(apiKeyId, type, start).update();
-        } else {
+        // Removing a limit keeps the period row and its spend: deleting it would reset usage to
+        // zero, so removing and re-adding a limit would hand out a fresh budget. A period whose
+        // limit is removed is simply no longer checked or shown.
+        if (limit != null) {
             jdbc.sql("UPDATE budget_periods SET limit_inr = ?, updated_at = now() WHERE api_key_id = ? AND period_type = ? AND period_start = ?")
                     .params(limit, apiKeyId, type, start).update();
+        }
+    }
+
+    /**
+     * Copies the current day's and month's spend from one key to another, so a rotated key keeps
+     * the usage of the key it replaces instead of starting with a fresh budget.
+     */
+    @Transactional
+    public void carryOverUsage(UUID tenantId, UUID fromKeyId, UUID toKeyId) {
+        LocalDate today = LocalDate.now(clock.withZone(IST));
+        record Period(String type, LocalDate start, BigDecimal limit, BigDecimal spent) {
+        }
+        List<Period> current = jdbc.sql("""
+                SELECT period_type, period_start, limit_inr, spent_inr FROM budget_periods
+                WHERE tenant_id = ? AND api_key_id = ?
+                  AND ((period_type = 'DAY' AND period_start = ?) OR (period_type = 'MONTH' AND period_start = ?))""")
+                .params(tenantId, fromKeyId, today, today.withDayOfMonth(1))
+                .query((rs, i) -> new Period(rs.getString(1), rs.getObject(2, LocalDate.class), rs.getBigDecimal(3),
+                        rs.getBigDecimal(4)))
+                .list();
+        for (Period p : current) {
+            jdbc.sql("""
+                    INSERT INTO budget_periods (id, tenant_id, api_key_id, period_type, period_start, limit_inr, spent_inr)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (api_key_id, period_type, period_start) DO UPDATE
+                    SET spent_inr = budget_periods.spent_inr + EXCLUDED.spent_inr, updated_at = now()""")
+                    .params(Ids.newId(), tenantId, toKeyId, p.type(), p.start(), p.limit(), p.spent())
+                    .update();
         }
     }
 
@@ -158,21 +187,25 @@ public class BudgetService {
         return held.orElseThrow(() -> GatewayException.budgetExhausted(label));
     }
 
-    /** Replaces the hold with the actual cost. Actual cost may exceed the hold slightly; it is still recorded. */
+    /**
+     * Replaces the hold with the actual cost. Actual cost may exceed the hold slightly; it is still
+     * recorded. Call it at most once per reservation with a non-zero cost: a second call would
+     * record the cost again. {@link #release} (zero cost) is safe to repeat.
+     */
     @Transactional
     public void settle(Reservation reservation, BigDecimal actual) {
         if (reservation.isNone()) {
             return;
         }
         int deleted = jdbc.sql("DELETE FROM budget_reservations WHERE id = ?").param(reservation.id()).update();
-        if (deleted == 0) {
-            return; // already released by the sweeper
-        }
+        // If the sweeper already released the hold (a very slow request), only the hold is gone:
+        // the actual cost must still be recorded, or slow requests would spend for free.
+        BigDecimal held = deleted == 0 ? BigDecimal.ZERO : reservation.amount();
         jdbc.sql("""
                 UPDATE budget_periods
                 SET reserved_inr = GREATEST(reserved_inr - ?, 0), spent_inr = spent_inr + ?, updated_at = now()
                 WHERE id = ANY(?::uuid[])""")
-                .params(reservation.amount(), actual, uuidArray(reservation.periodIds()))
+                .params(held, actual, uuidArray(reservation.periodIds()))
                 .update();
     }
 
@@ -185,21 +218,27 @@ public class BudgetService {
     public List<PeriodUsage> usage(UUID tenantId, UUID apiKeyId) {
         LocalDate today = LocalDate.now(clock.withZone(IST));
         return jdbc.sql("""
-                SELECT period_type, period_start, limit_inr, spent_inr, reserved_inr FROM budget_periods
-                WHERE tenant_id = ? AND api_key_id = ?
-                  AND ((period_type = 'DAY' AND period_start = ?) OR (period_type = 'MONTH' AND period_start = ?))
-                ORDER BY period_type""")
+                SELECT p.period_type, p.period_start, p.limit_inr, p.spent_inr, p.reserved_inr
+                FROM budget_periods p JOIN budget_limits l ON l.api_key_id = p.api_key_id
+                WHERE p.tenant_id = ? AND p.api_key_id = ?
+                  AND ((p.period_type = 'DAY' AND p.period_start = ? AND l.daily_limit_inr IS NOT NULL)
+                    OR (p.period_type = 'MONTH' AND p.period_start = ? AND l.monthly_limit_inr IS NOT NULL))
+                ORDER BY p.period_type""")
                 .params(tenantId, apiKeyId, today, today.withDayOfMonth(1))
                 .query((rs, i) -> new PeriodUsage(rs.getString(1), rs.getObject(2, LocalDate.class),
                         rs.getBigDecimal(3), rs.getBigDecimal(4), rs.getBigDecimal(5)))
                 .list();
     }
 
-    /** Releases holds older than 10 minutes, left behind if a gateway instance crashed mid-request. */
+    /**
+     * Releases holds older than {@link #STALE_AFTER}, left behind if a gateway instance crashed
+     * mid-request. The cutoff is well above the longest possible request (streams are capped at
+     * a few minutes), so a live request's hold is never released early.
+     */
     @Scheduled(fixedDelayString = "PT5M", initialDelayString = "PT1M")
     @Transactional
     public void releaseStaleReservations() {
-        OffsetDateTime cutoff = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC)).minusMinutes(10);
+        OffsetDateTime cutoff = OffsetDateTime.now(clock.withZone(ZoneOffset.UTC)).minus(STALE_AFTER);
         record Stale(UUID id, List<UUID> periodIds, BigDecimal amount) {
         }
         List<Stale> stale = jdbc.sql("DELETE FROM budget_reservations WHERE created_at < ? RETURNING id, period_ids, amount_inr")

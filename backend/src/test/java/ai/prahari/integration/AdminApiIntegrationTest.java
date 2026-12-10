@@ -2,6 +2,7 @@ package ai.prahari.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.URI;
@@ -9,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,23 +23,38 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     @Autowired
     PasswordEncoder passwords;
 
-    /** A browser-like session: cookie jar plus the CSRF token from the XSRF-TOKEN cookie. */
+    /**
+     * A browser-like session: cookie jar plus the CSRF token from the XSRF-TOKEN cookie. Each
+     * session comes from its own client IP (as the platform proxy reports it in X-Forwarded-For),
+     * so per-IP login limits do not leak between tests.
+     */
     final class Session {
         final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
         final HttpClient client = HttpClient.newBuilder().cookieHandler(cookies).build();
+        String forwardedFor = randomIp();
 
         HttpResponse<String> get(String path) throws Exception {
-            return client.send(HttpRequest.newBuilder(URI.create(url(path))).build(), HttpResponse.BodyHandlers.ofString());
+            return client.send(HttpRequest.newBuilder(URI.create(url(path))).header("X-Forwarded-For", forwardedFor).build(),
+                    HttpResponse.BodyHandlers.ofString());
         }
 
         HttpResponse<String> post(String path, String json, boolean withCsrf) throws Exception {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url(path)))
                     .header("Content-Type", "application/json")
+                    .header("X-Forwarded-For", forwardedFor)
                     .POST(HttpRequest.BodyPublishers.ofString(json));
             if (withCsrf) {
                 b.header("X-XSRF-TOKEN", csrf());
             }
             return client.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        }
+
+        HttpResponse<String> put(String path, String json) throws Exception {
+            return client.send(HttpRequest.newBuilder(URI.create(url(path)))
+                    .header("Content-Type", "application/json")
+                    .header("X-Forwarded-For", forwardedFor)
+                    .header("X-XSRF-TOKEN", csrf())
+                    .PUT(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
         }
 
         String csrf() throws Exception {
@@ -46,16 +63,39 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
                     .filter(c -> c.getName().equals("XSRF-TOKEN")).findFirst().orElseThrow().getValue();
         }
 
+        HttpResponse<String> attemptLogin(String email, String password) throws Exception {
+            return post("/api/v1/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}", true);
+        }
+
         Session login(String email, String password) throws Exception {
-            var r = post("/api/v1/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}", false);
+            var r = attemptLogin(email, password);
             assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
             return this;
         }
+
+        String sessionCookie() {
+            return cookies.getCookieStore().getCookies().stream()
+                    .filter(c -> c.getName().equals("prahari_session")).findFirst().orElseThrow().getValue();
+        }
+    }
+
+    static String randomIp() {
+        var r = ThreadLocalRandom.current();
+        return "10." + r.nextInt(256) + "." + r.nextInt(256) + "." + r.nextInt(1, 255);
     }
 
     private String createKeyBody() {
         UUID policyId = policies.findAll(tenantId()).getFirst().id();
         return "{\"name\":\"ci-key\",\"policyId\":\"" + policyId + "\",\"dailyLimitInr\":5}";
+    }
+
+    /** A fresh tenant with one OWNER, so tests that change tenant or user state stay isolated. */
+    private String newOwner(UUID tenantId, String password) {
+        String email = "owner-" + UUID.randomUUID() + "@test.local";
+        jdbc.sql("INSERT INTO tenants (id, name, slug) VALUES (?, 'Other', ?)").params(tenantId, "t-" + tenantId).update();
+        jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'OWNER')")
+                .params(Ids.newId(), tenantId, email, passwords.encode(password)).update();
+        return email;
     }
 
     @Test
@@ -64,10 +104,79 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void wrongPasswordIs401() throws Exception {
-        var r = new Session().post("/api/v1/auth/login",
-                "{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"wrong-password-123\"}", false);
+    void wrongPasswordIs401ProblemDetail() throws Exception {
+        var r = new Session().attemptLogin("nobody-" + UUID.randomUUID() + "@test.local", "wrong-password-123");
         assertThat(r.statusCode()).isEqualTo(401);
+        assertThat(r.headers().firstValue("Content-Type").orElseThrow()).contains("application/problem+json");
+        assertThat(json(r).get("detail").stringValue()).isEqualTo("Invalid email or password.");
+    }
+
+    @Test
+    void loginAndDemoSignInRequireCsrfToken() throws Exception {
+        Session s = new Session();
+        var login = s.post("/api/v1/auth/login",
+                "{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}", false);
+        assertThat(login.statusCode()).isEqualTo(403);
+        assertThat(s.post("/api/v1/auth/demo", "{}", false).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void spoofedForwardedForDoesNotEvadeThePerIpLoginLimit() throws Exception {
+        Session s = new Session();
+        String realIp = s.forwardedFor;
+        int lastStatus = 0;
+        for (int i = 0; i < 11; i++) {
+            // The client prepends a different fake address each time; the proxy appends the real one.
+            s.forwardedFor = randomIp() + ", " + realIp;
+            lastStatus = s.attemptLogin("nobody-" + UUID.randomUUID() + "@test.local", "wrong-password-123").statusCode();
+        }
+        assertThat(lastStatus).isEqualTo(429);
+    }
+
+    @Test
+    void repeatedFailuresLockTheAccountAcrossIpAddresses() throws Exception {
+        String email = newOwner(Ids.newId(), "right-password-123");
+        for (int i = 0; i < 5; i++) {
+            assertThat(new Session().attemptLogin(email, "wrong-password-123").statusCode()).isEqualTo(401);
+        }
+        // Even the right password, from a new address, waits until the bucket refills.
+        var locked = new Session().attemptLogin(email, "right-password-123");
+        assertThat(locked.statusCode()).isEqualTo(429);
+        assertThat(locked.headers().firstValue("Retry-After")).isPresent();
+    }
+
+    @Test
+    void successfulLoginsDoNotCountTowardTheAccountLock() throws Exception {
+        String email = newOwner(Ids.newId(), "right-password-123");
+        for (int i = 0; i < 7; i++) {
+            new Session().login(email, "right-password-123");
+        }
+    }
+
+    @Test
+    void logoutRevokesCopiesOfTheSessionCookie() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String stolen = s.sessionCookie();
+        assertThat(s.post("/api/v1/auth/logout", "{}", true).statusCode()).isEqualTo(204);
+
+        var replay = http.send(HttpRequest.newBuilder(URI.create(url("/api/v1/auth/me")))
+                .header("Cookie", "prahari_session=" + stolen).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(replay.statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void suspendedTenantCannotSignInOrUseKeys() throws Exception {
+        UUID tenant = Ids.newId();
+        String email = newOwner(tenant, "right-password-123");
+        UUID policyId = policies.insert(new ai.prahari.tenancy.Policy(null, tenant, "p", ai.prahari.tenancy.Policy.PiiMode.REDACT,
+                java.util.EnumSet.allOf(ai.prahari.pii.PiiType.class), true, true, 0.9, 3600, java.util.Set.of(), 100,
+                1_000_000, false)).id();
+        String key = apiKeys.issue(tenant, policyId, "k").plaintext();
+
+        jdbc.sql("UPDATE tenants SET status = 'SUSPENDED' WHERE id = ?").param(tenant).update();
+
+        assertThat(new Session().attemptLogin(email, "right-password-123").statusCode()).isEqualTo(401);
+        assertThat(chat(key, userMessage("hello " + UUID.randomUUID(), false)).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -89,14 +198,76 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void revokedKeyStopsWorkingImmediately() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        var created = json(s.post("/api/v1/keys", createKeyBody(), true));
+        String plaintext = created.get("plaintext").stringValue();
+        String id = created.at("/key/id").stringValue();
+        assertThat(chat(plaintext, userMessage("warm " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
+
+        assertThat(s.post("/api/v1/keys/" + id + "/revoke", "{}", true).statusCode()).isEqualTo(200);
+        assertThat(chat(plaintext, userMessage("after " + UUID.randomUUID(), false)).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void rotationKeepsTodaysSpendAndRevokedKeysCannotBeRotated() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        var created = json(s.post("/api/v1/keys", createKeyBody(), true));
+        UUID oldId = UUID.fromString(created.at("/key/id").stringValue());
+        budgets.settle(budgets.reserve(tenantId(), oldId, new BigDecimal("1")), new BigDecimal("1.5"));
+
+        var rotated = s.post("/api/v1/keys/" + oldId + "/rotate", "{}", true);
+        assertThat(rotated.statusCode()).isEqualTo(200);
+        UUID newId = UUID.fromString(json(rotated).at("/key/id").stringValue());
+        assertThat(budgets.usage(tenantId(), newId))
+                .anySatisfy(u -> {
+                    assertThat(u.periodType()).isEqualTo("DAY");
+                    assertThat(u.spentInr()).isEqualByComparingTo("1.5");
+                });
+
+        var again = s.post("/api/v1/keys/" + oldId + "/rotate", "{}", true);
+        assertThat(again.statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void adminInputErrorsAreProblemDetailsNot500() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        // Unparseable cursor timestamp.
+        String badCursor = java.util.Base64.getUrlEncoder().encodeToString(("not-a-time|" + UUID.randomUUID()).getBytes());
+        assertThat(s.get("/api/v1/requests?cursor=" + badCursor).statusCode()).isEqualTo(400);
+
+        // A budget that would overflow the database column.
+        UUID keyId = UUID.fromString(json(s.post("/api/v1/keys", createKeyBody(), true)).at("/key/id").stringValue());
+        assertThat(s.put("/api/v1/keys/" + keyId + "/budget", "{\"dailyLimitInr\":1e12}").statusCode()).isEqualTo(400);
+
+        // A duplicate policy name.
+        String policy = """
+                {"name":"dup-%s","piiMode":"REDACT","piiTypes":["PAN"],"cacheEnabled":true,"semanticCacheEnabled":true,
+                 "similarityThreshold":0.9,"cacheTtlSeconds":3600,"allowedModels":[],"rpmLimit":60,"tpmLimit":100000,
+                 "storeContent":false}""".formatted(UUID.randomUUID());
+        assertThat(s.post("/api/v1/policies", policy, true).statusCode()).isEqualTo(201);
+        var duplicate = s.post("/api/v1/policies", policy, true);
+        assertThat(duplicate.statusCode()).isEqualTo(409);
+        assertThat(duplicate.body()).doesNotContain("SQL").doesNotContain("duplicate key");
+    }
+
+    @Test
     void demoViewerCanReadButNotWrite() throws Exception {
         Session s = new Session();
-        assertThat(s.post("/api/v1/auth/demo", "{}", false).statusCode()).isEqualTo(200);
+        assertThat(s.post("/api/v1/auth/demo", "{}", true).statusCode()).isEqualTo(200);
         assertThat(s.get("/api/v1/keys").statusCode()).isEqualTo(200);
         assertThat(s.get("/api/v1/metrics/summary?range=24h").statusCode()).isEqualTo(200);
         var write = s.post("/api/v1/keys", createKeyBody(), true);
         assertThat(write.statusCode()).isEqualTo(403);
         assertThat(write.body()).contains("read-only");
+        assertThat(s.post("/api/v1/policies", "{}", true).statusCode()).isIn(400, 403);
+        assertThat(s.put("/api/v1/keys/" + UUID.randomUUID() + "/budget", "{\"dailyLimitInr\":1}").statusCode()).isEqualTo(403);
+
+        // Logging out the shared demo viewer must not sign out every other visitor.
+        Session other = new Session();
+        other.post("/api/v1/auth/demo", "{}", true);
+        assertThat(s.post("/api/v1/auth/logout", "{}", true).statusCode()).isEqualTo(204);
+        assertThat(other.get("/api/v1/keys").statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -108,11 +279,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
                 .param(r.headers().firstValue("x-prahari-request-id").orElseThrow()).query(UUID.class).single();
 
         // A second tenant with its own admin.
-        UUID otherTenant = Ids.newId();
-        String email = "other-" + UUID.randomUUID() + "@test.local";
-        jdbc.sql("INSERT INTO tenants (id, name, slug) VALUES (?, 'Other', ?)").params(otherTenant, "other-" + otherTenant).update();
-        jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'OWNER')")
-                .params(Ids.newId(), otherTenant, email, passwords.encode("other-password-123")).update();
+        String email = newOwner(Ids.newId(), "other-password-123");
 
         Session other = new Session().login(email, "other-password-123");
         assertThat(other.get("/api/v1/requests/" + logId).statusCode()).isEqualTo(404);

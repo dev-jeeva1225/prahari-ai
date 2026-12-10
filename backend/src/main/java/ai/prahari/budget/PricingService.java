@@ -4,13 +4,20 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
+
+import io.micrometer.core.instrument.MeterRegistry;
 
 import ai.prahari.common.PrahariProperties;
 import ai.prahari.provider.Usage;
@@ -18,6 +25,12 @@ import ai.prahari.provider.Usage;
 /**
  * Converts token usage to cost. Prices are list prices in USD per million tokens, shown in INR
  * at a configured rate and labelled "estimated at list price" in the UI.
+ *
+ * <p>A real model without a price row is charged a conservative default rate
+ * ({@code prahari.pricing.default-*-per-mtok}) instead of zero. Charging zero would let a key with
+ * a budget spend without limit; the default keeps budgets enforced and errs on the side of
+ * caution. Every such call is counted in {@code prahari_unpriced_model_lookups_total} and logged
+ * once per model, so the missing price row gets noticed and added.
  */
 @Service
 public class PricingService {
@@ -27,14 +40,23 @@ public class PricingService {
 
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
+    private static final Logger log = LoggerFactory.getLogger(PricingService.class);
+
     private final JdbcClient jdbc;
     private final BigDecimal inrPerUsd;
     private final LoadingCache<String, Map<String, Price>> prices;
+    private final Price defaultPrice;
+    private final MeterRegistry meters;
+    private final Set<String> warnedModels = ConcurrentHashMap.newKeySet();
 
-    public PricingService(JdbcClient jdbc, PrahariProperties props) {
+    public PricingService(JdbcClient jdbc, PrahariProperties props, MeterRegistry meters,
+                          @Value("${prahari.pricing.default-input-per-mtok:1.00}") BigDecimal defaultInputPerMtok,
+                          @Value("${prahari.pricing.default-output-per-mtok:5.00}") BigDecimal defaultOutputPerMtok) {
         this.jdbc = jdbc;
         this.inrPerUsd = BigDecimal.valueOf(props.inrPerUsd());
         this.prices = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).build(k -> load());
+        this.defaultPrice = new Price(defaultInputPerMtok, defaultOutputPerMtok);
+        this.meters = meters;
     }
 
     private Map<String, Price> load() {
@@ -48,11 +70,24 @@ public class PricingService {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
-    /** Cost in INR, or zero when the model has no price configured. */
+    /**
+     * Cost in INR. A simulated model without a price costs zero; a real model without a price is
+     * charged the conservative default rate (see the class comment).
+     */
     public BigDecimal costInr(String provider, String model, Usage usage) {
-        Price p = priceOf(provider, model);
-        if (p == null || usage == null) {
+        if (usage == null) {
             return BigDecimal.ZERO;
+        }
+        Price p = priceOf(provider, model);
+        if (p == null) {
+            if (provider.startsWith("simulated")) {
+                return BigDecimal.ZERO;
+            }
+            p = defaultPrice;
+            meters.counter("prahari_unpriced_model_lookups_total", "provider", provider, "model", model).increment();
+            if (warnedModels.add(key(provider, model))) {
+                log.warn("No price for {}/{}; charging the default rate. Add a model_pricing row.", provider, model);
+            }
         }
         BigDecimal usd = p.inputPerMillion().multiply(BigDecimal.valueOf(usage.promptTokens()))
                 .add(p.outputPerMillion().multiply(BigDecimal.valueOf(usage.completionTokens())))
