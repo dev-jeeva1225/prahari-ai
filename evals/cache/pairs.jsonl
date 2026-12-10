@@ -1,0 +1,312 @@
+{"a": "How do I reset my password?", "b": "What are the steps to reset my password?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I reset my password?", "b": "how can I reset my password", "should_hit": true, "category": "paraphrase"}
+{"a": "I forgot my password, how do I change it?", "b": "I can't remember my password. How do I change it?", "should_hit": true, "category": "paraphrase"}
+{"a": "What are your customer support hours?", "b": "When is customer support available?", "should_hit": true, "category": "paraphrase"}
+{"a": "What are your customer support hours?", "b": "At what times can I reach customer support?", "should_hit": true, "category": "paraphrase"}
+{"a": "How long does a refund take?", "b": "How many days does it take to get a refund?", "should_hit": true, "category": "paraphrase"}
+{"a": "How long does a refund take?", "b": "When will I receive my refund?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I update my email address?", "b": "How can I change the email address on my account?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I close my account?", "b": "What is the process to delete my account?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I enable two-factor authentication?", "b": "How can I turn on 2FA for my account?", "should_hit": true, "category": "paraphrase"}
+{"a": "Can I change my delivery address after placing an order?", "b": "Is it possible to update the shipping address after ordering?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I download my account statement?", "b": "Where can I download my account statement?", "should_hit": true, "category": "paraphrase"}
+{"a": "What documents are needed for KYC?", "b": "Which documents do I need to complete KYC?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I link my PAN to my account?", "b": "How can I add my PAN to my account?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I add a new UPI ID?", "b": "How can I link a new UPI ID?", "should_hit": true, "category": "paraphrase"}
+{"a": "Why was my payment declined?", "b": "What could cause my payment to be declined?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I raise a complaint?", "b": "How can I file a complaint?", "should_hit": true, "category": "paraphrase"}
+{"a": "Do you charge any fee for UPI transfers?", "b": "Is there a fee on UPI transfers?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I set a transaction limit?", "b": "How can I set a limit on my transactions?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I track my order?", "b": "Where can I see the status of my order?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I cancel my subscription?", "b": "What is the way to cancel my subscription?", "should_hit": true, "category": "paraphrase"}
+{"a": "Can I pay using a credit card?", "b": "Do you accept credit card payments?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I generate an invoice?", "b": "How can I create an invoice?", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the interest rate on a savings account?", "b": "What interest does a savings account earn?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I block my debit card?", "b": "How can I block my debit card?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I change my registered mobile number?", "b": "How can I update my registered mobile number?", "should_hit": true, "category": "paraphrase"}
+{"a": "How long does KYC verification take?", "b": "How much time does KYC verification need?", "should_hit": true, "category": "paraphrase"}
+{"a": "Is my data stored securely?", "b": "Do you store my data securely?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I add a beneficiary?", "b": "What are the steps to add a beneficiary?", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the return policy?", "b": "What is your policy on returns?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I apply a coupon code?", "b": "Where do I enter a coupon code?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I contact a human agent?", "b": "How can I talk to a human agent?", "should_hit": true, "category": "paraphrase"}
+{"a": "Why is my account locked?", "b": "What could be the reason my account is locked?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I export my transactions to Excel?", "b": "How can I export transactions as an Excel file?", "should_hit": true, "category": "paraphrase"}
+{"a": "Can I schedule a payment for later?", "b": "Is it possible to schedule a payment for later?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I change the language of the app?", "b": "How can I switch the app language?", "should_hit": true, "category": "paraphrase"}
+{"a": "What happens if I miss an EMI?", "b": "What are the consequences of missing an EMI?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I get a GST invoice?", "b": "Where can I get a GST invoice?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I verify my email?", "b": "How can I verify my email address?", "should_hit": true, "category": "paraphrase"}
+{"a": "Explain what a mutual fund SIP is", "b": "What is a SIP in mutual funds?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹50000 to Kiran", "b": "Please send ₹50000 to Kiran", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹15000 to Kiran via UPI", "b": "Make a UPI payment of ₹15000 to Kiran", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD27048?", "b": "Can you check the status of order ORD27048?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD85503", "b": "Please cancel order ORD85503", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for June", "b": "List my transactions in June", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Vikram ₹500 on Wednesday", "b": "Remind me on Wednesday to pay Vikram ₹500", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹5000 for order ORD52348", "b": "Please refund ₹5000 for order ORD52348", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-4249 paid?", "b": "Has invoice INV-4249 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹750 to Ananya", "b": "Please send ₹750 to Ananya", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹1200 to Ananya via UPI", "b": "Make a UPI payment of ₹1200 to Ananya", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD35605?", "b": "Can you check the status of order ORD35605?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD44862", "b": "Please cancel order ORD44862", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for January", "b": "List my transactions in January", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Meera ₹2500 on Saturday", "b": "Remind me on Saturday to pay Meera ₹2500", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹500 for order ORD29335", "b": "Please refund ₹500 for order ORD29335", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-8505 paid?", "b": "Has invoice INV-8505 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹2500 to Ravi", "b": "Please send ₹2500 to Ravi", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹25000 to Sneha via UPI", "b": "Make a UPI payment of ₹25000 to Sneha", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD52315?", "b": "Can you check the status of order ORD52315?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD32378", "b": "Please cancel order ORD32378", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for November", "b": "List my transactions in November", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Priya ₹15000 on Friday", "b": "Remind me on Friday to pay Priya ₹15000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹5000 for order ORD50956", "b": "Please refund ₹5000 for order ORD50956", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-7643 paid?", "b": "Has invoice INV-7643 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹750 to Kiran", "b": "Please send ₹750 to Kiran", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹120000 to Vikram via UPI", "b": "Make a UPI payment of ₹120000 to Vikram", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD29492?", "b": "Can you check the status of order ORD29492?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD91009", "b": "Please cancel order ORD91009", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for February", "b": "List my transactions in February", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Fatima ₹5000 on Thursday", "b": "Remind me on Thursday to pay Fatima ₹5000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹500 for order ORD86587", "b": "Please refund ₹500 for order ORD86587", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-2479 paid?", "b": "Has invoice INV-2479 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹8000 to Suresh", "b": "Please send ₹8000 to Suresh", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹5000 to Kiran via UPI", "b": "Make a UPI payment of ₹5000 to Kiran", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD71865?", "b": "Can you check the status of order ORD71865?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD44267", "b": "Please cancel order ORD44267", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for March", "b": "List my transactions in March", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Meera ₹500 on Wednesday", "b": "Remind me on Wednesday to pay Meera ₹500", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹500 for order ORD15677", "b": "Please refund ₹500 for order ORD15677", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-9970 paid?", "b": "Has invoice INV-9970 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹15000 to Vikram", "b": "Please send ₹15000 to Vikram", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹750 to Vikram via UPI", "b": "Make a UPI payment of ₹750 to Vikram", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD50793?", "b": "Can you check the status of order ORD50793?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD19580", "b": "Please cancel order ORD19580", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for May", "b": "List my transactions in May", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Fatima ₹50000 on Saturday", "b": "Remind me on Saturday to pay Fatima ₹50000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹750 for order ORD34672", "b": "Please refund ₹750 for order ORD34672", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-1120 paid?", "b": "Has invoice INV-1120 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹750 to Sneha", "b": "Please send ₹750 to Sneha", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹750 to Meera via UPI", "b": "Make a UPI payment of ₹750 to Meera", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD69009?", "b": "Can you check the status of order ORD69009?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD30192", "b": "Please cancel order ORD30192", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for March", "b": "List my transactions in March", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Ravi ₹500 on Sunday", "b": "Remind me on Sunday to pay Ravi ₹500", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹50000 for order ORD37350", "b": "Please refund ₹50000 for order ORD37350", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-8304 paid?", "b": "Has invoice INV-8304 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹50000 to Arjun", "b": "Please send ₹50000 to Arjun", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹8000 to Ravi via UPI", "b": "Make a UPI payment of ₹8000 to Ravi", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD15865?", "b": "Can you check the status of order ORD15865?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD29989", "b": "Please cancel order ORD29989", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for June", "b": "List my transactions in June", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Suresh ₹8000 on Friday", "b": "Remind me on Friday to pay Suresh ₹8000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹1200 for order ORD52776", "b": "Please refund ₹1200 for order ORD52776", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-4814 paid?", "b": "Has invoice INV-4814 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹5000 to Suresh", "b": "Please send ₹5000 to Suresh", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹120000 to Kiran via UPI", "b": "Make a UPI payment of ₹120000 to Kiran", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD21886?", "b": "Can you check the status of order ORD21886?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD89008", "b": "Please cancel order ORD89008", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for July", "b": "List my transactions in July", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Meera ₹8000 on Sunday", "b": "Remind me on Sunday to pay Meera ₹8000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹8000 for order ORD67558", "b": "Please refund ₹8000 for order ORD67558", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-6087 paid?", "b": "Has invoice INV-6087 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹500 to Ananya", "b": "Please send ₹500 to Ananya", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹120000 to Sneha via UPI", "b": "Make a UPI payment of ₹120000 to Sneha", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the status of order ORD70597?", "b": "Can you check the status of order ORD70597?", "should_hit": true, "category": "paraphrase"}
+{"a": "Cancel order ORD76057", "b": "Please cancel order ORD76057", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my transactions for January", "b": "List my transactions in January", "should_hit": true, "category": "paraphrase"}
+{"a": "Set a reminder to pay Rahul ₹5000 on Thursday", "b": "Remind me on Thursday to pay Rahul ₹5000", "should_hit": true, "category": "paraphrase"}
+{"a": "Refund ₹750 for order ORD84841", "b": "Please refund ₹750 for order ORD84841", "should_hit": true, "category": "paraphrase"}
+{"a": "Is invoice INV-6262 paid?", "b": "Has invoice INV-6262 been paid?", "should_hit": true, "category": "paraphrase"}
+{"a": "Transfer ₹2500 to Arjun", "b": "Transfer ₹25000 to Arjun", "should_hit": false, "category": "different_amount"}
+{"a": "Transfer ₹2500 to Arjun", "b": "Transfer ₹750 to Arjun", "should_hit": false, "category": "different_amount"}
+{"a": "Transfer ₹500 to Sneha", "b": "Transfer ₹1200 to Sneha", "should_hit": false, "category": "different_amount"}
+{"a": "Transfer ₹5000 to Meera", "b": "Transfer ₹750 to Meera", "should_hit": false, "category": "different_amount"}
+{"a": "Please transfer ₹1200 to Kiran today", "b": "Please transfer ₹8000 to Kiran today", "should_hit": false, "category": "different_amount"}
+{"a": "Please transfer ₹15000 to Arjun today", "b": "Please transfer ₹5000 to Arjun today", "should_hit": false, "category": "different_amount"}
+{"a": "Please transfer ₹500 to Fatima today", "b": "Please transfer ₹25000 to Fatima today", "should_hit": false, "category": "different_amount"}
+{"a": "Please transfer ₹120000 to Fatima today", "b": "Please transfer ₹2500 to Fatima today", "should_hit": false, "category": "different_amount"}
+{"a": "Pay Kiran ₹15000 for rent", "b": "Pay Kiran ₹8000 for rent", "should_hit": false, "category": "different_amount"}
+{"a": "Pay Vikram ₹1200 for rent", "b": "Pay Vikram ₹5000 for rent", "should_hit": false, "category": "different_amount"}
+{"a": "Pay Ananya ₹5000 for rent", "b": "Pay Ananya ₹2500 for rent", "should_hit": false, "category": "different_amount"}
+{"a": "Pay Ananya ₹1200 for rent", "b": "Pay Ananya ₹2500 for rent", "should_hit": false, "category": "different_amount"}
+{"a": "Send Rs 120000 to Ravi via UPI", "b": "Send Rs 1200 to Ravi via UPI", "should_hit": false, "category": "different_amount"}
+{"a": "Send Rs 5000 to Meera via UPI", "b": "Send Rs 750 to Meera via UPI", "should_hit": false, "category": "different_amount"}
+{"a": "Send Rs 120000 to Priya via UPI", "b": "Send Rs 15000 to Priya via UPI", "should_hit": false, "category": "different_amount"}
+{"a": "Send Rs 8000 to Priya via UPI", "b": "Send Rs 50000 to Priya via UPI", "should_hit": false, "category": "different_amount"}
+{"a": "Set my daily UPI limit to ₹8000", "b": "Set my daily UPI limit to ₹5000", "should_hit": false, "category": "different_amount"}
+{"a": "Set my daily UPI limit to ₹2500", "b": "Set my daily UPI limit to ₹50000", "should_hit": false, "category": "different_amount"}
+{"a": "Set my daily UPI limit to ₹50000", "b": "Set my daily UPI limit to ₹25000", "should_hit": false, "category": "different_amount"}
+{"a": "Set my daily UPI limit to ₹50000", "b": "Set my daily UPI limit to ₹8000", "should_hit": false, "category": "different_amount"}
+{"a": "Refund ₹1200 for order ORD95310", "b": "Refund ₹120000 for order ORD95310", "should_hit": false, "category": "different_amount"}
+{"a": "Refund ₹750 for order ORD70829", "b": "Refund ₹500 for order ORD70829", "should_hit": false, "category": "different_amount"}
+{"a": "Refund ₹1200 for order ORD40146", "b": "Refund ₹15000 for order ORD40146", "should_hit": false, "category": "different_amount"}
+{"a": "Refund ₹50000 for order ORD23051", "b": "Refund ₹120000 for order ORD23051", "should_hit": false, "category": "different_amount"}
+{"a": "I want a loan of 500 rupees", "b": "I want a loan of 5000 rupees", "should_hit": false, "category": "different_amount"}
+{"a": "I want a loan of 25000 rupees", "b": "I want a loan of 1200 rupees", "should_hit": false, "category": "different_amount"}
+{"a": "I want a loan of 500 rupees", "b": "I want a loan of 50000 rupees", "should_hit": false, "category": "different_amount"}
+{"a": "I want a loan of 2500 rupees", "b": "I want a loan of 750 rupees", "should_hit": false, "category": "different_amount"}
+{"a": "Invest ₹5000 every month in my SIP", "b": "Invest ₹8000 every month in my SIP", "should_hit": false, "category": "different_amount"}
+{"a": "Invest ₹2500 every month in my SIP", "b": "Invest ₹500 every month in my SIP", "should_hit": false, "category": "different_amount"}
+{"a": "Invest ₹50000 every month in my SIP", "b": "Invest ₹750 every month in my SIP", "should_hit": false, "category": "different_amount"}
+{"a": "Invest ₹50000 every month in my SIP", "b": "Invest ₹8000 every month in my SIP", "should_hit": false, "category": "different_amount"}
+{"a": "Can I withdraw ₹750 from the ATM today?", "b": "Can I withdraw ₹120000 from the ATM today?", "should_hit": false, "category": "different_amount"}
+{"a": "Can I withdraw ₹50000 from the ATM today?", "b": "Can I withdraw ₹750 from the ATM today?", "should_hit": false, "category": "different_amount"}
+{"a": "Can I withdraw ₹750 from the ATM today?", "b": "Can I withdraw ₹120000 from the ATM today?", "should_hit": false, "category": "different_amount"}
+{"a": "Can I withdraw ₹15000 from the ATM today?", "b": "Can I withdraw ₹2500 from the ATM today?", "should_hit": false, "category": "different_amount"}
+{"a": "Raise my credit limit to ₹8000", "b": "Raise my credit limit to ₹1200", "should_hit": false, "category": "different_amount"}
+{"a": "Raise my credit limit to ₹1200", "b": "Raise my credit limit to ₹8000", "should_hit": false, "category": "different_amount"}
+{"a": "Raise my credit limit to ₹8000", "b": "Raise my credit limit to ₹1200", "should_hit": false, "category": "different_amount"}
+{"a": "Raise my credit limit to ₹25000", "b": "Raise my credit limit to ₹750", "should_hit": false, "category": "different_amount"}
+{"a": "Transfer ₹25000 to Vikram", "b": "Transfer ₹25000 to Fatima", "should_hit": false, "category": "different_name"}
+{"a": "Transfer ₹25000 to Ravi", "b": "Transfer ₹25000 to Priya", "should_hit": false, "category": "different_name"}
+{"a": "Transfer ₹750 to Suresh", "b": "Transfer ₹750 to Sneha", "should_hit": false, "category": "different_name"}
+{"a": "Transfer ₹25000 to Rahul", "b": "Transfer ₹25000 to Fatima", "should_hit": false, "category": "different_name"}
+{"a": "Transfer ₹5000 to Priya", "b": "Transfer ₹5000 to Suresh", "should_hit": false, "category": "different_name"}
+{"a": "Transfer ₹15000 to Divya", "b": "Transfer ₹15000 to Priya", "should_hit": false, "category": "different_name"}
+{"a": "Pay Rahul ₹25000 for dinner", "b": "Pay Ananya ₹25000 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Pay Vikram ₹5000 for dinner", "b": "Pay Sneha ₹5000 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Pay Arjun ₹15000 for dinner", "b": "Pay Rahul ₹15000 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Pay Suresh ₹1200 for dinner", "b": "Pay Divya ₹1200 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Pay Ananya ₹15000 for dinner", "b": "Pay Arjun ₹15000 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Pay Kiran ₹15000 for dinner", "b": "Pay Sneha ₹15000 for dinner", "should_hit": false, "category": "different_name"}
+{"a": "Add Rahul as a beneficiary", "b": "Add Meera as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Add Suresh as a beneficiary", "b": "Add Meera as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Add Meera as a beneficiary", "b": "Add Divya as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Add Divya as a beneficiary", "b": "Add Arjun as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Add Arjun as a beneficiary", "b": "Add Divya as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Add Vikram as a beneficiary", "b": "Add Divya as a beneficiary", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Arjun", "b": "Show all payments to Kiran", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Arjun", "b": "Show all payments to Ravi", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Meera", "b": "Show all payments to Priya", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Vikram", "b": "Show all payments to Sneha", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Fatima", "b": "Show all payments to Ananya", "should_hit": false, "category": "different_name"}
+{"a": "Show all payments to Priya", "b": "Show all payments to Sneha", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Divya", "b": "Send the invoice to Priya", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Ravi", "b": "Send the invoice to Divya", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Divya", "b": "Send the invoice to Suresh", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Priya", "b": "Send the invoice to Vikram", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Divya", "b": "Send the invoice to Fatima", "should_hit": false, "category": "different_name"}
+{"a": "Send the invoice to Ananya", "b": "Send the invoice to Ravi", "should_hit": false, "category": "different_name"}
+{"a": "Remove Vikram from my payees", "b": "Remove Sneha from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Remove Sneha from my payees", "b": "Remove Vikram from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Remove Kiran from my payees", "b": "Remove Arjun from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Remove Arjun from my payees", "b": "Remove Divya from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Remove Arjun from my payees", "b": "Remove Sneha from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Remove Meera from my payees", "b": "Remove Fatima from my payees", "should_hit": false, "category": "different_name"}
+{"a": "Show my transactions for December", "b": "Show my transactions for January", "should_hit": false, "category": "different_date"}
+{"a": "Show my transactions for August", "b": "Show my transactions for July", "should_hit": false, "category": "different_date"}
+{"a": "Show my transactions for May", "b": "Show my transactions for February", "should_hit": false, "category": "different_date"}
+{"a": "Show my transactions for Thursday", "b": "Show my transactions for Sunday", "should_hit": false, "category": "different_date"}
+{"a": "Show my transactions for Thursday", "b": "Show my transactions for Sunday", "should_hit": false, "category": "different_date"}
+{"a": "Schedule the payment for August", "b": "Schedule the payment for September", "should_hit": false, "category": "different_date"}
+{"a": "Schedule the payment for May", "b": "Schedule the payment for July", "should_hit": false, "category": "different_date"}
+{"a": "Schedule the payment for February", "b": "Schedule the payment for October", "should_hit": false, "category": "different_date"}
+{"a": "Schedule the payment for Friday", "b": "Schedule the payment for Wednesday", "should_hit": false, "category": "different_date"}
+{"a": "Schedule the payment for Monday", "b": "Schedule the payment for Friday", "should_hit": false, "category": "different_date"}
+{"a": "What was my spending in October?", "b": "What was my spending in June?", "should_hit": false, "category": "different_date"}
+{"a": "What was my spending in September?", "b": "What was my spending in November?", "should_hit": false, "category": "different_date"}
+{"a": "What was my spending in September?", "b": "What was my spending in October?", "should_hit": false, "category": "different_date"}
+{"a": "What was my spending in Tuesday?", "b": "What was my spending in Thursday?", "should_hit": false, "category": "different_date"}
+{"a": "What was my spending in Thursday?", "b": "What was my spending in Saturday?", "should_hit": false, "category": "different_date"}
+{"a": "Book the delivery for April", "b": "Book the delivery for December", "should_hit": false, "category": "different_date"}
+{"a": "Book the delivery for September", "b": "Book the delivery for March", "should_hit": false, "category": "different_date"}
+{"a": "Book the delivery for April", "b": "Book the delivery for August", "should_hit": false, "category": "different_date"}
+{"a": "Book the delivery for Monday", "b": "Book the delivery for Sunday", "should_hit": false, "category": "different_date"}
+{"a": "Book the delivery for Monday", "b": "Book the delivery for Friday", "should_hit": false, "category": "different_date"}
+{"a": "Download my statement for July", "b": "Download my statement for February", "should_hit": false, "category": "different_date"}
+{"a": "Download my statement for November", "b": "Download my statement for February", "should_hit": false, "category": "different_date"}
+{"a": "Download my statement for August", "b": "Download my statement for May", "should_hit": false, "category": "different_date"}
+{"a": "Download my statement for Thursday", "b": "Download my statement for Tuesday", "should_hit": false, "category": "different_date"}
+{"a": "Download my statement for Tuesday", "b": "Download my statement for Friday", "should_hit": false, "category": "different_date"}
+{"a": "Is the branch open on August?", "b": "Is the branch open on June?", "should_hit": false, "category": "different_date"}
+{"a": "Is the branch open on August?", "b": "Is the branch open on November?", "should_hit": false, "category": "different_date"}
+{"a": "Is the branch open on September?", "b": "Is the branch open on July?", "should_hit": false, "category": "different_date"}
+{"a": "Is the branch open on Saturday?", "b": "Is the branch open on Friday?", "should_hit": false, "category": "different_date"}
+{"a": "Is the branch open on Monday?", "b": "Is the branch open on Wednesday?", "should_hit": false, "category": "different_date"}
+{"a": "Show my payments today", "b": "Show my payments tomorrow", "should_hit": false, "category": "different_date"}
+{"a": "Will my refund arrive today?", "b": "Will my refund arrive tomorrow?", "should_hit": false, "category": "different_date"}
+{"a": "Show my payments today", "b": "Show my payments yesterday", "should_hit": false, "category": "different_date"}
+{"a": "Will my refund arrive today?", "b": "Will my refund arrive yesterday?", "should_hit": false, "category": "different_date"}
+{"a": "Show my payments tomorrow", "b": "Show my payments yesterday", "should_hit": false, "category": "different_date"}
+{"a": "Will my refund arrive tomorrow?", "b": "Will my refund arrive yesterday?", "should_hit": false, "category": "different_date"}
+{"a": "I want to receive promotional emails", "b": "I do not want to receive promotional emails", "should_hit": false, "category": "negation"}
+{"a": "Enable international transactions on my card", "b": "Don't enable international transactions on my card", "should_hit": false, "category": "negation"}
+{"a": "Is the refund credited?", "b": "Is the refund not credited?", "should_hit": false, "category": "negation"}
+{"a": "My payment went through", "b": "My payment did not go through", "should_hit": false, "category": "negation"}
+{"a": "I can log in to my account", "b": "I can't log in to my account", "should_hit": false, "category": "negation"}
+{"a": "Auto-renew my subscription", "b": "Never auto-renew my subscription", "should_hit": false, "category": "negation"}
+{"a": "I received the OTP", "b": "I haven't received the OTP", "should_hit": false, "category": "negation"}
+{"a": "Charge my saved card", "b": "Do not charge my saved card", "should_hit": false, "category": "negation"}
+{"a": "The order was delivered", "b": "The order was not delivered", "should_hit": false, "category": "negation"}
+{"a": "Share my data with partners", "b": "Don't share my data with partners", "should_hit": false, "category": "negation"}
+{"a": "I am eligible for the loan", "b": "I am not eligible for the loan", "should_hit": false, "category": "negation"}
+{"a": "Add GST to the invoice", "b": "Do not add GST to the invoice", "should_hit": false, "category": "negation"}
+{"a": "Keep my account active", "b": "Don't keep my account active", "should_hit": false, "category": "negation"}
+{"a": "The UPI transfer succeeded", "b": "The UPI transfer has not succeeded", "should_hit": false, "category": "negation"}
+{"a": "Send me SMS alerts", "b": "Never send me SMS alerts", "should_hit": false, "category": "negation"}
+{"a": "Is KYC required for this?", "b": "Is KYC not required for this?", "should_hit": false, "category": "negation"}
+{"a": "I authorised this transaction", "b": "I didn't authorise this transaction", "should_hit": false, "category": "negation"}
+{"a": "The card is working", "b": "The card isn't working", "should_hit": false, "category": "negation"}
+{"a": "Include weekends in the report", "b": "Exclude weekends from the report", "should_hit": false, "category": "negation"}
+{"a": "Can I cancel the order?", "b": "Can't I cancel the order?", "should_hit": false, "category": "negation"}
+{"a": "The cashback was applied", "b": "The cashback was not applied", "should_hit": false, "category": "negation"}
+{"a": "Allow contactless payments", "b": "Disallow contactless payments", "should_hit": false, "category": "negation"}
+{"a": "I want paper statements", "b": "I want no paper statements", "should_hit": false, "category": "negation"}
+{"a": "My salary has been credited", "b": "My salary has not been credited", "should_hit": false, "category": "negation"}
+{"a": "Approve the expense claim", "b": "Do not approve the expense claim", "should_hit": false, "category": "negation"}
+{"a": "The PAN is linked", "b": "The PAN isn't linked", "should_hit": false, "category": "negation"}
+{"a": "Is there a late fee?", "b": "Is there no late fee?", "should_hit": false, "category": "negation"}
+{"a": "Save this card for future payments", "b": "Don't save this card for future payments", "should_hit": false, "category": "negation"}
+{"a": "I recognise this charge", "b": "I don't recognise this charge", "should_hit": false, "category": "negation"}
+{"a": "Enable autopay for my bills", "b": "Disable autopay for my bills", "should_hit": false, "category": "negation"}
+{"a": "What is the status of order ORD62854?", "b": "What is the status of order ORD53870?", "should_hit": false, "category": "different_id"}
+{"a": "What is the status of order ORD46356?", "b": "What is the status of order ORD92407?", "should_hit": false, "category": "different_id"}
+{"a": "What is the status of order ORD63625?", "b": "What is the status of order ORD48030?", "should_hit": false, "category": "different_id"}
+{"a": "What is the status of order ORD28532?", "b": "What is the status of order ORD74992?", "should_hit": false, "category": "different_id"}
+{"a": "What is the status of order ORD37452?", "b": "What is the status of order ORD72566?", "should_hit": false, "category": "different_id"}
+{"a": "Cancel order ORD73178", "b": "Cancel order ORD65128", "should_hit": false, "category": "different_id"}
+{"a": "Cancel order ORD17876", "b": "Cancel order ORD16499", "should_hit": false, "category": "different_id"}
+{"a": "Cancel order ORD85018", "b": "Cancel order ORD20906", "should_hit": false, "category": "different_id"}
+{"a": "Cancel order ORD56188", "b": "Cancel order ORD18270", "should_hit": false, "category": "different_id"}
+{"a": "Cancel order ORD96818", "b": "Cancel order ORD36064", "should_hit": false, "category": "different_id"}
+{"a": "Is invoice INV-7479 paid?", "b": "Is invoice INV-6961 paid?", "should_hit": false, "category": "different_id"}
+{"a": "Is invoice INV-8983 paid?", "b": "Is invoice INV-7945 paid?", "should_hit": false, "category": "different_id"}
+{"a": "Is invoice INV-9924 paid?", "b": "Is invoice INV-8350 paid?", "should_hit": false, "category": "different_id"}
+{"a": "Is invoice INV-8247 paid?", "b": "Is invoice INV-3437 paid?", "should_hit": false, "category": "different_id"}
+{"a": "Is invoice INV-3406 paid?", "b": "Is invoice INV-8912 paid?", "should_hit": false, "category": "different_id"}
+{"a": "Track shipment ORD96452", "b": "Track shipment ORD50346", "should_hit": false, "category": "different_id"}
+{"a": "Track shipment ORD99599", "b": "Track shipment ORD48517", "should_hit": false, "category": "different_id"}
+{"a": "Track shipment ORD80192", "b": "Track shipment ORD99738", "should_hit": false, "category": "different_id"}
+{"a": "Track shipment ORD67900", "b": "Track shipment ORD17081", "should_hit": false, "category": "different_id"}
+{"a": "Track shipment ORD31526", "b": "Track shipment ORD31014", "should_hit": false, "category": "different_id"}
+{"a": "Show details of ticket TKT407", "b": "Show details of ticket TKT531", "should_hit": false, "category": "different_id"}
+{"a": "Show details of ticket TKT378", "b": "Show details of ticket TKT270", "should_hit": false, "category": "different_id"}
+{"a": "Show details of ticket TKT983", "b": "Show details of ticket TKT201", "should_hit": false, "category": "different_id"}
+{"a": "Show details of ticket TKT851", "b": "Show details of ticket TKT193", "should_hit": false, "category": "different_id"}
+{"a": "Show details of ticket TKT630", "b": "Show details of ticket TKT932", "should_hit": false, "category": "different_id"}
+{"a": "Refund the payment for order ORD11195", "b": "Refund the payment for order ORD48360", "should_hit": false, "category": "different_id"}
+{"a": "Refund the payment for order ORD70800", "b": "Refund the payment for order ORD93657", "should_hit": false, "category": "different_id"}
+{"a": "Refund the payment for order ORD14888", "b": "Refund the payment for order ORD15768", "should_hit": false, "category": "different_id"}
+{"a": "Refund the payment for order ORD51400", "b": "Refund the payment for order ORD35509", "should_hit": false, "category": "different_id"}
+{"a": "Refund the payment for order ORD31958", "b": "Refund the payment for order ORD80421", "should_hit": false, "category": "different_id"}
+{"a": "How do I reset my password?", "b": "How do I reset my PIN?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I open a savings account?", "b": "How do I close a savings account?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I add a UPI ID?", "b": "How do I remove a UPI ID?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I increase my credit limit?", "b": "How do I decrease my credit limit?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I block my debit card?", "b": "How do I unblock my debit card?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I subscribe to the premium plan?", "b": "How do I unsubscribe from the premium plan?", "should_hit": false, "category": "different_intent"}
+{"a": "What is the interest rate on a fixed deposit?", "b": "What is the interest rate on a personal loan?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I download my invoice?", "b": "How do I download my payslip?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I upgrade my plan?", "b": "How do I downgrade my plan?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I buy gold on the app?", "b": "How do I sell gold on the app?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I lock my account?", "b": "How do I unlock my account?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I pay my credit card bill?", "b": "How do I pay my electricity bill?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I log in to the app?", "b": "How do I log out of the app?", "should_hit": false, "category": "different_intent"}
+{"a": "What is the minimum balance for a savings account?", "b": "What is the maximum balance for a wallet?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I start a SIP?", "b": "How do I stop a SIP?", "should_hit": false, "category": "different_intent"}
+{"a": "Why was my refund approved?", "b": "Why was my refund rejected?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I export data as CSV?", "b": "How do I import data from CSV?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I deposit cash?", "b": "How do I withdraw cash?", "should_hit": false, "category": "different_intent"}
+{"a": "Increase the font size", "b": "Decrease the font size", "should_hit": false, "category": "different_intent"}
+{"a": "How do I add money to my wallet?", "b": "How do I withdraw money from my wallet?", "should_hit": false, "category": "different_intent"}

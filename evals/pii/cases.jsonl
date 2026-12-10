@@ -1,0 +1,500 @@
+{"id": 1, "text": "My Aadhaar number is 6421-3137-6669.", "expected": [{"type": "AADHAAR", "value": "6421-3137-6669"}], "kind": "single"}
+{"id": 2, "text": "Please update KYC with Aadhaar 3243 4053 2346 today", "expected": [{"type": "AADHAAR", "value": "3243 4053 2346"}], "kind": "single"}
+{"id": 3, "text": "aadhaar no 8521-1232-8042, name Ravi", "expected": [{"type": "AADHAAR", "value": "8521-1232-8042"}], "kind": "single"}
+{"id": 4, "text": "Aadhaar: 511124804508", "expected": [{"type": "AADHAAR", "value": "511124804508"}], "kind": "single"}
+{"id": 5, "text": "Aadhaar: 7579-8226-4161", "expected": [{"type": "AADHAAR", "value": "7579-8226-4161"}], "kind": "single"}
+{"id": 6, "text": "Please update KYC with Aadhaar 226923349334 today", "expected": [{"type": "AADHAAR", "value": "226923349334"}], "kind": "single"}
+{"id": 7, "text": "Please update KYC with Aadhaar 404106689043 today", "expected": [{"type": "AADHAAR", "value": "404106689043"}], "kind": "single"}
+{"id": 8, "text": "aadhaar no 8327-8137-0486, name Ravi", "expected": [{"type": "AADHAAR", "value": "8327-8137-0486"}], "kind": "single"}
+{"id": 9, "text": "My Aadhaar number is 8704-5201-1242.", "expected": [{"type": "AADHAAR", "value": "8704-5201-1242"}], "kind": "single"}
+{"id": 10, "text": "My Aadhaar number is 2098 5409 8906.", "expected": [{"type": "AADHAAR", "value": "2098 5409 8906"}], "kind": "single"}
+{"id": 11, "text": "Aadhaar: 420363882444", "expected": [{"type": "AADHAAR", "value": "420363882444"}], "kind": "single"}
+{"id": 12, "text": "aadhaar no 696392128910, name Ravi", "expected": [{"type": "AADHAAR", "value": "696392128910"}], "kind": "single"}
+{"id": 13, "text": "Please update KYC with Aadhaar 2999-0371-6213 today", "expected": [{"type": "AADHAAR", "value": "2999-0371-6213"}], "kind": "single"}
+{"id": 14, "text": "aadhaar no 8386 4395 0132, name Ravi", "expected": [{"type": "AADHAAR", "value": "8386 4395 0132"}], "kind": "single"}
+{"id": 15, "text": "My Aadhaar number is 9027 8453 5767.", "expected": [{"type": "AADHAAR", "value": "9027 8453 5767"}], "kind": "single"}
+{"id": 16, "text": "Please update KYC with Aadhaar 5474 6337 1244 today", "expected": [{"type": "AADHAAR", "value": "5474 6337 1244"}], "kind": "single"}
+{"id": 17, "text": "My Aadhaar number is 3994 2381 4283.", "expected": [{"type": "AADHAAR", "value": "3994 2381 4283"}], "kind": "single"}
+{"id": 18, "text": "My Aadhaar number is 277181086670.", "expected": [{"type": "AADHAAR", "value": "277181086670"}], "kind": "single"}
+{"id": 19, "text": "My Aadhaar number is 5338 2241 4632.", "expected": [{"type": "AADHAAR", "value": "5338 2241 4632"}], "kind": "single"}
+{"id": 20, "text": "Aadhaar: 410470056529", "expected": [{"type": "AADHAAR", "value": "410470056529"}], "kind": "single"}
+{"id": 21, "text": "Aadhaar: 7705 1397 9453", "expected": [{"type": "AADHAAR", "value": "7705 1397 9453"}], "kind": "single"}
+{"id": 22, "text": "aadhaar no 6615 9524 9110, name Ravi", "expected": [{"type": "AADHAAR", "value": "6615 9524 9110"}], "kind": "single"}
+{"id": 23, "text": "Please update KYC with Aadhaar 4487-8927-1762 today", "expected": [{"type": "AADHAAR", "value": "4487-8927-1762"}], "kind": "single"}
+{"id": 24, "text": "Please update KYC with Aadhaar 7396 9345 1185 today", "expected": [{"type": "AADHAAR", "value": "7396 9345 1185"}], "kind": "single"}
+{"id": 25, "text": "My Aadhaar number is 6705-9451-3313.", "expected": [{"type": "AADHAAR", "value": "6705-9451-3313"}], "kind": "single"}
+{"id": 26, "text": "aadhaar no 3615-0833-7850, name Ravi", "expected": [{"type": "AADHAAR", "value": "3615-0833-7850"}], "kind": "single"}
+{"id": 27, "text": "Aadhaar: 6795-2127-5676", "expected": [{"type": "AADHAAR", "value": "6795-2127-5676"}], "kind": "single"}
+{"id": 28, "text": "Please update KYC with Aadhaar 5080-1327-3138 today", "expected": [{"type": "AADHAAR", "value": "5080-1327-3138"}], "kind": "single"}
+{"id": 29, "text": "aadhaar no 821789066868, name Ravi", "expected": [{"type": "AADHAAR", "value": "821789066868"}], "kind": "single"}
+{"id": 30, "text": "Aadhaar: 720242717776", "expected": [{"type": "AADHAAR", "value": "720242717776"}], "kind": "single"}
+{"id": 31, "text": "Please update KYC with Aadhaar 293999349031 today", "expected": [{"type": "AADHAAR", "value": "293999349031"}], "kind": "single"}
+{"id": 32, "text": "Aadhaar: 9265 1535 8425", "expected": [{"type": "AADHAAR", "value": "9265 1535 8425"}], "kind": "single"}
+{"id": 33, "text": "Aadhaar: 3071-9251-0264", "expected": [{"type": "AADHAAR", "value": "3071-9251-0264"}], "kind": "single"}
+{"id": 34, "text": "My Aadhaar number is 829653063002.", "expected": [{"type": "AADHAAR", "value": "829653063002"}], "kind": "single"}
+{"id": 35, "text": "Please update KYC with Aadhaar 365977139954 today", "expected": [{"type": "AADHAAR", "value": "365977139954"}], "kind": "single"}
+{"id": 36, "text": "Please update KYC with Aadhaar 387662431016 today", "expected": [{"type": "AADHAAR", "value": "387662431016"}], "kind": "single"}
+{"id": 37, "text": "My Aadhaar number is 3279 3548 4366.", "expected": [{"type": "AADHAAR", "value": "3279 3548 4366"}], "kind": "single"}
+{"id": 38, "text": "Aadhaar: 9606-9668-5484", "expected": [{"type": "AADHAAR", "value": "9606-9668-5484"}], "kind": "single"}
+{"id": 39, "text": "Please update KYC with Aadhaar 983618787132 today", "expected": [{"type": "AADHAAR", "value": "983618787132"}], "kind": "single"}
+{"id": 40, "text": "Aadhaar: 9738 5555 4511", "expected": [{"type": "AADHAAR", "value": "9738 5555 4511"}], "kind": "single"}
+{"id": 41, "text": "PAN: ACCFN7178D", "expected": [{"type": "PAN", "value": "ACCFN7178D"}], "kind": "single"}
+{"id": 42, "text": "Link PAN KCAPZ3605U to my account", "expected": [{"type": "PAN", "value": "KCAPZ3605U"}], "kind": "single"}
+{"id": 43, "text": "PAN: MLLLG3091U", "expected": [{"type": "PAN", "value": "MLLLG3091U"}], "kind": "single"}
+{"id": 44, "text": "Link PAN ODUHL8670N to my account", "expected": [{"type": "PAN", "value": "ODUHL8670N"}], "kind": "single"}
+{"id": 45, "text": "My PAN is CYMJQ2496L.", "expected": [{"type": "PAN", "value": "CYMJQ2496L"}], "kind": "single"}
+{"id": 46, "text": "PAN: OIRTH4682F", "expected": [{"type": "PAN", "value": "OIRTH4682F"}], "kind": "single"}
+{"id": 47, "text": "PAN: LYCTM0819O", "expected": [{"type": "PAN", "value": "LYCTM0819O"}], "kind": "single"}
+{"id": 48, "text": "Link PAN GMMPY9613M to my account", "expected": [{"type": "PAN", "value": "GMMPY9613M"}], "kind": "single"}
+{"id": 49, "text": "pan card VZMAI7860E for the ITR", "expected": [{"type": "PAN", "value": "VZMAI7860E"}], "kind": "single"}
+{"id": 50, "text": "pan card HJCCX9314G for the ITR", "expected": [{"type": "PAN", "value": "HJCCX9314G"}], "kind": "single"}
+{"id": 51, "text": "pan card NWMLK1889C for the ITR", "expected": [{"type": "PAN", "value": "NWMLK1889C"}], "kind": "single"}
+{"id": 52, "text": "My PAN is VSVTC0613G.", "expected": [{"type": "PAN", "value": "VSVTC0613G"}], "kind": "single"}
+{"id": 53, "text": "PAN: JWFPH6535H", "expected": [{"type": "PAN", "value": "JWFPH6535H"}], "kind": "single"}
+{"id": 54, "text": "PAN: XLEFR6347O", "expected": [{"type": "PAN", "value": "XLEFR6347O"}], "kind": "single"}
+{"id": 55, "text": "My PAN is XBMCP9687I.", "expected": [{"type": "PAN", "value": "XBMCP9687I"}], "kind": "single"}
+{"id": 56, "text": "My PAN is TRUJS0858U.", "expected": [{"type": "PAN", "value": "TRUJS0858U"}], "kind": "single"}
+{"id": 57, "text": "pan card UZBAI2192D for the ITR", "expected": [{"type": "PAN", "value": "UZBAI2192D"}], "kind": "single"}
+{"id": 58, "text": "PAN: MRFLZ0492F", "expected": [{"type": "PAN", "value": "MRFLZ0492F"}], "kind": "single"}
+{"id": 59, "text": "My PAN is LYJBD6460C.", "expected": [{"type": "PAN", "value": "LYJBD6460C"}], "kind": "single"}
+{"id": 60, "text": "PAN: PKNAJ9309U", "expected": [{"type": "PAN", "value": "PKNAJ9309U"}], "kind": "single"}
+{"id": 61, "text": "pan card YCAAN8731R for the ITR", "expected": [{"type": "PAN", "value": "YCAAN8731R"}], "kind": "single"}
+{"id": 62, "text": "My PAN is HXKPR3050H.", "expected": [{"type": "PAN", "value": "HXKPR3050H"}], "kind": "single"}
+{"id": 63, "text": "pan card SHEAO0796A for the ITR", "expected": [{"type": "PAN", "value": "SHEAO0796A"}], "kind": "single"}
+{"id": 64, "text": "My PAN is OOGFA0306G.", "expected": [{"type": "PAN", "value": "OOGFA0306G"}], "kind": "single"}
+{"id": 65, "text": "pan card CWWJZ1166K for the ITR", "expected": [{"type": "PAN", "value": "CWWJZ1166K"}], "kind": "single"}
+{"id": 66, "text": "pan card SXIGZ9241C for the ITR", "expected": [{"type": "PAN", "value": "SXIGZ9241C"}], "kind": "single"}
+{"id": 67, "text": "pan card JJATJ6121G for the ITR", "expected": [{"type": "PAN", "value": "JJATJ6121G"}], "kind": "single"}
+{"id": 68, "text": "My PAN is EERCR9960C.", "expected": [{"type": "PAN", "value": "EERCR9960C"}], "kind": "single"}
+{"id": 69, "text": "PAN: UQUGK5912L", "expected": [{"type": "PAN", "value": "UQUGK5912L"}], "kind": "single"}
+{"id": 70, "text": "pan card KTWCQ6574U for the ITR", "expected": [{"type": "PAN", "value": "KTWCQ6574U"}], "kind": "single"}
+{"id": 71, "text": "Link PAN WSRHW9173E to my account", "expected": [{"type": "PAN", "value": "WSRHW9173E"}], "kind": "single"}
+{"id": 72, "text": "My PAN is IJEFN7991I.", "expected": [{"type": "PAN", "value": "IJEFN7991I"}], "kind": "single"}
+{"id": 73, "text": "Link PAN WNZLP7396V to my account", "expected": [{"type": "PAN", "value": "WNZLP7396V"}], "kind": "single"}
+{"id": 74, "text": "pan card NJKHG8478J for the ITR", "expected": [{"type": "PAN", "value": "NJKHG8478J"}], "kind": "single"}
+{"id": 75, "text": "pan card HVKCR2645D for the ITR", "expected": [{"type": "PAN", "value": "HVKCR2645D"}], "kind": "single"}
+{"id": 76, "text": "Link PAN ODKTU6532Z to my account", "expected": [{"type": "PAN", "value": "ODKTU6532Z"}], "kind": "single"}
+{"id": 77, "text": "My PAN is FTPLW6540T.", "expected": [{"type": "PAN", "value": "FTPLW6540T"}], "kind": "single"}
+{"id": 78, "text": "PAN: MZAAE2136Y", "expected": [{"type": "PAN", "value": "MZAAE2136Y"}], "kind": "single"}
+{"id": 79, "text": "PAN: RTSPT0571P", "expected": [{"type": "PAN", "value": "RTSPT0571P"}], "kind": "single"}
+{"id": 80, "text": "pan card WWTLN8176U for the ITR", "expected": [{"type": "PAN", "value": "WWTLN8176U"}], "kind": "single"}
+{"id": 81, "text": "The payment from 5108 7876 0582 4301 failed", "expected": [{"type": "CARD", "value": "5108 7876 0582 4301"}], "kind": "single"}
+{"id": 82, "text": "Card number: 5155 2318 5862 7303", "expected": [{"type": "CARD", "value": "5155 2318 5862 7303"}], "kind": "single"}
+{"id": 83, "text": "The payment from 5304451455324506 failed", "expected": [{"type": "CARD", "value": "5304451455324506"}], "kind": "single"}
+{"id": 84, "text": "Use card 5265-4175-8207-4709 expiring 09/29", "expected": [{"type": "CARD", "value": "5265-4175-8207-4709"}], "kind": "single"}
+{"id": 85, "text": "Charge my card 5379473035827527 please", "expected": [{"type": "CARD", "value": "5379473035827527"}], "kind": "single"}
+{"id": 86, "text": "Card number: 6500 7018 2780 9299", "expected": [{"type": "CARD", "value": "6500 7018 2780 9299"}], "kind": "single"}
+{"id": 87, "text": "Charge my card 5178-9252-7257-9593 please", "expected": [{"type": "CARD", "value": "5178-9252-7257-9593"}], "kind": "single"}
+{"id": 88, "text": "Use card 4976 1295 4179 3674 expiring 09/29", "expected": [{"type": "CARD", "value": "4976 1295 4179 3674"}], "kind": "single"}
+{"id": 89, "text": "Charge my card 4893 8348 0513 6219 please", "expected": [{"type": "CARD", "value": "4893 8348 0513 6219"}], "kind": "single"}
+{"id": 90, "text": "The payment from 5224232365301421 failed", "expected": [{"type": "CARD", "value": "5224232365301421"}], "kind": "single"}
+{"id": 91, "text": "Card number: 5322 4910 3895 3742", "expected": [{"type": "CARD", "value": "5322 4910 3895 3742"}], "kind": "single"}
+{"id": 92, "text": "Charge my card 5345-3421-5603-8902 please", "expected": [{"type": "CARD", "value": "5345-3421-5603-8902"}], "kind": "single"}
+{"id": 93, "text": "Card number: 6526200036376646", "expected": [{"type": "CARD", "value": "6526200036376646"}], "kind": "single"}
+{"id": 94, "text": "Use card 5251-1829-5622-7327 expiring 09/29", "expected": [{"type": "CARD", "value": "5251-1829-5622-7327"}], "kind": "single"}
+{"id": 95, "text": "Card number: 5251544770929398", "expected": [{"type": "CARD", "value": "5251544770929398"}], "kind": "single"}
+{"id": 96, "text": "Use card 5393 1412 0882 7077 expiring 09/29", "expected": [{"type": "CARD", "value": "5393 1412 0882 7077"}], "kind": "single"}
+{"id": 97, "text": "Charge my card 6064-5171-5625-0394 please", "expected": [{"type": "CARD", "value": "6064-5171-5625-0394"}], "kind": "single"}
+{"id": 98, "text": "The payment from 5203 6201 9827 4796 failed", "expected": [{"type": "CARD", "value": "5203 6201 9827 4796"}], "kind": "single"}
+{"id": 99, "text": "The payment from 5243299937824930 failed", "expected": [{"type": "CARD", "value": "5243299937824930"}], "kind": "single"}
+{"id": 100, "text": "Card number: 6095-1211-6499-6594", "expected": [{"type": "CARD", "value": "6095-1211-6499-6594"}], "kind": "single"}
+{"id": 101, "text": "Card number: 6052302522159957", "expected": [{"type": "CARD", "value": "6052302522159957"}], "kind": "single"}
+{"id": 102, "text": "The payment from 6540344345328997 failed", "expected": [{"type": "CARD", "value": "6540344345328997"}], "kind": "single"}
+{"id": 103, "text": "Card number: 4435520287046746", "expected": [{"type": "CARD", "value": "4435520287046746"}], "kind": "single"}
+{"id": 104, "text": "Use card 5220-9058-6922-4736 expiring 09/29", "expected": [{"type": "CARD", "value": "5220-9058-6922-4736"}], "kind": "single"}
+{"id": 105, "text": "Charge my card 5145 7163 7615 3033 please", "expected": [{"type": "CARD", "value": "5145 7163 7615 3033"}], "kind": "single"}
+{"id": 106, "text": "Card number: 4692206561298579", "expected": [{"type": "CARD", "value": "4692206561298579"}], "kind": "single"}
+{"id": 107, "text": "The payment from 5164 9388 4993 3538 failed", "expected": [{"type": "CARD", "value": "5164 9388 4993 3538"}], "kind": "single"}
+{"id": 108, "text": "Card number: 5320592388757351", "expected": [{"type": "CARD", "value": "5320592388757351"}], "kind": "single"}
+{"id": 109, "text": "Charge my card 6503-3964-1176-9814 please", "expected": [{"type": "CARD", "value": "6503-3964-1176-9814"}], "kind": "single"}
+{"id": 110, "text": "Card number: 5275-0853-0308-9732", "expected": [{"type": "CARD", "value": "5275-0853-0308-9732"}], "kind": "single"}
+{"id": 111, "text": "The payment from 4841015329869377 failed", "expected": [{"type": "CARD", "value": "4841015329869377"}], "kind": "single"}
+{"id": 112, "text": "Use card 5261-5568-4322-2906 expiring 09/29", "expected": [{"type": "CARD", "value": "5261-5568-4322-2906"}], "kind": "single"}
+{"id": 113, "text": "Use card 6051892282726947 expiring 09/29", "expected": [{"type": "CARD", "value": "6051892282726947"}], "kind": "single"}
+{"id": 114, "text": "The payment from 5126-3205-0995-7510 failed", "expected": [{"type": "CARD", "value": "5126-3205-0995-7510"}], "kind": "single"}
+{"id": 115, "text": "The payment from 5187-9961-4981-8026 failed", "expected": [{"type": "CARD", "value": "5187-9961-4981-8026"}], "kind": "single"}
+{"id": 116, "text": "Charge my card 5359 9786 2445 0147 please", "expected": [{"type": "CARD", "value": "5359 9786 2445 0147"}], "kind": "single"}
+{"id": 117, "text": "Card number: 5244947719219195", "expected": [{"type": "CARD", "value": "5244947719219195"}], "kind": "single"}
+{"id": 118, "text": "Card number: 4894-4320-9081-1338", "expected": [{"type": "CARD", "value": "4894-4320-9081-1338"}], "kind": "single"}
+{"id": 119, "text": "Charge my card 6540511929515559 please", "expected": [{"type": "CARD", "value": "6540511929515559"}], "kind": "single"}
+{"id": 120, "text": "The payment from 6542 2177 5151 9648 failed", "expected": [{"type": "CARD", "value": "6542 2177 5151 9648"}], "kind": "single"}
+{"id": 121, "text": "Send the refund to meera_patel@upi", "expected": [{"type": "UPI", "value": "meera_patel@upi"}], "kind": "single"}
+{"id": 122, "text": "Pay kiran_singh@okaxis for the order", "expected": [{"type": "UPI", "value": "kiran_singh@okaxis"}], "kind": "single"}
+{"id": 123, "text": "My UPI ID is fatima_patel@okhdfcbank", "expected": [{"type": "UPI", "value": "fatima_patel@okhdfcbank"}], "kind": "single"}
+{"id": 124, "text": "Pay ananya_kumar@axl for the order", "expected": [{"type": "UPI", "value": "ananya_kumar@axl"}], "kind": "single"}
+{"id": 125, "text": "My UPI ID is sneha.iyer@ybl", "expected": [{"type": "UPI", "value": "sneha.iyer@ybl"}], "kind": "single"}
+{"id": 126, "text": "My UPI ID is meera_iyer@okhdfcbank", "expected": [{"type": "UPI", "value": "meera_iyer@okhdfcbank"}], "kind": "single"}
+{"id": 127, "text": "Send the refund to priyarao@okhdfcbank", "expected": [{"type": "UPI", "value": "priyarao@okhdfcbank"}], "kind": "single"}
+{"id": 128, "text": "Send the refund to arjun_nair@apl", "expected": [{"type": "UPI", "value": "arjun_nair@apl"}], "kind": "single"}
+{"id": 129, "text": "Send the refund to vikram.iyer@okaxis", "expected": [{"type": "UPI", "value": "vikram.iyer@okaxis"}], "kind": "single"}
+{"id": 130, "text": "UPI: ravi_nair@apl", "expected": [{"type": "UPI", "value": "ravi_nair@apl"}], "kind": "single"}
+{"id": 131, "text": "My UPI ID is rahul_khan@paytm", "expected": [{"type": "UPI", "value": "rahul_khan@paytm"}], "kind": "single"}
+{"id": 132, "text": "My UPI ID is ananya.rao@okicici", "expected": [{"type": "UPI", "value": "ananya.rao@okicici"}], "kind": "single"}
+{"id": 133, "text": "UPI: sureshrao@okicici", "expected": [{"type": "UPI", "value": "sureshrao@okicici"}], "kind": "single"}
+{"id": 134, "text": "UPI: kiraniyer@upi", "expected": [{"type": "UPI", "value": "kiraniyer@upi"}], "kind": "single"}
+{"id": 135, "text": "Pay divya98@okicici for the order", "expected": [{"type": "UPI", "value": "divya98@okicici"}], "kind": "single"}
+{"id": 136, "text": "My UPI ID is sneha_sharma@ybl", "expected": [{"type": "UPI", "value": "sneha_sharma@ybl"}], "kind": "single"}
+{"id": 137, "text": "UPI: kiranreddy@upi", "expected": [{"type": "UPI", "value": "kiranreddy@upi"}], "kind": "single"}
+{"id": 138, "text": "Send the refund to suresh.rao@okhdfcbank", "expected": [{"type": "UPI", "value": "suresh.rao@okhdfcbank"}], "kind": "single"}
+{"id": 139, "text": "My UPI ID is meera_patel@axl", "expected": [{"type": "UPI", "value": "meera_patel@axl"}], "kind": "single"}
+{"id": 140, "text": "My UPI ID is divyakhan@axl", "expected": [{"type": "UPI", "value": "divyakhan@axl"}], "kind": "single"}
+{"id": 141, "text": "Pay fatimanair@paytm for the order", "expected": [{"type": "UPI", "value": "fatimanair@paytm"}], "kind": "single"}
+{"id": 142, "text": "UPI: priyarao@upi", "expected": [{"type": "UPI", "value": "priyarao@upi"}], "kind": "single"}
+{"id": 143, "text": "Pay ananyasharma@okhdfcbank for the order", "expected": [{"type": "UPI", "value": "ananyasharma@okhdfcbank"}], "kind": "single"}
+{"id": 144, "text": "Pay rahul.rao@oksbi for the order", "expected": [{"type": "UPI", "value": "rahul.rao@oksbi"}], "kind": "single"}
+{"id": 145, "text": "My UPI ID is ananya1@apl", "expected": [{"type": "UPI", "value": "ananya1@apl"}], "kind": "single"}
+{"id": 146, "text": "Send the refund to fatima_das@okicici", "expected": [{"type": "UPI", "value": "fatima_das@okicici"}], "kind": "single"}
+{"id": 147, "text": "My UPI ID is arjun.das@oksbi", "expected": [{"type": "UPI", "value": "arjun.das@oksbi"}], "kind": "single"}
+{"id": 148, "text": "UPI: rahul_khan@okaxis", "expected": [{"type": "UPI", "value": "rahul_khan@okaxis"}], "kind": "single"}
+{"id": 149, "text": "Pay sneha.patel@okicici for the order", "expected": [{"type": "UPI", "value": "sneha.patel@okicici"}], "kind": "single"}
+{"id": 150, "text": "Send the refund to arjun_sharma@paytm", "expected": [{"type": "UPI", "value": "arjun_sharma@paytm"}], "kind": "single"}
+{"id": 151, "text": "My UPI ID is kiran_das@okhdfcbank", "expected": [{"type": "UPI", "value": "kiran_das@okhdfcbank"}], "kind": "single"}
+{"id": 152, "text": "Send the refund to divya_das@ibl", "expected": [{"type": "UPI", "value": "divya_das@ibl"}], "kind": "single"}
+{"id": 153, "text": "My UPI ID is ananya_khan@okhdfcbank", "expected": [{"type": "UPI", "value": "ananya_khan@okhdfcbank"}], "kind": "single"}
+{"id": 154, "text": "Send the refund to vikram_reddy@ybl", "expected": [{"type": "UPI", "value": "vikram_reddy@ybl"}], "kind": "single"}
+{"id": 155, "text": "Pay vikramsingh@paytm for the order", "expected": [{"type": "UPI", "value": "vikramsingh@paytm"}], "kind": "single"}
+{"id": 156, "text": "Pay arjunkhan@paytm for the order", "expected": [{"type": "UPI", "value": "arjunkhan@paytm"}], "kind": "single"}
+{"id": 157, "text": "Send the refund to meera.singh@okicici", "expected": [{"type": "UPI", "value": "meera.singh@okicici"}], "kind": "single"}
+{"id": 158, "text": "Pay sneha18@oksbi for the order", "expected": [{"type": "UPI", "value": "sneha18@oksbi"}], "kind": "single"}
+{"id": 159, "text": "Pay sneha_singh@okaxis for the order", "expected": [{"type": "UPI", "value": "sneha_singh@okaxis"}], "kind": "single"}
+{"id": 160, "text": "UPI: rahul_reddy@okhdfcbank", "expected": [{"type": "UPI", "value": "rahul_reddy@okhdfcbank"}], "kind": "single"}
+{"id": 161, "text": "contact: rahul11@outlook.com", "expected": [{"type": "EMAIL", "value": "rahul11@outlook.com"}], "kind": "single"}
+{"id": 162, "text": "Send the invoice to suresh30@company.in", "expected": [{"type": "EMAIL", "value": "suresh30@company.in"}], "kind": "single"}
+{"id": 163, "text": "contact: snehapatel@gmail.com", "expected": [{"type": "EMAIL", "value": "snehapatel@gmail.com"}], "kind": "single"}
+{"id": 164, "text": "contact: fatima_khan@gmail.com", "expected": [{"type": "EMAIL", "value": "fatima_khan@gmail.com"}], "kind": "single"}
+{"id": 165, "text": "Email me at priyakumar@yahoo.co.in", "expected": [{"type": "EMAIL", "value": "priyakumar@yahoo.co.in"}], "kind": "single"}
+{"id": 166, "text": "My email is kiran_nair@gmail.com.", "expected": [{"type": "EMAIL", "value": "kiran_nair@gmail.com"}], "kind": "single"}
+{"id": 167, "text": "Email me at rahul4@mail.co.in", "expected": [{"type": "EMAIL", "value": "rahul4@mail.co.in"}], "kind": "single"}
+{"id": 168, "text": "My email is meera13@outlook.com.", "expected": [{"type": "EMAIL", "value": "meera13@outlook.com"}], "kind": "single"}
+{"id": 169, "text": "My email is fatimakhan@yahoo.co.in.", "expected": [{"type": "EMAIL", "value": "fatimakhan@yahoo.co.in"}], "kind": "single"}
+{"id": 170, "text": "Send the invoice to fatima_patel@mail.co.in", "expected": [{"type": "EMAIL", "value": "fatima_patel@mail.co.in"}], "kind": "single"}
+{"id": 171, "text": "My email is arjunkhan@outlook.com.", "expected": [{"type": "EMAIL", "value": "arjunkhan@outlook.com"}], "kind": "single"}
+{"id": 172, "text": "My email is rahul49@example.org.", "expected": [{"type": "EMAIL", "value": "rahul49@example.org"}], "kind": "single"}
+{"id": 173, "text": "contact: ananya_nair@mail.co.in", "expected": [{"type": "EMAIL", "value": "ananya_nair@mail.co.in"}], "kind": "single"}
+{"id": 174, "text": "Email me at priya_sharma@company.in", "expected": [{"type": "EMAIL", "value": "priya_sharma@company.in"}], "kind": "single"}
+{"id": 175, "text": "My email is fatimanair@mail.co.in.", "expected": [{"type": "EMAIL", "value": "fatimanair@mail.co.in"}], "kind": "single"}
+{"id": 176, "text": "Send the invoice to suresh96@outlook.com", "expected": [{"type": "EMAIL", "value": "suresh96@outlook.com"}], "kind": "single"}
+{"id": 177, "text": "contact: ravi15@company.in", "expected": [{"type": "EMAIL", "value": "ravi15@company.in"}], "kind": "single"}
+{"id": 178, "text": "Send the invoice to sneha.das@gmail.com", "expected": [{"type": "EMAIL", "value": "sneha.das@gmail.com"}], "kind": "single"}
+{"id": 179, "text": "Email me at fatima59@gmail.com", "expected": [{"type": "EMAIL", "value": "fatima59@gmail.com"}], "kind": "single"}
+{"id": 180, "text": "contact: divya4@mail.co.in", "expected": [{"type": "EMAIL", "value": "divya4@mail.co.in"}], "kind": "single"}
+{"id": 181, "text": "Send the invoice to divya.patel@company.in", "expected": [{"type": "EMAIL", "value": "divya.patel@company.in"}], "kind": "single"}
+{"id": 182, "text": "contact: fatima.singh@mail.co.in", "expected": [{"type": "EMAIL", "value": "fatima.singh@mail.co.in"}], "kind": "single"}
+{"id": 183, "text": "My email is sneha17@gmail.com.", "expected": [{"type": "EMAIL", "value": "sneha17@gmail.com"}], "kind": "single"}
+{"id": 184, "text": "My email is arjunsharma@example.org.", "expected": [{"type": "EMAIL", "value": "arjunsharma@example.org"}], "kind": "single"}
+{"id": 185, "text": "contact: priya63@gmail.com", "expected": [{"type": "EMAIL", "value": "priya63@gmail.com"}], "kind": "single"}
+{"id": 186, "text": "My email is ravi99@outlook.com.", "expected": [{"type": "EMAIL", "value": "ravi99@outlook.com"}], "kind": "single"}
+{"id": 187, "text": "Send the invoice to priya_reddy@yahoo.co.in", "expected": [{"type": "EMAIL", "value": "priya_reddy@yahoo.co.in"}], "kind": "single"}
+{"id": 188, "text": "contact: ravi_kumar@company.in", "expected": [{"type": "EMAIL", "value": "ravi_kumar@company.in"}], "kind": "single"}
+{"id": 189, "text": "contact: arjun44@example.org", "expected": [{"type": "EMAIL", "value": "arjun44@example.org"}], "kind": "single"}
+{"id": 190, "text": "Send the invoice to fatima97@example.org", "expected": [{"type": "EMAIL", "value": "fatima97@example.org"}], "kind": "single"}
+{"id": 191, "text": "My email is rahul_singh@company.in.", "expected": [{"type": "EMAIL", "value": "rahul_singh@company.in"}], "kind": "single"}
+{"id": 192, "text": "My email is ravi80@mail.co.in.", "expected": [{"type": "EMAIL", "value": "ravi80@mail.co.in"}], "kind": "single"}
+{"id": 193, "text": "My email is meeradas@outlook.com.", "expected": [{"type": "EMAIL", "value": "meeradas@outlook.com"}], "kind": "single"}
+{"id": 194, "text": "contact: ananya.kumar@mail.co.in", "expected": [{"type": "EMAIL", "value": "ananya.kumar@mail.co.in"}], "kind": "single"}
+{"id": 195, "text": "contact: divya_patel@gmail.com", "expected": [{"type": "EMAIL", "value": "divya_patel@gmail.com"}], "kind": "single"}
+{"id": 196, "text": "Send the invoice to rahuliyer@example.org", "expected": [{"type": "EMAIL", "value": "rahuliyer@example.org"}], "kind": "single"}
+{"id": 197, "text": "contact: arjun.das@company.in", "expected": [{"type": "EMAIL", "value": "arjun.das@company.in"}], "kind": "single"}
+{"id": 198, "text": "contact: fatimanair@mail.co.in", "expected": [{"type": "EMAIL", "value": "fatimanair@mail.co.in"}], "kind": "single"}
+{"id": 199, "text": "Email me at vikram88@mail.co.in", "expected": [{"type": "EMAIL", "value": "vikram88@mail.co.in"}], "kind": "single"}
+{"id": 200, "text": "Send the invoice to ravidas@outlook.com", "expected": [{"type": "EMAIL", "value": "ravidas@outlook.com"}], "kind": "single"}
+{"id": 201, "text": "Branch IFSC: CNRB0QV2ISN", "expected": [{"type": "IFSC", "value": "CNRB0QV2ISN"}], "kind": "single"}
+{"id": 202, "text": "Branch IFSC: PUNB0RPSZ2B", "expected": [{"type": "IFSC", "value": "PUNB0RPSZ2B"}], "kind": "single"}
+{"id": 203, "text": "Branch IFSC: UTIB03KPWN7", "expected": [{"type": "IFSC", "value": "UTIB03KPWN7"}], "kind": "single"}
+{"id": 204, "text": "use ifsc UTIB021F076 for NEFT", "expected": [{"type": "IFSC", "value": "UTIB021F076"}], "kind": "single"}
+{"id": 205, "text": "use ifsc YESB05MNU60 for NEFT", "expected": [{"type": "IFSC", "value": "YESB05MNU60"}], "kind": "single"}
+{"id": 206, "text": "use ifsc UTIB0CM57MX for NEFT", "expected": [{"type": "IFSC", "value": "UTIB0CM57MX"}], "kind": "single"}
+{"id": 207, "text": "IFSC code HDFC0B7LRAS", "expected": [{"type": "IFSC", "value": "HDFC0B7LRAS"}], "kind": "single"}
+{"id": 208, "text": "IFSC code IDIB03FDZSY", "expected": [{"type": "IFSC", "value": "IDIB03FDZSY"}], "kind": "single"}
+{"id": 209, "text": "Branch IFSC: YESB005C9PF", "expected": [{"type": "IFSC", "value": "YESB005C9PF"}], "kind": "single"}
+{"id": 210, "text": "Transfer to account with IFSC UTIB0Z19Z5V", "expected": [{"type": "IFSC", "value": "UTIB0Z19Z5V"}], "kind": "single"}
+{"id": 211, "text": "Transfer to account with IFSC KKBK0COT04Z", "expected": [{"type": "IFSC", "value": "KKBK0COT04Z"}], "kind": "single"}
+{"id": 212, "text": "Transfer to account with IFSC CNRB0TE28D9", "expected": [{"type": "IFSC", "value": "CNRB0TE28D9"}], "kind": "single"}
+{"id": 213, "text": "Branch IFSC: IDIB0LW4353", "expected": [{"type": "IFSC", "value": "IDIB0LW4353"}], "kind": "single"}
+{"id": 214, "text": "IFSC code PUNB09F5TKQ", "expected": [{"type": "IFSC", "value": "PUNB09F5TKQ"}], "kind": "single"}
+{"id": 215, "text": "use ifsc HDFC0I5FK63 for NEFT", "expected": [{"type": "IFSC", "value": "HDFC0I5FK63"}], "kind": "single"}
+{"id": 216, "text": "IFSC code IDIB0LIHE8E", "expected": [{"type": "IFSC", "value": "IDIB0LIHE8E"}], "kind": "single"}
+{"id": 217, "text": "Transfer to account with IFSC CNRB0W00NQ5", "expected": [{"type": "IFSC", "value": "CNRB0W00NQ5"}], "kind": "single"}
+{"id": 218, "text": "IFSC code HDFC0XK92T4", "expected": [{"type": "IFSC", "value": "HDFC0XK92T4"}], "kind": "single"}
+{"id": 219, "text": "Branch IFSC: CNRB00FD0M8", "expected": [{"type": "IFSC", "value": "CNRB00FD0M8"}], "kind": "single"}
+{"id": 220, "text": "IFSC code BARB08A6ZMF", "expected": [{"type": "IFSC", "value": "BARB08A6ZMF"}], "kind": "single"}
+{"id": 221, "text": "IFSC code BARB0QCSSWD", "expected": [{"type": "IFSC", "value": "BARB0QCSSWD"}], "kind": "single"}
+{"id": 222, "text": "Transfer to account with IFSC IDIB0PRIWHT", "expected": [{"type": "IFSC", "value": "IDIB0PRIWHT"}], "kind": "single"}
+{"id": 223, "text": "Branch IFSC: KKBK0UCXMYI", "expected": [{"type": "IFSC", "value": "KKBK0UCXMYI"}], "kind": "single"}
+{"id": 224, "text": "Transfer to account with IFSC ICIC0Q4QBXP", "expected": [{"type": "IFSC", "value": "ICIC0Q4QBXP"}], "kind": "single"}
+{"id": 225, "text": "Transfer to account with IFSC UTIB0VJSX3N", "expected": [{"type": "IFSC", "value": "UTIB0VJSX3N"}], "kind": "single"}
+{"id": 226, "text": "use ifsc SBIN0480667 for NEFT", "expected": [{"type": "IFSC", "value": "SBIN0480667"}], "kind": "single"}
+{"id": 227, "text": "Branch IFSC: BARB0TQ6ZX0", "expected": [{"type": "IFSC", "value": "BARB0TQ6ZX0"}], "kind": "single"}
+{"id": 228, "text": "Transfer to account with IFSC IDIB0JUMGAJ", "expected": [{"type": "IFSC", "value": "IDIB0JUMGAJ"}], "kind": "single"}
+{"id": 229, "text": "use ifsc KKBK0JOGTJN for NEFT", "expected": [{"type": "IFSC", "value": "KKBK0JOGTJN"}], "kind": "single"}
+{"id": 230, "text": "use ifsc UTIB0FFSY9J for NEFT", "expected": [{"type": "IFSC", "value": "UTIB0FFSY9J"}], "kind": "single"}
+{"id": 231, "text": "use ifsc IDIB0OYBSK4 for NEFT", "expected": [{"type": "IFSC", "value": "IDIB0OYBSK4"}], "kind": "single"}
+{"id": 232, "text": "Transfer to account with IFSC SBIN0ALSXQ7", "expected": [{"type": "IFSC", "value": "SBIN0ALSXQ7"}], "kind": "single"}
+{"id": 233, "text": "Branch IFSC: IDIB05FJH70", "expected": [{"type": "IFSC", "value": "IDIB05FJH70"}], "kind": "single"}
+{"id": 234, "text": "IFSC code HDFC0MW4TTK", "expected": [{"type": "IFSC", "value": "HDFC0MW4TTK"}], "kind": "single"}
+{"id": 235, "text": "IFSC code UTIB0HXA2JP", "expected": [{"type": "IFSC", "value": "UTIB0HXA2JP"}], "kind": "single"}
+{"id": 236, "text": "Branch IFSC: UTIB02RF0I9", "expected": [{"type": "IFSC", "value": "UTIB02RF0I9"}], "kind": "single"}
+{"id": 237, "text": "IFSC code UTIB0YHTHDV", "expected": [{"type": "IFSC", "value": "UTIB0YHTHDV"}], "kind": "single"}
+{"id": 238, "text": "Transfer to account with IFSC UTIB0OC1JAL", "expected": [{"type": "IFSC", "value": "UTIB0OC1JAL"}], "kind": "single"}
+{"id": 239, "text": "Transfer to account with IFSC SBIN0MLW1QZ", "expected": [{"type": "IFSC", "value": "SBIN0MLW1QZ"}], "kind": "single"}
+{"id": 240, "text": "IFSC code ICIC0A3547R", "expected": [{"type": "IFSC", "value": "ICIC0A3547R"}], "kind": "single"}
+{"id": 241, "text": "My mobile number is 06880626142.", "expected": [{"type": "PHONE", "value": "06880626142"}], "kind": "single"}
+{"id": 242, "text": "Phone: 07923995792", "expected": [{"type": "PHONE", "value": "07923995792"}], "kind": "single"}
+{"id": 243, "text": "Call me on 9114770690", "expected": [{"type": "PHONE", "value": "9114770690"}], "kind": "single"}
+{"id": 244, "text": "Phone: +91-8422239512", "expected": [{"type": "PHONE", "value": "+91-8422239512"}], "kind": "single"}
+{"id": 245, "text": "My mobile number is +91-6262084923.", "expected": [{"type": "PHONE", "value": "+91-6262084923"}], "kind": "single"}
+{"id": 246, "text": "Call me on 6530152050", "expected": [{"type": "PHONE", "value": "6530152050"}], "kind": "single"}
+{"id": 247, "text": "Call me on +91 61048 46027", "expected": [{"type": "PHONE", "value": "+91 61048 46027"}], "kind": "single"}
+{"id": 248, "text": "Call me on 9743209976", "expected": [{"type": "PHONE", "value": "9743209976"}], "kind": "single"}
+{"id": 249, "text": "Call me on +918860960509", "expected": [{"type": "PHONE", "value": "+918860960509"}], "kind": "single"}
+{"id": 250, "text": "My mobile number is 8257789929.", "expected": [{"type": "PHONE", "value": "8257789929"}], "kind": "single"}
+{"id": 251, "text": "Call me on 6626763930", "expected": [{"type": "PHONE", "value": "6626763930"}], "kind": "single"}
+{"id": 252, "text": "Call me on +91 71183 86581", "expected": [{"type": "PHONE", "value": "+91 71183 86581"}], "kind": "single"}
+{"id": 253, "text": "Phone: 62037 85420", "expected": [{"type": "PHONE", "value": "62037 85420"}], "kind": "single"}
+{"id": 254, "text": "WhatsApp 8477995389 for updates", "expected": [{"type": "PHONE", "value": "8477995389"}], "kind": "single"}
+{"id": 255, "text": "Phone: 08761684710", "expected": [{"type": "PHONE", "value": "08761684710"}], "kind": "single"}
+{"id": 256, "text": "My mobile number is 70982 00160.", "expected": [{"type": "PHONE", "value": "70982 00160"}], "kind": "single"}
+{"id": 257, "text": "My mobile number is 7523760303.", "expected": [{"type": "PHONE", "value": "7523760303"}], "kind": "single"}
+{"id": 258, "text": "Phone: +918042135796", "expected": [{"type": "PHONE", "value": "+918042135796"}], "kind": "single"}
+{"id": 259, "text": "My mobile number is +916583458368.", "expected": [{"type": "PHONE", "value": "+916583458368"}], "kind": "single"}
+{"id": 260, "text": "Call me on +91-7752714843", "expected": [{"type": "PHONE", "value": "+91-7752714843"}], "kind": "single"}
+{"id": 261, "text": "Call me on +91 82689 84067", "expected": [{"type": "PHONE", "value": "+91 82689 84067"}], "kind": "single"}
+{"id": 262, "text": "Phone: 08656470306", "expected": [{"type": "PHONE", "value": "08656470306"}], "kind": "single"}
+{"id": 263, "text": "My mobile number is 8843056653.", "expected": [{"type": "PHONE", "value": "8843056653"}], "kind": "single"}
+{"id": 264, "text": "Call me on +91 65012 33213", "expected": [{"type": "PHONE", "value": "+91 65012 33213"}], "kind": "single"}
+{"id": 265, "text": "WhatsApp 97083 48949 for updates", "expected": [{"type": "PHONE", "value": "97083 48949"}], "kind": "single"}
+{"id": 266, "text": "WhatsApp 09261146840 for updates", "expected": [{"type": "PHONE", "value": "09261146840"}], "kind": "single"}
+{"id": 267, "text": "Call me on +91-9429584532", "expected": [{"type": "PHONE", "value": "+91-9429584532"}], "kind": "single"}
+{"id": 268, "text": "Phone: 8721004415", "expected": [{"type": "PHONE", "value": "8721004415"}], "kind": "single"}
+{"id": 269, "text": "WhatsApp +917298504400 for updates", "expected": [{"type": "PHONE", "value": "+917298504400"}], "kind": "single"}
+{"id": 270, "text": "Phone: +91-7436411150", "expected": [{"type": "PHONE", "value": "+91-7436411150"}], "kind": "single"}
+{"id": 271, "text": "Call me on 76843 97628", "expected": [{"type": "PHONE", "value": "76843 97628"}], "kind": "single"}
+{"id": 272, "text": "My mobile number is 8701510915.", "expected": [{"type": "PHONE", "value": "8701510915"}], "kind": "single"}
+{"id": 273, "text": "My mobile number is +917240992652.", "expected": [{"type": "PHONE", "value": "+917240992652"}], "kind": "single"}
+{"id": 274, "text": "Call me on 8453710147", "expected": [{"type": "PHONE", "value": "8453710147"}], "kind": "single"}
+{"id": 275, "text": "My mobile number is +91 86052 81663.", "expected": [{"type": "PHONE", "value": "+91 86052 81663"}], "kind": "single"}
+{"id": 276, "text": "My mobile number is +919821082777.", "expected": [{"type": "PHONE", "value": "+919821082777"}], "kind": "single"}
+{"id": 277, "text": "My mobile number is 08193523960.", "expected": [{"type": "PHONE", "value": "08193523960"}], "kind": "single"}
+{"id": 278, "text": "Phone: 92757 21387", "expected": [{"type": "PHONE", "value": "92757 21387"}], "kind": "single"}
+{"id": 279, "text": "Call me on +91 79736 34793", "expected": [{"type": "PHONE", "value": "+91 79736 34793"}], "kind": "single"}
+{"id": 280, "text": "My mobile number is 07083458611.", "expected": [{"type": "PHONE", "value": "07083458611"}], "kind": "single"}
+{"id": 281, "text": "Use card 5305035271948256 expiring 09/29; PAN: SNIJJ0974N.", "expected": [{"type": "CARD", "value": "5305035271948256"}, {"type": "PAN", "value": "SNIJJ0974N"}], "kind": "mixed"}
+{"id": 282, "text": "Send the invoice to kiran_das@company.in; Pay vikram.singh@upi for the order.", "expected": [{"type": "EMAIL", "value": "kiran_das@company.in"}, {"type": "UPI", "value": "vikram.singh@upi"}], "kind": "mixed"}
+{"id": 283, "text": "UPI: priyasingh@ibl; Call me on +916570738079; Charge my card 5171929070986205 please.", "expected": [{"type": "UPI", "value": "priyasingh@ibl"}, {"type": "PHONE", "value": "+916570738079"}, {"type": "CARD", "value": "5171929070986205"}], "kind": "mixed"}
+{"id": 284, "text": "My email is divya_khan@mail.co.in; Card number: 5352389625335955.", "expected": [{"type": "EMAIL", "value": "divya_khan@mail.co.in"}, {"type": "CARD", "value": "5352389625335955"}], "kind": "mixed"}
+{"id": 285, "text": "My PAN is MKTHY7978Y; UPI: divya96@oksbi; Email me at fatima.rao@outlook.com.", "expected": [{"type": "PAN", "value": "MKTHY7978Y"}, {"type": "UPI", "value": "divya96@oksbi"}, {"type": "EMAIL", "value": "fatima.rao@outlook.com"}], "kind": "mixed"}
+{"id": 286, "text": "IFSC code BARB0B1H2M4; pan card UDZCM1141K for the ITR.", "expected": [{"type": "IFSC", "value": "BARB0B1H2M4"}, {"type": "PAN", "value": "UDZCM1141K"}], "kind": "mixed"}
+{"id": 287, "text": "Please update KYC with Aadhaar 9435 5538 3172 today; Send the refund to priyanair@apl; Charge my card 6093592396293079 please.", "expected": [{"type": "AADHAAR", "value": "9435 5538 3172"}, {"type": "UPI", "value": "priyanair@apl"}, {"type": "CARD", "value": "6093592396293079"}], "kind": "mixed"}
+{"id": 288, "text": "Use card 4377-5835-7746-7931 expiring 09/29; My UPI ID is divya.sharma@paytm; aadhaar no 5624 3531 7951, name Ravi.", "expected": [{"type": "CARD", "value": "4377-5835-7746-7931"}, {"type": "UPI", "value": "divya.sharma@paytm"}, {"type": "AADHAAR", "value": "5624 3531 7951"}], "kind": "mixed"}
+{"id": 289, "text": "WhatsApp +91-8267309430 for updates; IFSC code SBIN0BIPB4I; My UPI ID is divyasharma@apl.", "expected": [{"type": "PHONE", "value": "+91-8267309430"}, {"type": "IFSC", "value": "SBIN0BIPB4I"}, {"type": "UPI", "value": "divyasharma@apl"}], "kind": "mixed"}
+{"id": 290, "text": "Email me at ravi_rao@mail.co.in; Send the refund to fatimanair@okaxis; aadhaar no 2282-8259-2413, name Ravi.", "expected": [{"type": "EMAIL", "value": "ravi_rao@mail.co.in"}, {"type": "UPI", "value": "fatimanair@okaxis"}, {"type": "AADHAAR", "value": "2282-8259-2413"}], "kind": "mixed"}
+{"id": 291, "text": "WhatsApp 7385283881 for updates; Email me at divyadas@example.org; Pay sneha14@ybl for the order.", "expected": [{"type": "PHONE", "value": "7385283881"}, {"type": "EMAIL", "value": "divyadas@example.org"}, {"type": "UPI", "value": "sneha14@ybl"}], "kind": "mixed"}
+{"id": 292, "text": "My email is fatima_patel@gmail.com; IFSC code KKBK01GXIO3.", "expected": [{"type": "EMAIL", "value": "fatima_patel@gmail.com"}, {"type": "IFSC", "value": "KKBK01GXIO3"}], "kind": "mixed"}
+{"id": 293, "text": "Transfer to account with IFSC SBIN0L0V3DW; The payment from 5254-8677-1470-3851 failed; My PAN is VAQPP6510B.", "expected": [{"type": "IFSC", "value": "SBIN0L0V3DW"}, {"type": "CARD", "value": "5254-8677-1470-3851"}, {"type": "PAN", "value": "VAQPP6510B"}], "kind": "mixed"}
+{"id": 294, "text": "My UPI ID is divya19@apl; pan card JLUBJ0700J for the ITR.", "expected": [{"type": "UPI", "value": "divya19@apl"}, {"type": "PAN", "value": "JLUBJ0700J"}], "kind": "mixed"}
+{"id": 295, "text": "My email is snehadas@example.org; aadhaar no 3065 1542 7835, name Ravi; Send the refund to divya61@ybl.", "expected": [{"type": "EMAIL", "value": "snehadas@example.org"}, {"type": "AADHAAR", "value": "3065 1542 7835"}, {"type": "UPI", "value": "divya61@ybl"}], "kind": "mixed"}
+{"id": 296, "text": "Send the refund to priya_iyer@oksbi; My mobile number is 07513649900; Please update KYC with Aadhaar 6562 1545 6677 today.", "expected": [{"type": "UPI", "value": "priya_iyer@oksbi"}, {"type": "PHONE", "value": "07513649900"}, {"type": "AADHAAR", "value": "6562 1545 6677"}], "kind": "mixed"}
+{"id": 297, "text": "Please update KYC with Aadhaar 3119 1064 7162 today; Email me at ananya.iyer@outlook.com; Phone: +919927212988.", "expected": [{"type": "AADHAAR", "value": "3119 1064 7162"}, {"type": "EMAIL", "value": "ananya.iyer@outlook.com"}, {"type": "PHONE", "value": "+919927212988"}], "kind": "mixed"}
+{"id": 298, "text": "Card number: 5219632245630344; Transfer to account with IFSC ICIC0OCTXRH.", "expected": [{"type": "CARD", "value": "5219632245630344"}, {"type": "IFSC", "value": "ICIC0OCTXRH"}], "kind": "mixed"}
+{"id": 299, "text": "contact: kiran24@gmail.com; Branch IFSC: SBIN0NTUQ3D; Send the refund to ravi_das@oksbi.", "expected": [{"type": "EMAIL", "value": "kiran24@gmail.com"}, {"type": "IFSC", "value": "SBIN0NTUQ3D"}, {"type": "UPI", "value": "ravi_das@oksbi"}], "kind": "mixed"}
+{"id": 300, "text": "Aadhaar: 3292 7020 5586; Pay meera.reddy@okicici for the order.", "expected": [{"type": "AADHAAR", "value": "3292 7020 5586"}, {"type": "UPI", "value": "meera.reddy@okicici"}], "kind": "mixed"}
+{"id": 301, "text": "Phone: 8114372373; My Aadhaar number is 3595-1895-7927.", "expected": [{"type": "PHONE", "value": "8114372373"}, {"type": "AADHAAR", "value": "3595-1895-7927"}], "kind": "mixed"}
+{"id": 302, "text": "Send the invoice to meerakumar@yahoo.co.in; Call me on +919411086349; Use card 5250958623280372 expiring 09/29.", "expected": [{"type": "EMAIL", "value": "meerakumar@yahoo.co.in"}, {"type": "PHONE", "value": "+919411086349"}, {"type": "CARD", "value": "5250958623280372"}], "kind": "mixed"}
+{"id": 303, "text": "Branch IFSC: SBIN0CI23PY; My Aadhaar number is 840164718458.", "expected": [{"type": "IFSC", "value": "SBIN0CI23PY"}, {"type": "AADHAAR", "value": "840164718458"}], "kind": "mixed"}
+{"id": 304, "text": "The payment from 5314 0859 2507 5302 failed; My email is fatima2@outlook.com; PAN: OYDBB7661L.", "expected": [{"type": "CARD", "value": "5314 0859 2507 5302"}, {"type": "EMAIL", "value": "fatima2@outlook.com"}, {"type": "PAN", "value": "OYDBB7661L"}], "kind": "mixed"}
+{"id": 305, "text": "The payment from 4339 0262 6696 6737 failed; Call me on 8378687552.", "expected": [{"type": "CARD", "value": "4339 0262 6696 6737"}, {"type": "PHONE", "value": "8378687552"}], "kind": "mixed"}
+{"id": 306, "text": "Branch IFSC: BARB0RJKLTQ; My UPI ID is suresh.rao@apl.", "expected": [{"type": "IFSC", "value": "BARB0RJKLTQ"}, {"type": "UPI", "value": "suresh.rao@apl"}], "kind": "mixed"}
+{"id": 307, "text": "My Aadhaar number is 5588 6607 0904; Email me at kiran.reddy@company.in; pan card FTUCH0563R for the ITR.", "expected": [{"type": "AADHAAR", "value": "5588 6607 0904"}, {"type": "EMAIL", "value": "kiran.reddy@company.in"}, {"type": "PAN", "value": "FTUCH0563R"}], "kind": "mixed"}
+{"id": 308, "text": "PAN: MCDGE2972J; Card number: 5376021302088431.", "expected": [{"type": "PAN", "value": "MCDGE2972J"}, {"type": "CARD", "value": "5376021302088431"}], "kind": "mixed"}
+{"id": 309, "text": "My Aadhaar number is 6210-7433-8587; Email me at divya.das@example.org.", "expected": [{"type": "AADHAAR", "value": "6210-7433-8587"}, {"type": "EMAIL", "value": "divya.das@example.org"}], "kind": "mixed"}
+{"id": 310, "text": "My PAN is RZQHT9031X; UPI: divya_rao@ybl; Card number: 4045-2713-5490-2880.", "expected": [{"type": "PAN", "value": "RZQHT9031X"}, {"type": "UPI", "value": "divya_rao@ybl"}, {"type": "CARD", "value": "4045-2713-5490-2880"}], "kind": "mixed"}
+{"id": 311, "text": "use ifsc KKBK0U9CL6F for NEFT; UPI: suresh44@okaxis.", "expected": [{"type": "IFSC", "value": "KKBK0U9CL6F"}, {"type": "UPI", "value": "suresh44@okaxis"}], "kind": "mixed"}
+{"id": 312, "text": "My mobile number is 08722475508; PAN: TOZCX0258K.", "expected": [{"type": "PHONE", "value": "08722475508"}, {"type": "PAN", "value": "TOZCX0258K"}], "kind": "mixed"}
+{"id": 313, "text": "Link PAN ZKIGL2230J to my account; Phone: 9149575667.", "expected": [{"type": "PAN", "value": "ZKIGL2230J"}, {"type": "PHONE", "value": "9149575667"}], "kind": "mixed"}
+{"id": 314, "text": "aadhaar no 8978-9114-1264, name Ravi; PAN: NVQGU0519V; Card number: 4706804349080824.", "expected": [{"type": "AADHAAR", "value": "8978-9114-1264"}, {"type": "PAN", "value": "NVQGU0519V"}, {"type": "CARD", "value": "4706804349080824"}], "kind": "mixed"}
+{"id": 315, "text": "Send the invoice to rahul_singh@outlook.com; Please update KYC with Aadhaar 8382 5633 0451 today; Card number: 4142565793027064.", "expected": [{"type": "EMAIL", "value": "rahul_singh@outlook.com"}, {"type": "AADHAAR", "value": "8382 5633 0451"}, {"type": "CARD", "value": "4142565793027064"}], "kind": "mixed"}
+{"id": 316, "text": "My mobile number is 07078729058; Send the refund to kiran_kumar@okhdfcbank; Use card 5250 4044 2212 1830 expiring 09/29.", "expected": [{"type": "PHONE", "value": "07078729058"}, {"type": "UPI", "value": "kiran_kumar@okhdfcbank"}, {"type": "CARD", "value": "5250 4044 2212 1830"}], "kind": "mixed"}
+{"id": 317, "text": "Please update KYC with Aadhaar 7774-3609-2965 today; Use card 4918 2649 5180 2300 expiring 09/29; My PAN is FYHHO3108P.", "expected": [{"type": "AADHAAR", "value": "7774-3609-2965"}, {"type": "CARD", "value": "4918 2649 5180 2300"}, {"type": "PAN", "value": "FYHHO3108P"}], "kind": "mixed"}
+{"id": 318, "text": "UPI: ravikhan@paytm; Card number: 5345-3624-8556-8718.", "expected": [{"type": "UPI", "value": "ravikhan@paytm"}, {"type": "CARD", "value": "5345-3624-8556-8718"}], "kind": "mixed"}
+{"id": 319, "text": "Branch IFSC: ICIC0KNF9R9; My email is meera50@outlook.com.", "expected": [{"type": "IFSC", "value": "ICIC0KNF9R9"}, {"type": "EMAIL", "value": "meera50@outlook.com"}], "kind": "mixed"}
+{"id": 320, "text": "Email me at divya.iyer@outlook.com; Use card 6091 7688 5703 8888 expiring 09/29.", "expected": [{"type": "EMAIL", "value": "divya.iyer@outlook.com"}, {"type": "CARD", "value": "6091 7688 5703 8888"}], "kind": "mixed"}
+{"id": 321, "text": "WhatsApp +91-8540095270 for updates; My PAN is FYZLX5072G.", "expected": [{"type": "PHONE", "value": "+91-8540095270"}, {"type": "PAN", "value": "FYZLX5072G"}], "kind": "mixed"}
+{"id": 322, "text": "The payment from 5357946562199135 failed; Pay priya1@okaxis for the order; use ifsc SBIN0B2GA9E for NEFT.", "expected": [{"type": "CARD", "value": "5357946562199135"}, {"type": "UPI", "value": "priya1@okaxis"}, {"type": "IFSC", "value": "SBIN0B2GA9E"}], "kind": "mixed"}
+{"id": 323, "text": "Please update KYC with Aadhaar 6518-4168-5901 today; Link PAN YXUFF3133O to my account; Card number: 4305086982772561.", "expected": [{"type": "AADHAAR", "value": "6518-4168-5901"}, {"type": "PAN", "value": "YXUFF3133O"}, {"type": "CARD", "value": "4305086982772561"}], "kind": "mixed"}
+{"id": 324, "text": "PAN: CARHK8495X; The payment from 5389200412740470 failed; Please update KYC with Aadhaar 5114-6833-7047 today.", "expected": [{"type": "PAN", "value": "CARHK8495X"}, {"type": "CARD", "value": "5389200412740470"}, {"type": "AADHAAR", "value": "5114-6833-7047"}], "kind": "mixed"}
+{"id": 325, "text": "Send the refund to ananya.kumar@paytm; PAN: YRAJT8338L; Charge my card 5287-2587-1155-3484 please.", "expected": [{"type": "UPI", "value": "ananya.kumar@paytm"}, {"type": "PAN", "value": "YRAJT8338L"}, {"type": "CARD", "value": "5287-2587-1155-3484"}], "kind": "mixed"}
+{"id": 326, "text": "My mobile number is 8742855704; My email is ananyareddy@gmail.com; My Aadhaar number is 6979-0566-2984.", "expected": [{"type": "PHONE", "value": "8742855704"}, {"type": "EMAIL", "value": "ananyareddy@gmail.com"}, {"type": "AADHAAR", "value": "6979-0566-2984"}], "kind": "mixed"}
+{"id": 327, "text": "UPI: arjun_nair@okaxis; Email me at rahul9@mail.co.in; PAN: LAXLZ5169R.", "expected": [{"type": "UPI", "value": "arjun_nair@okaxis"}, {"type": "EMAIL", "value": "rahul9@mail.co.in"}, {"type": "PAN", "value": "LAXLZ5169R"}], "kind": "mixed"}
+{"id": 328, "text": "My UPI ID is priya25@paytm; Link PAN SCJBR6586C to my account; Branch IFSC: HDFC03MCC9D.", "expected": [{"type": "UPI", "value": "priya25@paytm"}, {"type": "PAN", "value": "SCJBR6586C"}, {"type": "IFSC", "value": "HDFC03MCC9D"}], "kind": "mixed"}
+{"id": 329, "text": "Transfer to account with IFSC PUNB0FTZ1I9; WhatsApp 07920510840 for updates.", "expected": [{"type": "IFSC", "value": "PUNB0FTZ1I9"}, {"type": "PHONE", "value": "07920510840"}], "kind": "mixed"}
+{"id": 330, "text": "Please update KYC with Aadhaar 7619 2365 3493 today; The payment from 6561311450192611 failed.", "expected": [{"type": "AADHAAR", "value": "7619 2365 3493"}, {"type": "CARD", "value": "6561311450192611"}], "kind": "mixed"}
+{"id": 331, "text": "Email me at ravi_patel@mail.co.in; Aadhaar: 9092-4682-4976; WhatsApp 08043028469 for updates.", "expected": [{"type": "EMAIL", "value": "ravi_patel@mail.co.in"}, {"type": "AADHAAR", "value": "9092-4682-4976"}, {"type": "PHONE", "value": "08043028469"}], "kind": "mixed"}
+{"id": 332, "text": "Link PAN WSCJE2766F to my account; WhatsApp +916815892144 for updates; Card number: 6516065998323049.", "expected": [{"type": "PAN", "value": "WSCJE2766F"}, {"type": "PHONE", "value": "+916815892144"}, {"type": "CARD", "value": "6516065998323049"}], "kind": "mixed"}
+{"id": 333, "text": "Aadhaar: 5688-9650-6536; Send the refund to ravi.iyer@axl; My email is sneha5@company.in.", "expected": [{"type": "AADHAAR", "value": "5688-9650-6536"}, {"type": "UPI", "value": "ravi.iyer@axl"}, {"type": "EMAIL", "value": "sneha5@company.in"}], "kind": "mixed"}
+{"id": 334, "text": "Call me on 09699066621; My Aadhaar number is 4895-7161-5829.", "expected": [{"type": "PHONE", "value": "09699066621"}, {"type": "AADHAAR", "value": "4895-7161-5829"}], "kind": "mixed"}
+{"id": 335, "text": "Pay snehakhan@apl for the order; Email me at rahulrao@example.org; Branch IFSC: ICIC0EYTUPL.", "expected": [{"type": "UPI", "value": "snehakhan@apl"}, {"type": "EMAIL", "value": "rahulrao@example.org"}, {"type": "IFSC", "value": "ICIC0EYTUPL"}], "kind": "mixed"}
+{"id": 336, "text": "My email is fatima.iyer@company.in; My mobile number is +91 96174 89916; Link PAN KBXLY1215J to my account.", "expected": [{"type": "EMAIL", "value": "fatima.iyer@company.in"}, {"type": "PHONE", "value": "+91 96174 89916"}, {"type": "PAN", "value": "KBXLY1215J"}], "kind": "mixed"}
+{"id": 337, "text": "PAN: LBAAV3978R; Phone: 62601 04051; Send the refund to arjun15@ybl.", "expected": [{"type": "PAN", "value": "LBAAV3978R"}, {"type": "PHONE", "value": "62601 04051"}, {"type": "UPI", "value": "arjun15@ybl"}], "kind": "mixed"}
+{"id": 338, "text": "Please update KYC with Aadhaar 2538 7586 2726 today; Send the refund to suresh79@okaxis; contact: priyanair@outlook.com.", "expected": [{"type": "AADHAAR", "value": "2538 7586 2726"}, {"type": "UPI", "value": "suresh79@okaxis"}, {"type": "EMAIL", "value": "priyanair@outlook.com"}], "kind": "mixed"}
+{"id": 339, "text": "My PAN is KEVGL0573Y; Send the refund to snehareddy@oksbi.", "expected": [{"type": "PAN", "value": "KEVGL0573Y"}, {"type": "UPI", "value": "snehareddy@oksbi"}], "kind": "mixed"}
+{"id": 340, "text": "UPI: arjunnair@okhdfcbank; Link PAN YIFGI0681R to my account; Branch IFSC: UTIB0I3QSTU.", "expected": [{"type": "UPI", "value": "arjunnair@okhdfcbank"}, {"type": "PAN", "value": "YIFGI0681R"}, {"type": "IFSC", "value": "UTIB0I3QSTU"}], "kind": "mixed"}
+{"id": 341, "text": "My PAN is SZXGK8975H; Phone: 08845644217.", "expected": [{"type": "PAN", "value": "SZXGK8975H"}, {"type": "PHONE", "value": "08845644217"}], "kind": "mixed"}
+{"id": 342, "text": "Pay arjun_reddy@oksbi for the order; Email me at meerarao@example.org; My mobile number is +91-8284759866.", "expected": [{"type": "UPI", "value": "arjun_reddy@oksbi"}, {"type": "EMAIL", "value": "meerarao@example.org"}, {"type": "PHONE", "value": "+91-8284759866"}], "kind": "mixed"}
+{"id": 343, "text": "Link PAN QXXAA2180R to my account; My mobile number is 78276 64446.", "expected": [{"type": "PAN", "value": "QXXAA2180R"}, {"type": "PHONE", "value": "78276 64446"}], "kind": "mixed"}
+{"id": 344, "text": "My UPI ID is rahulnair@ybl; contact: sneha.reddy@yahoo.co.in; The payment from 6554 3065 9994 6306 failed.", "expected": [{"type": "UPI", "value": "rahulnair@ybl"}, {"type": "EMAIL", "value": "sneha.reddy@yahoo.co.in"}, {"type": "CARD", "value": "6554 3065 9994 6306"}], "kind": "mixed"}
+{"id": 345, "text": "Email me at divya_reddy@outlook.com; Pay priya_singh@okaxis for the order.", "expected": [{"type": "EMAIL", "value": "divya_reddy@outlook.com"}, {"type": "UPI", "value": "priya_singh@okaxis"}], "kind": "mixed"}
+{"id": 346, "text": "Transfer to account with IFSC KKBK0ORA7PK; My Aadhaar number is 298640117012.", "expected": [{"type": "IFSC", "value": "KKBK0ORA7PK"}, {"type": "AADHAAR", "value": "298640117012"}], "kind": "mixed"}
+{"id": 347, "text": "Pay meerarao@ybl for the order; My PAN is LSCTO6584A; Call me on 6228555269.", "expected": [{"type": "UPI", "value": "meerarao@ybl"}, {"type": "PAN", "value": "LSCTO6584A"}, {"type": "PHONE", "value": "6228555269"}], "kind": "mixed"}
+{"id": 348, "text": "My UPI ID is arjun88@paytm; Email me at fatima.iyer@company.in; Aadhaar: 333059429431.", "expected": [{"type": "UPI", "value": "arjun88@paytm"}, {"type": "EMAIL", "value": "fatima.iyer@company.in"}, {"type": "AADHAAR", "value": "333059429431"}], "kind": "mixed"}
+{"id": 349, "text": "My mobile number is +91-7624622356; Send the refund to sneha.das@upi.", "expected": [{"type": "PHONE", "value": "+91-7624622356"}, {"type": "UPI", "value": "sneha.das@upi"}], "kind": "mixed"}
+{"id": 350, "text": "Pay arjun.singh@ybl for the order; My Aadhaar number is 5843-1123-3673; Phone: +91-6824182548.", "expected": [{"type": "UPI", "value": "arjun.singh@ybl"}, {"type": "AADHAAR", "value": "5843-1123-3673"}, {"type": "PHONE", "value": "+91-6824182548"}], "kind": "mixed"}
+{"id": 351, "text": "My mobile number is 07235345565; Use card 4195937831404504 expiring 09/29.", "expected": [{"type": "PHONE", "value": "07235345565"}, {"type": "CARD", "value": "4195937831404504"}], "kind": "mixed"}
+{"id": 352, "text": "PAN: YKNGL3107W; WhatsApp +91 69711 55680 for updates; UPI: arjun70@oksbi.", "expected": [{"type": "PAN", "value": "YKNGL3107W"}, {"type": "PHONE", "value": "+91 69711 55680"}, {"type": "UPI", "value": "arjun70@oksbi"}], "kind": "mixed"}
+{"id": 353, "text": "Send the refund to ravi_nair@ibl; Send the invoice to ravi59@gmail.com; Call me on 7530983340.", "expected": [{"type": "UPI", "value": "ravi_nair@ibl"}, {"type": "EMAIL", "value": "ravi59@gmail.com"}, {"type": "PHONE", "value": "7530983340"}], "kind": "mixed"}
+{"id": 354, "text": "aadhaar no 4920-6414-0782, name Ravi; Pay ravisharma@okhdfcbank for the order; Phone: +91-9350732297.", "expected": [{"type": "AADHAAR", "value": "4920-6414-0782"}, {"type": "UPI", "value": "ravisharma@okhdfcbank"}, {"type": "PHONE", "value": "+91-9350732297"}], "kind": "mixed"}
+{"id": 355, "text": "pan card NBMFL6013G for the ITR; Card number: 6589 5488 0781 8350.", "expected": [{"type": "PAN", "value": "NBMFL6013G"}, {"type": "CARD", "value": "6589 5488 0781 8350"}], "kind": "mixed"}
+{"id": 356, "text": "Branch IFSC: IDIB0KMIDRY; contact: arjundas@company.in.", "expected": [{"type": "IFSC", "value": "IDIB0KMIDRY"}, {"type": "EMAIL", "value": "arjundas@company.in"}], "kind": "mixed"}
+{"id": 357, "text": "Phone: 8779728197; My UPI ID is meera_khan@oksbi; contact: ananya_reddy@yahoo.co.in.", "expected": [{"type": "PHONE", "value": "8779728197"}, {"type": "UPI", "value": "meera_khan@oksbi"}, {"type": "EMAIL", "value": "ananya_reddy@yahoo.co.in"}], "kind": "mixed"}
+{"id": 358, "text": "The payment from 6546 9846 6295 5098 failed; PAN: XUCPE4864X.", "expected": [{"type": "CARD", "value": "6546 9846 6295 5098"}, {"type": "PAN", "value": "XUCPE4864X"}], "kind": "mixed"}
+{"id": 359, "text": "UPI: sneha30@okicici; My mobile number is 08360531122.", "expected": [{"type": "UPI", "value": "sneha30@okicici"}, {"type": "PHONE", "value": "08360531122"}], "kind": "mixed"}
+{"id": 360, "text": "WhatsApp 06684238663 for updates; Charge my card 4293 6619 1602 2814 please.", "expected": [{"type": "PHONE", "value": "06684238663"}, {"type": "CARD", "value": "4293 6619 1602 2814"}], "kind": "mixed"}
+{"id": 361, "text": "Call me on 97940 59514; My Aadhaar number is 360542142767; My PAN is TCWTL0088A.", "expected": [{"type": "PHONE", "value": "97940 59514"}, {"type": "AADHAAR", "value": "360542142767"}, {"type": "PAN", "value": "TCWTL0088A"}], "kind": "mixed"}
+{"id": 362, "text": "Card number: 5173-3078-9528-1755; Email me at fatimareddy@yahoo.co.in.", "expected": [{"type": "CARD", "value": "5173-3078-9528-1755"}, {"type": "EMAIL", "value": "fatimareddy@yahoo.co.in"}], "kind": "mixed"}
+{"id": 363, "text": "Link PAN LYOTZ4320Z to my account; Charge my card 4503-7382-5308-2209 please.", "expected": [{"type": "PAN", "value": "LYOTZ4320Z"}, {"type": "CARD", "value": "4503-7382-5308-2209"}], "kind": "mixed"}
+{"id": 364, "text": "contact: arjun82@mail.co.in; Transfer to account with IFSC YESB0YN1IRL; The payment from 6077 9994 4934 6772 failed.", "expected": [{"type": "EMAIL", "value": "arjun82@mail.co.in"}, {"type": "IFSC", "value": "YESB0YN1IRL"}, {"type": "CARD", "value": "6077 9994 4934 6772"}], "kind": "mixed"}
+{"id": 365, "text": "Use card 4751-6766-6664-7722 expiring 09/29; Send the invoice to sureshsingh@mail.co.in.", "expected": [{"type": "CARD", "value": "4751-6766-6664-7722"}, {"type": "EMAIL", "value": "sureshsingh@mail.co.in"}], "kind": "mixed"}
+{"id": 366, "text": "Email me at fatima_reddy@gmail.com; Call me on +91 98258 52112.", "expected": [{"type": "EMAIL", "value": "fatima_reddy@gmail.com"}, {"type": "PHONE", "value": "+91 98258 52112"}], "kind": "mixed"}
+{"id": 367, "text": "My Aadhaar number is 3846-8269-1136; The payment from 5361 5984 5475 3539 failed.", "expected": [{"type": "AADHAAR", "value": "3846-8269-1136"}, {"type": "CARD", "value": "5361 5984 5475 3539"}], "kind": "mixed"}
+{"id": 368, "text": "use ifsc ICIC0G30B60 for NEFT; Send the refund to kiran.das@okhdfcbank.", "expected": [{"type": "IFSC", "value": "ICIC0G30B60"}, {"type": "UPI", "value": "kiran.das@okhdfcbank"}], "kind": "mixed"}
+{"id": 369, "text": "My PAN is GKTBH6591R; Use card 6588826173416871 expiring 09/29.", "expected": [{"type": "PAN", "value": "GKTBH6591R"}, {"type": "CARD", "value": "6588826173416871"}], "kind": "mixed"}
+{"id": 370, "text": "WhatsApp 8458661156 for updates; aadhaar no 992674260600, name Ravi; use ifsc IDIB0Z9JXL3 for NEFT.", "expected": [{"type": "PHONE", "value": "8458661156"}, {"type": "AADHAAR", "value": "992674260600"}, {"type": "IFSC", "value": "IDIB0Z9JXL3"}], "kind": "mixed"}
+{"id": 371, "text": "Please update KYC with Aadhaar 205602505635 today; use ifsc UTIB0L3SZJS for NEFT.", "expected": [{"type": "AADHAAR", "value": "205602505635"}, {"type": "IFSC", "value": "UTIB0L3SZJS"}], "kind": "mixed"}
+{"id": 372, "text": "Card number: 5154709432361409; Email me at kirankhan@mail.co.in.", "expected": [{"type": "CARD", "value": "5154709432361409"}, {"type": "EMAIL", "value": "kirankhan@mail.co.in"}], "kind": "mixed"}
+{"id": 373, "text": "Charge my card 5119664820407088 please; Please update KYC with Aadhaar 6824 2537 5429 today.", "expected": [{"type": "CARD", "value": "5119664820407088"}, {"type": "AADHAAR", "value": "6824 2537 5429"}], "kind": "mixed"}
+{"id": 374, "text": "Email me at suresh.das@company.in; Use card 5297315803853400 expiring 09/29.", "expected": [{"type": "EMAIL", "value": "suresh.das@company.in"}, {"type": "CARD", "value": "5297315803853400"}], "kind": "mixed"}
+{"id": 375, "text": "Pay vikram.reddy@okhdfcbank for the order; Charge my card 5156 1660 9892 2826 please.", "expected": [{"type": "UPI", "value": "vikram.reddy@okhdfcbank"}, {"type": "CARD", "value": "5156 1660 9892 2826"}], "kind": "mixed"}
+{"id": 376, "text": "contact: divya84@example.org; Link PAN RDCHT5700N to my account.", "expected": [{"type": "EMAIL", "value": "divya84@example.org"}, {"type": "PAN", "value": "RDCHT5700N"}], "kind": "mixed"}
+{"id": 377, "text": "aadhaar no 3918-2900-6213, name Ravi; IFSC code BARB01O4W83.", "expected": [{"type": "AADHAAR", "value": "3918-2900-6213"}, {"type": "IFSC", "value": "BARB01O4W83"}], "kind": "mixed"}
+{"id": 378, "text": "My mobile number is +91-7307864738; Pay sneha51@apl for the order.", "expected": [{"type": "PHONE", "value": "+91-7307864738"}, {"type": "UPI", "value": "sneha51@apl"}], "kind": "mixed"}
+{"id": 379, "text": "Send the invoice to rahul26@gmail.com; The payment from 5315-2347-1548-2737 failed.", "expected": [{"type": "EMAIL", "value": "rahul26@gmail.com"}, {"type": "CARD", "value": "5315-2347-1548-2737"}], "kind": "mixed"}
+{"id": 380, "text": "UPI: vikram_khan@oksbi; My PAN is LBFBB1036N; My Aadhaar number is 8229-5318-0513.", "expected": [{"type": "UPI", "value": "vikram_khan@oksbi"}, {"type": "PAN", "value": "LBFBB1036N"}, {"type": "AADHAAR", "value": "8229-5318-0513"}], "kind": "mixed"}
+{"id": 381, "text": "Charge my card 6073975557958495 please; My Aadhaar number is 9927 3126 3054; Send the invoice to rahul.khan@yahoo.co.in.", "expected": [{"type": "CARD", "value": "6073975557958495"}, {"type": "AADHAAR", "value": "9927 3126 3054"}, {"type": "EMAIL", "value": "rahul.khan@yahoo.co.in"}], "kind": "mixed"}
+{"id": 382, "text": "Branch IFSC: HDFC0PGADEQ; Charge my card 5274 1278 8413 9410 please.", "expected": [{"type": "IFSC", "value": "HDFC0PGADEQ"}, {"type": "CARD", "value": "5274 1278 8413 9410"}], "kind": "mixed"}
+{"id": 383, "text": "Link PAN IIXAQ2990Q to my account; My Aadhaar number is 5873 7861 8894.", "expected": [{"type": "PAN", "value": "IIXAQ2990Q"}, {"type": "AADHAAR", "value": "5873 7861 8894"}], "kind": "mixed"}
+{"id": 384, "text": "My UPI ID is kiran13@oksbi; Aadhaar: 3700-9605-2428; The payment from 5330-0870-7802-5118 failed.", "expected": [{"type": "UPI", "value": "kiran13@oksbi"}, {"type": "AADHAAR", "value": "3700-9605-2428"}, {"type": "CARD", "value": "5330-0870-7802-5118"}], "kind": "mixed"}
+{"id": 385, "text": "My PAN is TFIHK0786V; Phone: +91 62081 53895.", "expected": [{"type": "PAN", "value": "TFIHK0786V"}, {"type": "PHONE", "value": "+91 62081 53895"}], "kind": "mixed"}
+{"id": 386, "text": "aadhaar no 7591 8077 7326, name Ravi; Send the invoice to fatimasingh@company.in; My UPI ID is sneha_sharma@axl.", "expected": [{"type": "AADHAAR", "value": "7591 8077 7326"}, {"type": "EMAIL", "value": "fatimasingh@company.in"}, {"type": "UPI", "value": "sneha_sharma@axl"}], "kind": "mixed"}
+{"id": 387, "text": "Pay vikram.sharma@apl for the order; PAN: TIICP4520C.", "expected": [{"type": "UPI", "value": "vikram.sharma@apl"}, {"type": "PAN", "value": "TIICP4520C"}], "kind": "mixed"}
+{"id": 388, "text": "UPI: ananya68@apl; PAN: MAHBY4423Y; IFSC code CNRB0W41TC7.", "expected": [{"type": "UPI", "value": "ananya68@apl"}, {"type": "PAN", "value": "MAHBY4423Y"}, {"type": "IFSC", "value": "CNRB0W41TC7"}], "kind": "mixed"}
+{"id": 389, "text": "Send the refund to meera25@ybl; Aadhaar: 573139225135; Email me at ananya25@example.org.", "expected": [{"type": "UPI", "value": "meera25@ybl"}, {"type": "AADHAAR", "value": "573139225135"}, {"type": "EMAIL", "value": "ananya25@example.org"}], "kind": "mixed"}
+{"id": 390, "text": "Use card 5103277572935152 expiring 09/29; UPI: arjun.singh@axl; Aadhaar: 5527 8055 8907.", "expected": [{"type": "CARD", "value": "5103277572935152"}, {"type": "UPI", "value": "arjun.singh@axl"}, {"type": "AADHAAR", "value": "5527 8055 8907"}], "kind": "mixed"}
+{"id": 391, "text": "OTP is 103962", "expected": [], "kind": "negative"}
+{"id": 392, "text": "Call our toll-free number 1800 587 7400", "expected": [], "kind": "negative"}
+{"id": 393, "text": "Code TTAWM7184V is not a PAN", "expected": [], "kind": "negative"}
+{"id": 394, "text": "Code TWFUM8738U is not a PAN", "expected": [], "kind": "negative"}
+{"id": 395, "text": "Transaction id 6009 5837 2686 4804", "expected": [], "kind": "negative"}
+{"id": 396, "text": "Call our toll-free number 1800 380 4458", "expected": [], "kind": "negative"}
+{"id": 397, "text": "Reference 4975-0456-6856 was generated", "expected": [], "kind": "negative"}
+{"id": 398, "text": "Pin code 763485", "expected": [], "kind": "negative"}
+{"id": 399, "text": "Call our toll-free number 1800 442 6394", "expected": [], "kind": "negative"}
+{"id": 400, "text": "Order ORD51730 was shipped", "expected": [], "kind": "negative"}
+{"id": 401, "text": "Created at 2026-01-19T10:44:00Z", "expected": [], "kind": "negative"}
+{"id": 402, "text": "Pin code 844145", "expected": [], "kind": "negative"}
+{"id": 403, "text": "Code BGBEX7187H is not a PAN", "expected": [], "kind": "negative"}
+{"id": 404, "text": "Call our toll-free number 1800 939 9074", "expected": [], "kind": "negative"}
+{"id": 405, "text": "Tracking number 767057895225 is delayed", "expected": [], "kind": "negative"}
+{"id": 406, "text": "Created at 2026-11-07T10:32:00Z", "expected": [], "kind": "negative"}
+{"id": 407, "text": "Account balance is 146995 rupees", "expected": [], "kind": "negative"}
+{"id": 408, "text": "Created at 2026-02-09T10:24:00Z", "expected": [], "kind": "negative"}
+{"id": 409, "text": "Account balance is 636239 rupees", "expected": [], "kind": "negative"}
+{"id": 410, "text": "Created at 2026-05-17T10:15:00Z", "expected": [], "kind": "negative"}
+{"id": 411, "text": "Order ORD93432 was shipped", "expected": [], "kind": "negative"}
+{"id": 412, "text": "Created at 2026-02-22T10:52:00Z", "expected": [], "kind": "negative"}
+{"id": 413, "text": "Meeting at 9:43 on 8/12/2026", "expected": [], "kind": "negative"}
+{"id": 414, "text": "Code YEZUJ0983G is not a PAN", "expected": [], "kind": "negative"}
+{"id": 415, "text": "OTP is 238952", "expected": [], "kind": "negative"}
+{"id": 416, "text": "Invoice INV-2026-41873 is due", "expected": [], "kind": "negative"}
+{"id": 417, "text": "Amount ₹6,50,125 credited", "expected": [], "kind": "negative"}
+{"id": 418, "text": "OTP is 961160", "expected": [], "kind": "negative"}
+{"id": 419, "text": "Reference 846990370789 was generated", "expected": [], "kind": "negative"}
+{"id": 420, "text": "Code IUMRC8374P is not a PAN", "expected": [], "kind": "negative"}
+{"id": 421, "text": "Meeting at 11:38 on 27/12/2026", "expected": [], "kind": "negative"}
+{"id": 422, "text": "Order ORD38848 was shipped", "expected": [], "kind": "negative"}
+{"id": 423, "text": "Reference 5032 6357 2980 was generated", "expected": [], "kind": "negative"}
+{"id": 424, "text": "Pin code 527790", "expected": [], "kind": "negative"}
+{"id": 425, "text": "Reference 806989027608 was generated", "expected": [], "kind": "negative"}
+{"id": 426, "text": "Call our toll-free number 1800 978 2111", "expected": [], "kind": "negative"}
+{"id": 427, "text": "Pin code 741059", "expected": [], "kind": "negative"}
+{"id": 428, "text": "Transaction id 5296541421880379", "expected": [], "kind": "negative"}
+{"id": 429, "text": "Transaction id 6547 3987 1459 9696", "expected": [], "kind": "negative"}
+{"id": 430, "text": "Created at 2026-12-19T10:41:00Z", "expected": [], "kind": "negative"}
+{"id": 431, "text": "Meeting at 7:55 on 6/12/2026", "expected": [], "kind": "negative"}
+{"id": 432, "text": "Call our toll-free number 1800 606 1929", "expected": [], "kind": "negative"}
+{"id": 433, "text": "Amount ₹31,38,308 credited", "expected": [], "kind": "negative"}
+{"id": 434, "text": "Invoice INV-2026-12687 is due", "expected": [], "kind": "negative"}
+{"id": 435, "text": "The card 4221 6149 8161 5953 looks wrong", "expected": [], "kind": "negative"}
+{"id": 436, "text": "The card 5200-0551-7351-9911 looks wrong", "expected": [], "kind": "negative"}
+{"id": 437, "text": "Code EHMUI4360M is not a PAN", "expected": [], "kind": "negative"}
+{"id": 438, "text": "Version 9.10.59 released", "expected": [], "kind": "negative"}
+{"id": 439, "text": "Code KAYXS1213U is not a PAN", "expected": [], "kind": "negative"}
+{"id": 440, "text": "Amount ₹53,18,706 credited", "expected": [], "kind": "negative"}
+{"id": 441, "text": "Account balance is 655034 rupees", "expected": [], "kind": "negative"}
+{"id": 442, "text": "Account balance is 250419 rupees", "expected": [], "kind": "negative"}
+{"id": 443, "text": "Amount ₹28,93,202 credited", "expected": [], "kind": "negative"}
+{"id": 444, "text": "Call our toll-free number 1800 860 8765", "expected": [], "kind": "negative"}
+{"id": 445, "text": "Transaction id 5275 9828 5988 4762", "expected": [], "kind": "negative"}
+{"id": 446, "text": "Account balance is 806849 rupees", "expected": [], "kind": "negative"}
+{"id": 447, "text": "Tracking number 4664-6774-7119 is delayed", "expected": [], "kind": "negative"}
+{"id": 448, "text": "Amount ₹74,21,586 credited", "expected": [], "kind": "negative"}
+{"id": 449, "text": "Reference 4428 3054 6856 was generated", "expected": [], "kind": "negative"}
+{"id": 450, "text": "Created at 2026-02-02T10:18:00Z", "expected": [], "kind": "negative"}
+{"id": 451, "text": "Version 3.20.52 released", "expected": [], "kind": "negative"}
+{"id": 452, "text": "Pin code 551304", "expected": [], "kind": "negative"}
+{"id": 453, "text": "Pin code 504449", "expected": [], "kind": "negative"}
+{"id": 454, "text": "Call our toll-free number 1800 715 9602", "expected": [], "kind": "negative"}
+{"id": 455, "text": "Meeting at 11:46 on 11/12/2026", "expected": [], "kind": "negative"}
+{"id": 456, "text": "Version 6.2.31 released", "expected": [], "kind": "negative"}
+{"id": 457, "text": "Invoice INV-2026-16993 is due", "expected": [], "kind": "negative"}
+{"id": 458, "text": "Account balance is 96933 rupees", "expected": [], "kind": "negative"}
+{"id": 459, "text": "Created at 2026-08-14T10:52:00Z", "expected": [], "kind": "negative"}
+{"id": 460, "text": "Account balance is 736987 rupees", "expected": [], "kind": "negative"}
+{"id": 461, "text": "Order ORD68452 was shipped", "expected": [], "kind": "negative"}
+{"id": 462, "text": "Created at 2026-06-23T10:47:00Z", "expected": [], "kind": "negative"}
+{"id": 463, "text": "Created at 2026-05-11T10:33:00Z", "expected": [], "kind": "negative"}
+{"id": 464, "text": "Version 4.13.61 released", "expected": [], "kind": "negative"}
+{"id": 465, "text": "The card 6532-5435-5098-8781 looks wrong", "expected": [], "kind": "negative"}
+{"id": 466, "text": "Order ORD90696 was shipped", "expected": [], "kind": "negative"}
+{"id": 467, "text": "Order ORD75562 was shipped", "expected": [], "kind": "negative"}
+{"id": 468, "text": "Reference 2192-9488-9961 was generated", "expected": [], "kind": "negative"}
+{"id": 469, "text": "Order ORD89575 was shipped", "expected": [], "kind": "negative"}
+{"id": 470, "text": "Order ORD22410 was shipped", "expected": [], "kind": "negative"}
+{"id": 471, "text": "Tracking number 4575-8593-4288 is delayed", "expected": [], "kind": "negative"}
+{"id": 472, "text": "Account balance is 670725 rupees", "expected": [], "kind": "negative"}
+{"id": 473, "text": "Version 6.4.24 released", "expected": [], "kind": "negative"}
+{"id": 474, "text": "Created at 2026-01-23T10:56:00Z", "expected": [], "kind": "negative"}
+{"id": 475, "text": "Transaction id 6062 3777 4337 9026", "expected": [], "kind": "negative"}
+{"id": 476, "text": "Code IRNNC7999Y is not a PAN", "expected": [], "kind": "negative"}
+{"id": 477, "text": "Transaction id 5243-1786-6314-8990", "expected": [], "kind": "negative"}
+{"id": 478, "text": "Reference 2749-0215-3041 was generated", "expected": [], "kind": "negative"}
+{"id": 479, "text": "Meeting at 10:47 on 21/12/2026", "expected": [], "kind": "negative"}
+{"id": 480, "text": "Order ORD83554 was shipped", "expected": [], "kind": "negative"}
+{"id": 481, "text": "Code OLLES3328Q is not a PAN", "expected": [], "kind": "negative"}
+{"id": 482, "text": "Meeting at 9:12 on 16/12/2026", "expected": [], "kind": "negative"}
+{"id": 483, "text": "OTP is 984650", "expected": [], "kind": "negative"}
+{"id": 484, "text": "Account balance is 150910 rupees", "expected": [], "kind": "negative"}
+{"id": 485, "text": "Amount ₹16,61,416 credited", "expected": [], "kind": "negative"}
+{"id": 486, "text": "Version 5.20.34 released", "expected": [], "kind": "negative"}
+{"id": 487, "text": "Call our toll-free number 1800 558 2326", "expected": [], "kind": "negative"}
+{"id": 488, "text": "Created at 2026-07-03T10:17:00Z", "expected": [], "kind": "negative"}
+{"id": 489, "text": "The card 6563 4303 2914 2175 looks wrong", "expected": [], "kind": "negative"}
+{"id": 490, "text": "Tracking number 739909584311 is delayed", "expected": [], "kind": "negative"}
+{"id": 491, "text": "Amount ₹62,13,136 credited", "expected": [], "kind": "negative"}
+{"id": 492, "text": "Tracking number 4716 9775 5856 is delayed", "expected": [], "kind": "negative"}
+{"id": 493, "text": "Amount ₹9,56,101 credited", "expected": [], "kind": "negative"}
+{"id": 494, "text": "Tracking number 4172-9395-8967 is delayed", "expected": [], "kind": "negative"}
+{"id": 495, "text": "Account balance is 588714 rupees", "expected": [], "kind": "negative"}
+{"id": 496, "text": "Call our toll-free number 1800 969 5703", "expected": [], "kind": "negative"}
+{"id": 497, "text": "Pin code 761425", "expected": [], "kind": "negative"}
+{"id": 498, "text": "Account balance is 862115 rupees", "expected": [], "kind": "negative"}
+{"id": 499, "text": "Invoice INV-2026-79343 is due", "expected": [], "kind": "negative"}
+{"id": 500, "text": "Meeting at 8:37 on 22/12/2026", "expected": [], "kind": "negative"}

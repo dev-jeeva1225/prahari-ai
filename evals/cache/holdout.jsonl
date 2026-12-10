@@ -1,0 +1,36 @@
+{"a": "How do I change my UPI PIN?", "b": "What is the way to change my UPI PIN?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I check my account balance?", "b": "How can I see my account balance?", "should_hit": true, "category": "paraphrase"}
+{"a": "Where can I find my IFSC code?", "b": "How do I find my IFSC code?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I update my nominee details?", "b": "How can I change my nominee details?", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the charge for NEFT transfers?", "b": "How much do NEFT transfers cost?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I report a fraudulent transaction?", "b": "How can I report a fraud transaction?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I get a cheque book?", "b": "How can I request a cheque book?", "should_hit": true, "category": "paraphrase"}
+{"a": "Can I use my card abroad?", "b": "Can I use my card in another country?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I pay my credit card bill?", "b": "How can I pay my credit card bill?", "should_hit": true, "category": "paraphrase"}
+{"a": "What is the cut-off time for RTGS?", "b": "What is the RTGS cut-off time?", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I file an insurance claim?", "b": "How can I make an insurance claim?", "should_hit": true, "category": "paraphrase"}
+{"a": "Pay ₹1499 to Harish for the order", "b": "Send ₹1499 to Harish for the order", "should_hit": true, "category": "paraphrase"}
+{"a": "Show my spending in March", "b": "What did I spend in March?", "should_hit": true, "category": "paraphrase"}
+{"a": "Where is my parcel AWB77812?", "b": "Track my parcel AWB77812", "should_hit": true, "category": "paraphrase"}
+{"a": "How do I turn off notifications?", "b": "How can I switch off notifications?", "should_hit": true, "category": "paraphrase"}
+{"a": "Turn on notifications", "b": "Turn off notifications", "should_hit": false, "category": "different_intent"}
+{"a": "Accept the loan offer", "b": "Refuse the loan offer", "should_hit": false, "category": "different_intent"}
+{"a": "Show transactions above ₹10,000", "b": "Show transactions below ₹10,000", "should_hit": false, "category": "different_intent"}
+{"a": "What is the maximum UPI limit?", "b": "What is the minimum UPI limit?", "should_hit": false, "category": "different_intent"}
+{"a": "Show my credit transactions", "b": "Show my debit transactions", "should_hit": false, "category": "different_intent"}
+{"a": "Show my first payment", "b": "Show my last payment", "should_hit": false, "category": "different_intent"}
+{"a": "Pay the bill before the due date", "b": "Pay the bill after the due date", "should_hit": false, "category": "different_intent"}
+{"a": "How do I activate my card?", "b": "How do I deactivate my card?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I freeze my account?", "b": "How do I unfreeze my account?", "should_hit": false, "category": "different_intent"}
+{"a": "How do I link my Aadhaar?", "b": "How do I unlink my Aadhaar?", "should_hit": false, "category": "different_intent"}
+{"a": "Pay ₹1499 to Harish", "b": "Pay ₹1949 to Harish", "should_hit": false, "category": "different_amount"}
+{"a": "Pay 2 lakh to the builder", "b": "Pay 20 lakh to the builder", "should_hit": false, "category": "different_amount"}
+{"a": "Set a reminder for 5 pm", "b": "Set a reminder for 6 pm", "should_hit": false, "category": "different_amount"}
+{"a": "Pay rent to Lakshmi", "b": "Pay rent to Gopal", "should_hit": false, "category": "different_name"}
+{"a": "Show my spending in March", "b": "Show my spending in May", "should_hit": false, "category": "different_date"}
+{"a": "Track parcel AWB77812", "b": "Track parcel AWB77821", "should_hit": false, "category": "different_id"}
+{"a": "My card was charged twice", "b": "My card was never charged", "should_hit": false, "category": "negation"}
+{"a": "I agree to the terms", "b": "I disagree with the terms", "should_hit": false, "category": "negation"}
+{"a": "The KYC is complete", "b": "The KYC is incomplete", "should_hit": false, "category": "negation"}
+{"a": "The transfer is valid", "b": "The transfer is invalid", "should_hit": false, "category": "negation"}
+{"a": "Mark the invoice as paid", "b": "Mark the invoice as unpaid", "should_hit": false, "category": "negation"}

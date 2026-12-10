@@ -30,7 +30,7 @@ public final class PiiDetector {
                     Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63})*\\.[A-Za-z]{2,24}\\b"),
                     v -> true),
             new Rule(PiiType.AADHAAR,
-                    Pattern.compile("(?<![\\d])[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![\\d])"),
+                    Pattern.compile("(?<!\\d[ -]?)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![ -]?\\d)"),
                     v -> Checksums.verhoeffValid(digitsOnly(v))),
             new Rule(PiiType.PAN,
                     Pattern.compile("\\b[A-Za-z]{5}\\d{4}[A-Za-z]\\b"),
