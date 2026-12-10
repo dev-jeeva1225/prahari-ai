@@ -61,7 +61,7 @@ export function PlaygroundPage() {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit(e)
               }}
               placeholder="Ask anything. Try including an Aadhaar number or a phone number."
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-950"
+              className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-zinc-700 dark:bg-zinc-950"
             />
             <div className="flex flex-wrap gap-2">
               {examples.map((ex) => (
@@ -69,7 +69,7 @@ export function PlaygroundPage() {
                   key={ex}
                   type="button"
                   onClick={() => setMessage(ex)}
-                  className="cursor-pointer rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="cursor-pointer rounded-full border border-zinc-200 px-3 py-1 text-xs text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                 >
                   {ex.length > 40 ? `${ex.slice(0, 40)}…` : ex}
                 </button>
@@ -128,7 +128,7 @@ function ResultCard({ item }: { item: HistoryItem }) {
   return (
     <Card>
       <CardHeader
-        title={<span className="font-mono text-xs text-slate-500">{step.requestId}</span>}
+        title={<span className="font-mono text-xs text-zinc-500">{step.requestId}</span>}
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <CacheBadge outcome={step.cacheOutcome} />
@@ -139,36 +139,36 @@ function ResultCard({ item }: { item: HistoryItem }) {
       />
       <div className="space-y-4 p-5 text-sm">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">You sent ({item.model})</p>
+          <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">You sent ({item.model})</p>
           <p className="mt-1">{step.prompt}</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 dark:border-violet-900 dark:bg-violet-950/40">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">What the provider saw</p>
+            <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">What the provider saw</p>
             <p className="mt-1 font-mono break-words">{step.providerSaw ?? '—'}</p>
           </div>
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">What you received</p>
+            <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">What you received</p>
             <p className="mt-1 break-words">{step.userSaw ?? '—'}</p>
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
-            <dt className="text-xs text-slate-500">Redactions</dt>
+            <dt className="text-xs text-zinc-500">Redactions</dt>
             <dd className="mt-1">
               <RedactionBadges counts={step.redactions} />
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Cost (list price)</dt>
+            <dt className="text-xs text-zinc-500">Cost (list price)</dt>
             <dd className="mt-1 tabular-nums">{inr(Number(step.costInr))}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Saved by cache</dt>
+            <dt className="text-xs text-zinc-500">Saved by cache</dt>
             <dd className="mt-1 tabular-nums">{inr(Number(step.savedInr))}</dd>
           </div>
           <div>
-            <dt className="text-xs text-slate-500">Similarity</dt>
+            <dt className="text-xs text-zinc-500">Similarity</dt>
             <dd className="mt-1 tabular-nums">{step.similarity != null ? step.similarity.toFixed(3) : '—'}</dd>
           </div>
         </dl>

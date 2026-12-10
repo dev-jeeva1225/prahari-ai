@@ -100,13 +100,13 @@ export function DocsPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-semibold tracking-tight">Quickstart</h1>
-      <p className="mt-2 text-slate-600 dark:text-slate-400">
+      <p className="mt-2 text-zinc-600 dark:text-zinc-400">
         Prahari implements the OpenAI chat completions API. Keep your SDK and change two settings: the base URL and the
         API key. Create keys in the dashboard under API keys.
       </p>
 
       <Card className="mt-8 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-zinc-100 px-3 dark:border-zinc-800">
           <div role="tablist" aria-label="Language" className="flex">
             {(['python', 'node', 'java', 'curl'] as const).map((l) => (
               <button
@@ -116,7 +116,7 @@ export function DocsPage() {
                 onClick={() => setLang(l)}
                 className={cn(
                   'cursor-pointer border-b-2 px-3 py-3 text-sm font-medium capitalize',
-                  lang === l ? 'border-brand-600 text-brand-700 dark:text-brand-400' : 'border-transparent text-slate-500',
+                  lang === l ? 'border-brand-600 text-brand-700 dark:text-brand-400' : 'border-transparent text-zinc-500',
                 )}
               >
                 {l === 'node' ? 'Node.js' : l}
@@ -125,14 +125,14 @@ export function DocsPage() {
           </div>
           <CopyButton value={code} />
         </div>
-        <pre className="overflow-x-auto bg-slate-950 p-5 text-sm leading-relaxed text-slate-100">
+        <pre className="overflow-x-auto bg-zinc-950 p-5 text-sm leading-relaxed text-zinc-100">
           <code>{code}</code>
         </pre>
       </Card>
 
       <Section title="Model aliases">
         <Table head={['Alias', 'What it does']} rows={aliases} mono={0} />
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-zinc-500">
           Aliases map to ordered provider chains, so you can switch providers without touching application code.
         </p>
       </Section>
@@ -146,7 +146,7 @@ export function DocsPage() {
       </Section>
 
       <Section title="Errors">
-        <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+        <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
           Errors use the OpenAI envelope <code className="font-mono">{'{"error": {"message", "type", "code"}}'}</code>, so SDK
           error handling and retries work unchanged.
         </p>
@@ -169,7 +169,7 @@ function Table({ head, rows, mono }: { head: string[]; rows: string[][]; mono: n
   return (
     <Card className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-100 text-xs text-slate-500 uppercase dark:border-slate-800">
+        <thead className="border-b border-zinc-100 text-xs text-zinc-500 uppercase dark:border-zinc-800">
           <tr>
             {head.map((h) => (
               <th key={h} scope="col" className="px-4 py-3 font-semibold">
@@ -178,7 +178,7 @@ function Table({ head, rows, mono }: { head: string[]; rows: string[][]; mono: n
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {rows.map((row) => (
             <tr key={row.join('|')}>
               {row.map((cell, i) => (

@@ -59,7 +59,7 @@ export function LandingPage() {
           <h1 className="mt-5 text-4xl font-semibold tracking-tight sm:text-6xl">
             The guard between your app and the LLM.
           </h1>
-          <p className="mt-5 text-lg text-slate-600 dark:text-slate-300">
+          <p className="mt-5 text-lg text-zinc-600 dark:text-zinc-300">
             Prahari AI cuts AI bills, stops personal-data leaks and survives provider outages. It speaks the OpenAI API,
             so teams change one line, the base URL, and every call is protected.
           </p>
@@ -79,18 +79,18 @@ export function LandingPage() {
           <Card key={title} className="p-6">
             <Icon className="size-6 text-brand-600 dark:text-brand-400" aria-hidden />
             <h2 className="mt-4 font-semibold">{title}</h2>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{body}</p>
-            <p className="mt-4 border-t border-slate-100 pt-4 text-sm font-medium dark:border-slate-800">{fix}</p>
+            <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{body}</p>
+            <p className="mt-4 border-t border-zinc-100 pt-4 text-sm font-medium dark:border-zinc-800">{fix}</p>
           </Card>
         ))}
       </section>
 
-      <section className="border-y border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900">
+      <section className="border-y border-zinc-200 bg-white py-16 dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2">
           <div>
             <PlugZap className="size-6 text-brand-600 dark:text-brand-400" aria-hidden />
             <h2 className="mt-4 text-2xl font-semibold tracking-tight">One-line integration</h2>
-            <p className="mt-3 text-slate-600 dark:text-slate-400">
+            <p className="mt-3 text-zinc-600 dark:text-zinc-400">
               Works with the official OpenAI SDKs in Python, Node and Java, LangChain, and plain HTTP. Streaming, usage
               reporting and error shapes are unchanged, so existing retry logic keeps working.
             </p>
@@ -98,15 +98,15 @@ export function LandingPage() {
             <ol className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               {pipeline.map((step, i) => (
                 <li key={step} className="flex items-center gap-2">
-                  <span className="rounded-md bg-slate-100 px-2.5 py-1 font-medium dark:bg-slate-800">
+                  <span className="rounded-md bg-zinc-100 px-2.5 py-1 font-medium dark:bg-zinc-800">
                     {i + 1}. {step}
                   </span>
-                  {i < pipeline.length - 1 && <ArrowRight className="size-3 text-slate-400" aria-hidden />}
+                  {i < pipeline.length - 1 && <ArrowRight className="size-3 text-zinc-400" aria-hidden />}
                 </li>
               ))}
             </ol>
           </div>
-          <pre className="overflow-x-auto rounded-xl bg-slate-950 p-5 text-sm leading-relaxed text-slate-100">
+          <pre className="overflow-x-auto rounded-xl bg-zinc-950 p-5 text-sm leading-relaxed text-zinc-100">
             <code>{snippet}</code>
           </pre>
         </div>
@@ -122,7 +122,7 @@ export function LandingPage() {
             <div key={title}>
               <Zap className="size-5 text-brand-600 dark:text-brand-400" aria-hidden />
               <h3 className="mt-3 font-semibold">{title}</h3>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{body}</p>
+              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{body}</p>
             </div>
           ))}
         </div>

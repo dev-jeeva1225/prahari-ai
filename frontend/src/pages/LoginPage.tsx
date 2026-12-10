@@ -49,7 +49,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex max-w-md flex-col px-4 py-16">
       <h1 className="text-2xl font-semibold tracking-tight">Sign in to the dashboard</h1>
-      <p className="mt-2 text-sm text-slate-500">
+      <p className="mt-2 text-sm text-zinc-500">
         Visitors can explore the shared demo tenant without an account.
       </p>
 
@@ -62,9 +62,9 @@ export function LoginPage() {
         <Eye className="size-4" aria-hidden /> Continue as demo viewer (read-only)
       </Button>
 
-      <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
-        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" /> or sign in as an admin
-        <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+      <div className="my-6 flex items-center gap-3 text-xs text-zinc-400">
+        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or sign in as an admin
+        <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
       </div>
 
       <Card className="p-5">

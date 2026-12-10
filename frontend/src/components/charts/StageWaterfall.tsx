@@ -30,7 +30,7 @@ export function StageWaterfall({ timings, totalMs }: { timings: Record<string, n
   const total = Math.max(totalMs, measured, 1)
   const offsets = entries.map((_, i) => entries.slice(0, i).reduce((sum, [, v]) => sum + v, 0))
 
-  if (entries.length === 0) return <p className="text-sm text-slate-500">No stage timings recorded.</p>
+  if (entries.length === 0) return <p className="text-sm text-zinc-500">No stage timings recorded.</p>
 
   return (
     <div className="space-y-2" role="list" aria-label="Pipeline stage timings">
@@ -39,18 +39,18 @@ export function StageWaterfall({ timings, totalMs }: { timings: Record<string, n
         const width = Math.max((value / total) * 100, 0.4)
         return (
           <div key={stage} role="listitem" className="grid grid-cols-[10rem_1fr_4.5rem] items-center gap-3 text-sm">
-            <span className="truncate text-slate-600 dark:text-slate-300">{stageLabels[stage] ?? stage}</span>
-            <div className="relative h-5 rounded bg-slate-100 dark:bg-slate-800">
+            <span className="truncate text-zinc-600 dark:text-zinc-300">{stageLabels[stage] ?? stage}</span>
+            <div className="relative h-5 rounded bg-zinc-100 dark:bg-zinc-800">
               <div
                 className={`absolute inset-y-0 rounded ${stage === 'provider' || stage === 'stream' ? 'bg-sky-500' : 'bg-brand-500'}`}
                 style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}
               />
             </div>
-            <span className="text-right tabular-nums text-slate-600 dark:text-slate-300">{stageMs(value)}</span>
+            <span className="text-right tabular-nums text-zinc-600 dark:text-zinc-300">{stageMs(value)}</span>
           </div>
         )
       })}
-      <p className="pt-1 text-xs text-slate-500">
+      <p className="pt-1 text-xs text-zinc-500">
         Total {ms(totalMs)} · gateway overhead {stageMs(Math.max(0, measured - (timings.provider ?? 0) - (timings.stream ?? 0)))}
       </p>
     </div>

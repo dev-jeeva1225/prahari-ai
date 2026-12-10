@@ -32,7 +32,7 @@ export function TimeSeriesChart({ data, series, xKey, range, valueFormatter, ari
               </linearGradient>
             ))}
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-slate-200 dark:text-slate-800" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-zinc-200 dark:text-zinc-800" vertical={false} />
           <XAxis
             dataKey={xKey}
             tickFormatter={(v: string) => tickLabel(v, range)}

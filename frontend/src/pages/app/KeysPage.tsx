@@ -74,18 +74,18 @@ export function KeysPage() {
         ) : keys.data.length === 0 ? (
           <EmptyState title="No API keys yet" description="Create a key and point your OpenAI SDK at Prahari." />
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {keys.data.map((k) => (
               <li key={k.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <KeyRound className="size-4 text-slate-400" aria-hidden />
+                    <KeyRound className="size-4 text-zinc-400" aria-hidden />
                     <span className="font-medium">{k.name}</span>
                     <Badge tone={k.status === 'ACTIVE' ? 'green' : 'neutral'}>{k.status.toLowerCase()}</Badge>
                     <Badge tone="blue">{policyName(k.policyId)}</Badge>
                   </div>
-                  <p className="mt-1 font-mono text-sm text-slate-500">{k.prefix}••••••••</p>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 font-mono text-sm text-zinc-500">{k.prefix}••••••••</p>
+                  <p className="mt-1 text-xs text-zinc-500">
                     Created {relativeTime(k.createdAt)} · last used {relativeTime(k.lastUsedAt)}
                   </p>
                 </div>
@@ -130,7 +130,7 @@ export function KeysPage() {
           Copy this key now. It is shown only once; Prahari stores only a hash and cannot show it again.
         </div>
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg bg-slate-100 px-3 py-2 font-mono text-sm dark:bg-slate-950" data-testid="plaintext-key">
+          <code className="min-w-0 flex-1 truncate rounded-lg bg-zinc-100 px-3 py-2 font-mono text-sm dark:bg-zinc-950" data-testid="plaintext-key">
             {revealed?.plaintext}
           </code>
           {revealed && <CopyButton value={revealed.plaintext} />}
@@ -144,7 +144,7 @@ function BudgetBar({ label, limit, usage }: { label: string; limit: number | nul
   if (limit == null) {
     return (
       <div>
-        <p className="text-xs text-slate-500">{label}</p>
+        <p className="text-xs text-zinc-500">{label}</p>
         <p className="text-sm">No limit</p>
       </div>
     )
@@ -154,14 +154,14 @@ function BudgetBar({ label, limit, usage }: { label: string; limit: number | nul
   const tone = ratio >= 0.9 ? 'bg-rose-500' : ratio >= 0.7 ? 'bg-amber-500' : 'bg-brand-500'
   return (
     <div>
-      <div className="flex justify-between text-xs text-slate-500">
+      <div className="flex justify-between text-xs text-zinc-500">
         <span>{label}</span>
         <span className="tabular-nums">
           {inr(used)} / {inr(limit)}
         </span>
       </div>
       <div
-        className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+        className="mt-1.5 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
         role="progressbar"
         aria-label={`${label} budget used`}
         aria-valuemin={0}
@@ -333,7 +333,7 @@ function RevokeDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void
         </>
       }
     >
-      <p className="font-mono text-sm text-slate-500">{apiKey.prefix}••••••••</p>
+      <p className="font-mono text-sm text-zinc-500">{apiKey.prefix}••••••••</p>
       {revoke.isError && (
         <p role="alert" className="text-sm text-rose-600">
           {revoke.error.message}

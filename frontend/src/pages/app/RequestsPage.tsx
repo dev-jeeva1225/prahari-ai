@@ -86,7 +86,7 @@ export function RequestsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+              <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">Time</th>
                   <th scope="col" className="px-4 py-3 font-medium">Model</th>
@@ -99,16 +99,16 @@ export function RequestsPage() {
                   <th scope="col" className="px-4 py-3 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {rows.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <tr key={r.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
                     <td className="px-4 py-3 whitespace-nowrap">
                       <Link to={`/app/requests/${r.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-400" title={r.createdAt}>
                         {relativeTime(r.createdAt)}
                       </Link>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">{r.modelAlias}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">{r.provider ?? '—'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-zinc-600 dark:text-zinc-300">{r.provider ?? '—'}</td>
                     <td className="px-4 py-3"><CacheBadge outcome={r.cacheOutcome} /></td>
                     <td className="px-4 py-3"><RedactionBadges counts={r.redactionCounts} /></td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.attempts}</td>

@@ -36,7 +36,7 @@ export function AttemptBadge({ attempt }: { attempt: Attempt }) {
 
 export function RedactionBadges({ counts }: { counts: Record<string, number> }) {
   const entries = Object.entries(counts)
-  if (entries.length === 0) return <span className="text-slate-400">—</span>
+  if (entries.length === 0) return <span className="text-zinc-400">—</span>
   return (
     <span className="flex flex-wrap gap-1">
       {entries.map(([type, n]) => (

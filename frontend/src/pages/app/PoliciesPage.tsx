@@ -146,14 +146,14 @@ export function PoliciesPage() {
           ) : audit.data.length === 0 ? (
             <EmptyState title="No changes yet" />
           ) : (
-            <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+            <ul className="max-h-[32rem] divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
               {audit.data.map((e) => (
                 <li key={e.id} className="px-5 py-3 text-sm">
                   <div className="flex justify-between gap-2">
                     <span className="font-mono text-xs font-medium">{e.action}</span>
-                    <span className="shrink-0 text-xs text-slate-500">{relativeTime(e.createdAt)}</span>
+                    <span className="shrink-0 text-xs text-zinc-500">{relativeTime(e.createdAt)}</span>
                   </div>
-                  {e.details !== '{}' && <p className="mt-1 truncate font-mono text-xs text-slate-500" title={e.details}>{e.details}</p>}
+                  {e.details !== '{}' && <p className="mt-1 truncate font-mono text-xs text-zinc-500" title={e.details}>{e.details}</p>}
                 </li>
               ))}
             </ul>
@@ -187,7 +187,7 @@ export function PoliciesPage() {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
+      <dt className="text-xs text-zinc-500">{label}</dt>
       <dd className="mt-0.5">{children}</dd>
     </div>
   )
@@ -252,13 +252,13 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
                 key={m.value}
                 className={cn(
                   'flex cursor-pointer gap-3 rounded-lg border p-3 text-sm',
-                  form.piiMode === m.value ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-slate-200 dark:border-slate-700',
+                  form.piiMode === m.value ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-zinc-200 dark:border-zinc-700',
                 )}
               >
                 <input type="radio" name="piiMode" className="mt-0.5 accent-brand-600" checked={form.piiMode === m.value} onChange={() => set('piiMode', m.value)} />
                 <span>
                   <span className="font-medium">{m.title}</span>
-                  <span className="block text-slate-500">{m.body}</span>
+                  <span className="block text-zinc-500">{m.body}</span>
                 </span>
               </label>
             ))}
@@ -321,7 +321,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
             </div>
           </div>
           <div>
-            <p className="text-sm font-medium">Allowed models <span className="font-normal text-slate-500">(none selected = all)</span></p>
+            <p className="text-sm font-medium">Allowed models <span className="font-normal text-zinc-500">(none selected = all)</span></p>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
               {(models.data ?? []).map((m) => (
                 <label key={m.id} className="flex items-center gap-2 font-mono text-sm">
@@ -357,7 +357,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
 function ToggleRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
-      <span className={cn(disabled && 'text-slate-400')}>{label}</span>
+      <span className={cn(disabled && 'text-zinc-400')}>{label}</span>
       <Toggle label={label} checked={checked} onChange={onChange} disabled={disabled} />
     </div>
   )

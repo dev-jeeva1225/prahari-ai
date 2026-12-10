@@ -81,15 +81,15 @@ export function RequestDetailPage() {
         <CardHeader title="Provider attempts" description="Fallback chain for this request." />
         <div className="p-5">
           {fallbackChain.length === 0 ? (
-            <p className="text-sm text-slate-500">No provider call: answered from cache or rejected before routing.</p>
+            <p className="text-sm text-zinc-500">No provider call: answered from cache or rejected before routing.</p>
           ) : (
             <ol className="space-y-2">
               {fallbackChain.map((a, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="w-5 text-slate-400">{i + 1}.</span>
+                  <span className="w-5 text-zinc-400">{i + 1}.</span>
                   <AttemptBadge attempt={a} />
-                  <span className="text-slate-500">{a.model ?? ''}</span>
-                  {a.reason && <span className="text-slate-500">{a.reason}</span>}
+                  <span className="text-zinc-500">{a.model ?? ''}</span>
+                  {a.reason && <span className="text-zinc-500">{a.reason}</span>}
                   <span className="ml-auto tabular-nums">{ms(a.latencyMs)}</span>
                 </li>
               ))}
@@ -119,7 +119,7 @@ export function RequestDetailPage() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</dt>
       <dd className="mt-1 text-sm font-medium tabular-nums">{children}</dd>
     </div>
   )
@@ -128,11 +128,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function ContentBlock({ title, text }: { title: string; text: string | null }) {
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</p>
       {text == null ? (
-        <p className="mt-2 text-sm text-slate-500 italic">Content storage disabled by policy.</p>
+        <p className="mt-2 text-sm text-zinc-500 italic">Content storage disabled by policy.</p>
       ) : (
-        <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-50 p-3 font-mono text-sm whitespace-pre-wrap break-words dark:bg-slate-950">{text}</pre>
+        <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-zinc-50 p-3 font-mono text-sm whitespace-pre-wrap break-words dark:bg-zinc-950">{text}</pre>
       )}
     </div>
   )

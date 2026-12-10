@@ -37,7 +37,7 @@ export function OverviewPage() {
         title="Overview"
         description="Spend, savings, latency and protection across every request through the gateway."
         action={
-          <div role="radiogroup" aria-label="Time range" className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <div role="radiogroup" aria-label="Time range" className="inline-flex rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
             {ranges.map((r) => (
               <button
                 key={r.id}
@@ -45,7 +45,7 @@ export function OverviewPage() {
                 aria-checked={range === r.id}
                 onClick={() => setRange(r.id)}
                 className={cn(
-                  'cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300',
+                  'cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-zinc-600 dark:text-zinc-300',
                   range === r.id && 'bg-brand-600 text-white dark:text-white',
                 )}
               >
@@ -143,17 +143,17 @@ export function OverviewPage() {
             action={<Link className="text-sm font-medium text-brand-700 underline dark:text-brand-400" to="/demo">Open the live demo</Link>}
           />
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {live.events.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm">
-                <span className="w-16 text-slate-500">{relativeTime(e.createdAt)}</span>
+                <span className="w-16 text-zinc-500">{relativeTime(e.createdAt)}</span>
                 <span className="font-medium">{e.modelAlias}</span>
                 <CacheBadge outcome={e.cacheOutcome} />
                 {Object.keys(e.redactionCounts).length > 0 && (
                   <Badge tone="violet">{Object.values(e.redactionCounts).reduce((a, b) => a + b, 0)} PII masked</Badge>
                 )}
                 {e.fallbackChain.length > 1 && <Badge tone="amber">failover</Badge>}
-                <span className="text-slate-500">{e.provider ?? '—'}</span>
+                <span className="text-zinc-500">{e.provider ?? '—'}</span>
                 <span className="ml-auto tabular-nums">{ms(e.latencyMs)}</span>
                 <StatusBadge status={e.status} httpStatus={e.httpStatus} />
               </li>
@@ -177,7 +177,7 @@ function ChartBody({ query, render }: { query: SeriesQuery; render: (data: Recor
 function LiveIndicator({ status }: { status: LiveStatus }) {
   const label = status === 'live' ? 'Live' : status === 'connecting' ? 'Connecting' : 'Reconnecting'
   return (
-    <span className="inline-flex items-center gap-2 text-sm text-slate-500" role="status">
+    <span className="inline-flex items-center gap-2 text-sm text-zinc-500" role="status">
       <Radio className={cn('size-4', status === 'live' ? 'animate-pulse text-emerald-500' : 'text-amber-500')} aria-hidden />
       {label}
     </span>

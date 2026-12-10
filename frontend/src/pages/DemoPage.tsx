@@ -42,7 +42,7 @@ export function DemoPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-semibold tracking-tight">Live demo</h1>
-      <p className="mt-2 max-w-3xl text-slate-600 dark:text-slate-400">
+      <p className="mt-2 max-w-3xl text-zinc-600 dark:text-zinc-400">
         Each scenario sends real requests through the real gateway pipeline. The demo uses simulated providers, so it
         never spends API quota, and the latencies you see are measured, not scripted.
       </p>
@@ -60,12 +60,12 @@ export function DemoPage() {
             className={`cursor-pointer rounded-xl border p-5 text-left transition-colors ${
               active === id
                 ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-900/30'
-                : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
+                : 'border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900'
             }`}
           >
             <Icon className="size-5 text-brand-600 dark:text-brand-400" aria-hidden />
             <p className="mt-3 font-semibold">{title}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{body}</p>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{body}</p>
           </button>
         ))}
       </div>
@@ -116,24 +116,24 @@ function StepCard({ index, step, scenario }: { index: number; step: DemoStep; sc
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-medium">
-          <span className="mr-2 text-slate-400">{index}.</span>
+          <span className="mr-2 text-zinc-400">{index}.</span>
           {step.label}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {scenario === 'cache' ? <CacheBadge outcome={step.cacheOutcome} /> : step.attempts.map((a, i) => <AttemptBadge key={i} attempt={a} />)}
-          <span className={`text-sm tabular-nums font-semibold ${fromCache ? 'text-emerald-600' : 'text-slate-600 dark:text-slate-300'}`}>
+          <span className={`text-sm tabular-nums font-semibold ${fromCache ? 'text-emerald-600' : 'text-zinc-600 dark:text-zinc-300'}`}>
             {ms(step.latencyMs)}
           </span>
         </div>
       </div>
-      <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 font-mono text-sm dark:bg-slate-950">“{step.prompt}”</p>
+      <p className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 font-mono text-sm dark:bg-zinc-950">“{step.prompt}”</p>
       {scenario === 'cache' && step.similarity != null && step.cacheOutcome !== 'exact' && (
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-zinc-500">
           Closest cached prompt: <span className="font-mono">“{step.comparedWith ?? '—'}”</span> · similarity{' '}
           <span className="font-semibold tabular-nums">{step.similarity.toFixed(3)}</span>
         </p>
       )}
-      {step.note && <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{step.note}</p>}
+      {step.note && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{step.note}</p>}
     </Card>
   )
 }
@@ -141,7 +141,7 @@ function StepCard({ index, step, scenario }: { index: number; step: DemoStep; sc
 function Panel({ title, children, tone }: { title: string; children: ReactNode; tone: 'warn' | 'ok' }) {
   return (
     <div className={`rounded-xl border p-4 ${tone === 'warn' ? 'border-violet-200 bg-violet-50/60 dark:border-violet-900 dark:bg-violet-950/40' : 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/40'}`}>
-      <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</p>
+      <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</p>
       <div className="mt-2 font-mono text-sm leading-relaxed break-words">{children}</div>
     </div>
   )

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router'
 import { router } from './router'
 import { ApiError } from './lib/api'
+import { ToastProvider } from './components/ui/toast'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -26,7 +27,9 @@ document.documentElement.classList.toggle(
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 )
