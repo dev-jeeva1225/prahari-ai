@@ -1,0 +1,265 @@
+# Prahari AI
+
+**Prahari AI: the guard between your app and the LLM.**
+
+An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-data leaks, and survives provider outages. Teams change one line, the base URL, and every LLM call is protected.
+
+> **Live demo:** `https://<your-app>.vercel.app` *(TODO: add after deployment)*
+> **Demo video:** *(TODO: add 2-minute recording)*
+
+---
+
+## The problem
+
+Every company that ships GenAI features meets the same three problems:
+
+- **Cost.** Support bots and copilots answer the same questions again and again. Each repeat is a paid LLM call, and no team has a spend limit.
+- **Privacy.** Users paste Aadhaar, PAN, phone numbers and UPI IDs into prompts. Those prompts go to a third-party model provider.
+- **Reliability.** When the provider returns 503s or rate limits, the AI feature goes down with it.
+
+Each team usually patches these inside its own service. Prahari solves them once, at the gateway.
+
+## 30-second tour of the live demo
+
+The demo page runs three scripted scenarios. Each one sends real requests through the real pipeline. It uses simulated providers, so it never spends API quota, but every latency shown is measured.
+
+| Scenario | What you see |
+|---|---|
+| **Cache** | Ask a question (provider, about 700 ms). Ask again (exact cache hit, about 10 ms). Reword it (semantic hit). Then send "transfer ₹500 to Ravi" followed by "transfer ₹5000 to Ravi": similarity is 0.996, and the **entity guard refuses the hit** because the amount differs. |
+| **PII** | A message with Aadhaar, PAN, phone and UPI ID. Side by side: what the provider received (`[AADHAAR_1]`, `[PAN_1]` ...) and what the user got back (real values restored). |
+| **Outage** | The primary provider fails for this run only. The first requests fall back to the secondary provider. After 5 failures the circuit breaker opens, and the failing provider is skipped without a network call. All 6 requests succeed. |
+
+The read-only dashboard then shows those requests: cost, savings, cache outcome, redactions, and a per-stage timing breakdown for each request.
+
+## One-line integration
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://<your-prahari-host>/v1",  # the only change
+    api_key="pk_live_...",                      # a Prahari key
+)
+
+reply = client.chat.completions.create(
+    model="prahari/fast",
+    messages=[{"role": "user", "content": "How do I reset my password?"}],
+)
+```
+
+Streaming, usage reporting and the error format are unchanged, so existing SDK retry logic keeps working. Every response carries headers that explain what the gateway did:
+
+| Header | Meaning |
+|---|---|
+| `x-prahari-request-id` | ID to find the request in the dashboard |
+| `x-prahari-cache` | `miss`, `exact`, `semantic`, `guard_blocked` or `bypass` |
+| `x-prahari-cache-similarity` | Similarity of the cache match or best candidate |
+| `x-prahari-provider` | Provider that answered (`cache` on a hit) |
+| `x-prahari-redactions` | Number of personal-data values masked |
+| `x-prahari-cost-inr` | Cost of the call in INR, at list price (non-streaming only) |
+| `x-prahari-fallbacks` | Number of failed or skipped provider attempts before success |
+
+Callers can make behaviour stricter per request, never looser: `x-prahari-cache-control: no-store` and `x-prahari-pii-mode: redact|block`.
+
+## Features
+
+**Cost**
+- Exact cache on a canonical hash of the request.
+- Semantic cache on pgvector, with an **entity guard**: a hit needs similar wording *and* identical numbers, amounts, dates, IDs, names and negations.
+- Per-key daily and monthly budgets in INR, with reserve-then-settle accounting that cannot overspend under concurrency.
+- Per-key token-bucket rate limits (requests per minute and tokens per minute).
+- Cost and savings per request, estimated at list price.
+
+**Privacy**
+- Detects Aadhaar (Verhoeff checksum), PAN (holder-type check), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails.
+- Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
+- Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
+- The cache and the logs store only redacted text, and prompt/response text only when the policy allows it.
+
+**Reliability**
+- Model aliases (`prahari/fast`, `prahari/smart`) map to ordered provider chains.
+- Fallback on retryable errors only (timeouts, 429, 5xx, connection failures); 4xx errors return at once.
+- One circuit breaker per provider (Resilience4j).
+- Streaming fallback before the first token; after that, errors are reported in-stream.
+
+**Observability and operations**
+- Request log with stage timings, attempts, tokens, cost, cache outcome and redaction counts.
+- Prometheus metrics, health and readiness probes, graceful shutdown.
+- Dashboard: overview, live request feed (SSE), request explorer with a stage waterfall, API keys and budgets, policies, playground.
+- Audit log of every admin change.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    A[App using OpenAI SDK]
+    R[Visitor browser]
+  end
+  subgraph Vercel
+    FE[React SPA<br/>dashboard + demo]
+  end
+  subgraph Render
+    GW[Prahari gateway<br/>Spring Boot, Java 21]
+  end
+  DB[(PostgreSQL + pgvector<br/>Neon)]
+  P1[Gemini API]
+  P2[Groq API]
+  SIM[Simulated providers<br/>in-process]
+
+  R --> FE
+  FE -- "/api/* rewrite (same origin)" --> GW
+  A -- "/v1/*" --> GW
+  GW --> DB
+  GW --> P1
+  GW --> P2
+  GW --> SIM
+```
+
+Every chat completion runs the same ordered pipeline:
+
+```mermaid
+flowchart LR
+  A[Authenticate key] --> B[Validate] --> C[Rate limit] --> D[Redact PII]
+  D --> E{Exact cache}
+  E -- hit --> J[Restore PII]
+  E -- miss --> F{Semantic cache<br/>+ entity guard}
+  F -- hit --> J
+  F -- miss --> G[Reserve budget] --> H[Route + fallback<br/>circuit breakers] --> I[Settle budget<br/>store in cache] --> J
+  J --> K[Response + headers]
+  K -.async.-> L[Request log, metrics, live event]
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/adr](docs/adr) for the decisions behind it.
+
+## Measured results
+
+> TODO: fill in from the eval reports and load test. Do not publish estimates.
+
+| What | Result | How it was measured |
+|---|---|---|
+| Semantic cache false-hit rate, **without** entity guard | TODO | `evals/` labelled prompt pairs |
+| Semantic cache false-hit rate, **with** entity guard | TODO | same dataset |
+| Semantic cache hit rate on true paraphrases | TODO | same dataset |
+| PII precision / recall (per type) | TODO | `evals/` synthetic PII set |
+| Throughput (simulated provider) | TODO req/s | k6, `loadtest/` |
+| Gateway overhead p95 (cache miss) | TODO ms | k6 vs provider latency |
+| Cache hit latency p95 | TODO ms | k6 |
+| Automated tests / line coverage of core packages | TODO / TODO% | `./mvnw verify`, JaCoCo |
+
+## Quickstart (local)
+
+Requirements: Java 21, Node 20+, Docker.
+
+```bash
+# 1. Database (PostgreSQL 16 + pgvector)
+docker compose -f deploy/docker-compose.yml up -d postgres
+
+# 2. Embedding model for the semantic cache (~90 MB, checksum-verified)
+./scripts/fetch-embedding-model.sh
+
+# 3. Backend on :8080. The demo API key is printed once in the log.
+cd backend
+PRAHARI_PRINT_DEV_KEY=true \
+PRAHARI_ADMIN_EMAIL=admin@prahari.local PRAHARI_ADMIN_PASSWORD=change-me-please \
+./mvnw spring-boot:run
+
+# 4. Frontend on :5173 (proxies /api and /v1 to :8080)
+cd ../frontend
+npm install
+npm run dev
+```
+
+Call the gateway:
+
+```bash
+curl -s http://localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer pk_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{"model":"prahari/fast","messages":[{"role":"user","content":"My Aadhaar is 2345 6789 0124. How do I update KYC?"}]}' \
+  -D - 
+```
+
+Run it twice: the second response has `x-prahari-cache: exact`.
+
+To run the whole stack in containers instead, see the profiles described at the top of `deploy/docker-compose.yml` (`--profile app`, optional `--profile observability`).
+
+## Configuration
+
+All settings are environment variables (see `backend/src/main/resources/application.yml`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/prahari` | PostgreSQL (needs the `vector` extension) |
+| `SPRING_DATASOURCE_USERNAME` / `_PASSWORD` | `prahari` / `prahari` | Database credentials |
+| `DB_POOL_SIZE` | `10` | Hikari pool size |
+| `PORT` | `8080` | HTTP port |
+| `LOG_FORMAT` | *(plain)* | Set to `ecs` or `logstash` for JSON logs |
+| `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes. **Set in production.** |
+| `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes. **Set in production.** |
+| `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS |
+| `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
+| `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
+| `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |
+| `PRAHARI_EMBEDDING_CACHE_DIR` | temp dir | Cache directory if the model must be downloaded |
+| `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint |
+| `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
+| `PRAHARI_DEMO_REAL_CALLS_PER_DAY` | `50` | Global daily cap on real-provider calls from the public playground |
+| `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password ≥ 12 chars) |
+| `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
+
+Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default both aliases use the simulated providers; add `gemini` or `groq` targets once their keys are configured.
+
+## Project structure
+
+```
+prahari-ai/
+├── backend/            Spring Boot gateway (Java 21, Maven wrapper)
+│   └── src/main/java/ai/prahari/
+│       ├── gateway/        /v1 controller, pipeline (GatewayService), SSE writer
+│       ├── provider/       adapters, simulated provider, routing + circuit breakers
+│       ├── cache/          exact + semantic cache, entity fingerprint
+│       ├── pii/            detectors, checksums, redaction, streaming restore
+│       ├── embedding/      local ONNX and hashing embeddings
+│       ├── ratelimit/      PostgreSQL token bucket
+│       ├── budget/         reserve/settle budgets, pricing
+│       ├── tenancy/        tenants, API keys, policies, bootstrap
+│       ├── admin/          dashboard API, auth, audit
+│       ├── demo/           live demo scenarios and playground
+│       └── observability/  request log writer, live events, maintenance jobs
+├── frontend/           React 19 + TypeScript + Vite + Tailwind
+├── deploy/             docker-compose and deployment config
+├── scripts/            helper scripts (embedding model fetch)
+└── docs/               plan, architecture, ADRs, interview guide
+```
+
+## Tech stack
+
+- **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, Spring AI Transformers (ONNX), Micrometer + Prometheus, springdoc-openapi.
+- **Data:** PostgreSQL 16 + pgvector (HNSW index).
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Zod, Recharts.
+- **Testing:** JUnit 5, AssertJ, Testcontainers, WireMock, jqwik, ArchUnit, Vitest, Testing Library.
+
+## Deployment (zero cost)
+
+| Part | Service | Free-tier caveat |
+|---|---|---|
+| Frontend | Vercel | `/api/*` and `/v1/*` are rewritten to the backend, so the browser sees one origin |
+| Backend | Render (Docker) | Sleeps after 15 minutes idle; the first request takes about a minute. The UI shows a "waking up" banner. 512 MB RAM. |
+| Database | Neon PostgreSQL | 1 GB storage and limited compute hours; scales to zero when idle. Maintenance jobs keep data small. |
+| LLMs | Simulated by default; Gemini and Groq free tiers optional | Free quotas are small and change often. The public playground caps real calls per day. |
+
+## Roadmap and non-goals
+
+Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes deployment, billing, multimodal requests, caching of tool-call responses, OpenTelemetry tracing, PostgreSQL row-level security. See [docs/PLAN.md](docs/PLAN.md).
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture decision records](docs/adr)
+- [Product and engineering plan](docs/PLAN.md)
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,86 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
+import { PoliciesPage } from '@/pages/app/PoliciesPage'
+
+const policy = {
+  id: 'p1', tenantId: 't1', name: 'default', piiMode: 'REDACT',
+  piiTypes: ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE'],
+  cacheEnabled: true, semanticCacheEnabled: true, similarityThreshold: 0.9, cacheTtlSeconds: 86400,
+  allowedModels: [], rpmLimit: 120, tpmLimit: 200000, storeContent: true,
+}
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function setup(canWrite: boolean) {
+  const calls: { url: string; method: string; body?: string }[] = []
+  document.cookie = 'XSRF-TOKEN=test-token'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString()
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: init?.body as string | undefined })
+      if (url.endsWith('/auth/me')) {
+        return json(200, { userId: 'u', tenantId: 't1', email: 'a@b.c', role: canWrite ? 'ADMIN' : 'VIEWER', canWrite })
+      }
+      if (url.endsWith('/api/v1/policies') && method === 'GET') return json(200, [policy])
+      if (url.endsWith('/api/v1/policies/p1') && method === 'PUT') return json(200, { ...policy, ...JSON.parse(init!.body as string) })
+      if (url.endsWith('/api/v1/audit-events')) {
+        return json(200, [{ id: 'a1', actorUserId: 'u', action: 'key.created', targetType: 'api_key', targetId: 'k1', details: '{"name":"x"}', createdAt: new Date().toISOString() }])
+      }
+      if (url.endsWith('/api/v1/demo/models')) return json(200, [{ id: 'prahari/fast', real: false }])
+      if (url.endsWith('/api/v1/cache') && method === 'DELETE') return json(200, { purged: 7 })
+      return json(404, {})
+    }),
+  )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PoliciesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { calls }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('PoliciesPage', () => {
+  it('summarises policies and shows the audit trail', async () => {
+    setup(false)
+    expect(await screen.findByText('default')).toBeInTheDocument()
+    expect(screen.getByText('Exact + semantic')).toBeInTheDocument()
+    expect(await screen.findByText('key.created')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+
+  it('edits a policy and sends the full policy body', async () => {
+    const { calls } = setup(true)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('radio', { name: /block/i }))
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Email' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save policy' }))
+
+    const put = calls.find((c) => c.method === 'PUT')
+    const body = JSON.parse(put!.body!)
+    expect(body.piiMode).toBe('BLOCK')
+    expect(body.piiTypes).not.toContain('EMAIL')
+    expect(body).not.toHaveProperty('id')
+    expect(body).not.toHaveProperty('tenantId')
+    expect(body.rpmLimit).toBe(120)
+  })
+
+  it('purges the cache after confirmation', async () => {
+    setup(true)
+    await userEvent.click(await screen.findByRole('button', { name: /purge cache/i }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: /purge cache/i }))
+    expect(await screen.findByText(/purged 7 cache entries/i)).toBeInTheDocument()
+  })
+})

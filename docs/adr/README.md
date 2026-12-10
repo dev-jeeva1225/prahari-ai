@@ -1,0 +1,16 @@
+# Architecture Decision Records
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-spring-mvc-with-virtual-threads.md) | Spring MVC on virtual threads instead of WebFlux |
+| [0002](0002-thin-provider-adapters.md) | Thin provider adapters instead of a framework on the proxy path |
+| [0003](0003-redact-before-cache.md) | Redact personal data before the cache |
+| [0004](0004-entity-guarded-semantic-cache.md) | Entity-guarded semantic cache |
+| [0005](0005-reserve-then-settle-budgets.md) | Reserve-then-settle budgets with conditional updates |
+| [0006](0006-postgres-token-bucket.md) | Rate limiting with a PostgreSQL token bucket |
+| [0007](0007-fallback-before-first-byte.md) | Fall back to another provider only before the first byte |
+| [0008](0008-local-onnx-embeddings.md) | Local ONNX embeddings by default |
+| [0009](0009-hmac-api-keys.md) | HMAC-hashed API keys with prefix lookup and a short principal cache |
+| [0010](0010-single-origin-cookie-auth.md) | Single origin via Vercel rewrites, cookie JWT and SPA CSRF |
+| [0011](0011-simulated-provider.md) | Simulated provider and request-scoped fault injection |
+| [0012](0012-async-batched-request-logging.md) | Asynchronous, batched request logging |
