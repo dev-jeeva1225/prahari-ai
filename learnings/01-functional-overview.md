@@ -516,8 +516,9 @@ Customer's browser ──> PaySetu server (/api/chat, holds the key) ──> Pra
 
 1. A customer types "How do I reset my UPI PIN?". The browser posts the conversation to
    PaySetu's own server at `/api/chat`. The Prahari key never reaches the browser.
-2. The server (`server/chat.ts`) validates the conversation (1 to 20 messages, last one from
-   the customer, each up to 2,000 characters) and adds PaySetu's system prompt.
+2. The server (`server/chat.ts`) validates the conversation (last message from the customer,
+   customer messages up to 2,000 characters), keeps only the latest 20 messages so long chats
+   keep working, and adds PaySetu's system prompt.
 3. It calls Prahari with the standard `openai` SDK: `temperature: 0.2` (low, so answers are
    consistent and cacheable), `max_tokens: 400`, model from `PRAHARI_MODEL` (default
    `prahari/smart`).

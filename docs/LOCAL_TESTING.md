@@ -193,6 +193,7 @@ Open http://localhost:5174 and keep **What Prahari did** visible. The cache is s
 | f | Ask a follow-up in the same chat | The conversation continues with context |
 | g | Click **Open in Prahari dashboard** on any message | The dashboard opens that exact request (signs you in first if needed) |
 | h | Toggle the chatbot's theme; narrow the window to phone width | Dark mode works; on mobile the panel opens as a sheet from the bottom |
+| i | Refresh the page (⌘R) | The chat and the side panel are still there. Close the tab and open the chatbot again: the chat is gone (it lives in `sessionStorage`) |
 
 The panel counters (**Messages**, **Cached**, **Masked**, **AI cost**) rise as you chat.
 
@@ -200,9 +201,9 @@ The panel counters (**Messages**, **Cached**, **Masked**, **AI cost**) rise as y
 
 | # | Do | Expected |
 |---|---|---|
-| 1 | Put the dashboard **Overview** next to the chatbot; send a chatbot message | The **Live** feed shows the request within a second, with its cache badge; stat tiles and charts update on refresh |
+| 1 | Put the dashboard **Overview** next to the chatbot; send a chatbot message | The **Live** feed shows the request within a second, with its cache badge; stat tiles and charts update by themselves within about 5 seconds |
 | 2 | Switch the time range (Last hour / 24 hours / 7 days) | Tiles and charts follow the range |
-| 3 | **Requests**: filter cache = `exact`, then status, then model; **Clear filters** | The table follows each filter; rows are clickable; **Load more** appears when there are many |
+| 3 | **Requests**: filter cache = `exact`, then status, then model; **Clear filters**. Then send a chatbot message with the page open | The table follows each filter; rows are clickable; **Load more** appears when there are many. New requests appear within about 5 seconds without a reload |
 | 4 | Open the **Personal details** request | Header with request id (**Copy ID**), status and cache badges; stage bars show where time went (PII redaction, cache lookup, provider call…); provider attempts timeline |
 | 5 | Look at **Content** on that request | "Content storage disabled by policy." The local admin shares the demo tenant, whose `default` policy does not store content |
 | 6 | **Policies** → **Edit** `default` → turn on **Store redacted prompts and responses in the request log** → save. Send **Personal details** again in a new chatbot chat and open that request | **Content** now shows the prompt with highlighted `[AADHAAR_1]` / `[PAN_1]` chips: only redacted text is ever stored |
@@ -299,7 +300,7 @@ Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:
 | 2 | Live demo: cache guard, PII, outage, demo rate limit | ☐ |
 | 3 | Demo viewer read-only, login lockout, admin login | ☐ |
 | 4 | Create key, shown once | ☐ |
-| 5 | Chatbot: miss, exact, semantic, PII restore, guard refusal, dashboard link, mobile | ☐ |
+| 5 | Chatbot: miss, exact, semantic, PII restore, guard refusal, dashboard link, mobile, refresh keeps chat | ☐ |
 | 6 | Live feed, filters, request detail, redacted content storage | ☐ |
 | 7 | Playground: provider view vs user view, bypass cache | ☐ |
 | 8 | BLOCK, ALLOW (no cache, masked storage), purge, audit trail | ☐ |
