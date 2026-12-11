@@ -171,6 +171,41 @@ describe('App', () => {
     expect(within(panel).getByRole('article', { name: 'Answer 1' })).toBeInTheDocument()
   })
 
+  it('keeps previous chats in the Chats list and reopens them with their panel', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'First answer.', meta }))
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'Second answer.', meta })),
+    )
+    render(<App />)
+    const box = screen.getByLabelText('Your message')
+    await userEvent.type(box, 'first chat{Enter}')
+    await screen.findByText('First answer.')
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await userEvent.type(box, 'second chat{Enter}')
+    await screen.findByText('Second answer.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous chats (1)' }))
+    const list = screen.getByRole('dialog', { name: 'Previous chats' })
+    expect(within(list).getByText('first chat')).toBeInTheDocument()
+    expect(within(list).queryByText('second chat')).not.toBeInTheDocument()
+    await userEvent.click(within(list).getByText('first chat'))
+
+    expect(screen.getByText('First answer.')).toBeInTheDocument()
+    expect(screen.queryByText('Second answer.')).not.toBeInTheDocument()
+    const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
+    expect(within(panel).getByText('“first chat”')).toBeInTheDocument()
+    // The chat that was open moved into the list, and the list survives a refresh.
+    expect(JSON.parse(sessionStorage.getItem('paysetu-past-chats-v1')!)[0].messages[0].content).toBe('second chat')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous chats (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete chat: second chat' }))
+    expect(screen.getByRole('button', { name: 'Previous chats (0)' })).toBeInTheDocument()
+    expect(sessionStorage.getItem('paysetu-past-chats-v1')).toBeNull()
+  })
+
   it('drops panel cards whose answer is not in the restored chat', () => {
     sessionStorage.setItem('paysetu-chat-v1', JSON.stringify({ messages: [], entries: [{ id: 7, question: 'old', meta, error: null }] }))
     render(<App />)

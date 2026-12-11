@@ -15,7 +15,8 @@ import {
 } from 'lucide-react'
 import { recentHistory } from '../shared/history.ts'
 import type { ChatResponse } from '../shared/types.ts'
-import { loadChat, nextIdAfter, saveChat, type UiMessage } from './chatStorage.ts'
+import { archiveChat, loadChat, loadPastChats, newChatId, nextIdAfter, saveChat, savePastChats, type PastChat, type UiMessage } from './chatStorage.ts'
+import { ChatHistory } from './ChatHistory.tsx'
 import { Inspector, MetaStrip, type InspectorEntry, type PanelView } from './Inspector.tsx'
 import { PaySetuMark } from './Brand.tsx'
 import { cn } from './cn.ts'
@@ -97,9 +98,12 @@ async function readReply(res: Response): Promise<ChatResponse> {
 export function App() {
   const [saved] = useState(() => {
     const chat = loadChat()
-    nextId = Math.max(nextId, nextIdAfter(chat))
-    return chat
+    const past = loadPastChats()
+    nextId = Math.max(nextId, nextIdAfter(chat, ...past))
+    return { ...chat, id: chat.id ?? newChatId(), past }
   })
+  const [chatId, setChatId] = useState(saved.id)
+  const [pastChats, setPastChats] = useState<PastChat[]>(saved.past)
   const [messages, setMessages] = useState<UiMessage[]>(saved.messages)
   const [entries, setEntries] = useState<InspectorEntry[]>(saved.entries)
   const [input, setInput] = useState('')
@@ -121,7 +125,8 @@ export function App() {
     else list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [messages, pending])
 
-  useEffect(() => saveChat({ messages, entries }), [messages, entries])
+  useEffect(() => saveChat({ id: chatId, messages, entries }), [chatId, messages, entries])
+  useEffect(() => savePastChats(pastChats), [pastChats])
 
   // Autosize the composer up to ~6 lines.
   useLayoutEffect(() => {
@@ -143,7 +148,10 @@ export function App() {
     // Earlier error bubbles are UI only; they are not part of the conversation.
     // Only the latest turns are sent, so long chats keep working.
     const history = recentHistory([...earlier.filter((m) => !m.error), userMessage])
-    if (fresh) setEntries([])
+    if (fresh) {
+      archiveCurrent()
+      setEntries([])
+    }
     setSelectedId(null)
     setMessages([...earlier, userMessage])
     setInput('')
@@ -186,14 +194,34 @@ export function App() {
     }
   }
 
+  /** Keeps the open chat in the Chats list and gives the next one a new id. */
+  function archiveCurrent() {
+    setPastChats((past) => archiveChat(past, { id: chatId, messages, entries }))
+    setChatId(newChatId())
+  }
+
   /** A new chat starts clean everywhere: the conversation and the panel that explains it. */
   function newChat() {
+    archiveCurrent()
     setMessages([])
     setEntries([])
     setSelectedId(null)
     setPanelView('answer')
     setInput('')
     inputRef.current?.focus()
+  }
+
+  /** Swaps a previous chat in; the open chat goes to the top of the list. */
+  function openPast(id: string) {
+    const chat = pastChats.find((c) => c.id === id)
+    if (!chat || pending) return
+    setPastChats((past) => archiveChat(past, { id: chatId, messages, entries }).filter((c) => c.id !== id))
+    setChatId(chat.id)
+    setMessages(chat.messages)
+    setEntries(chat.entries)
+    setSelectedId(null)
+    setPanelView('answer')
+    setInput('')
   }
 
   /** Opens the panel card for one answer (from the chip under it). */
@@ -233,6 +261,12 @@ export function App() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <ChatHistory
+              chats={pastChats}
+              onOpen={openPast}
+              onDelete={(id) => setPastChats((past) => past.filter((c) => c.id !== id))}
+              onClear={() => setPastChats([])}
+            />
             <HeaderButton onClick={newChat} label="New chat" title="Start a new conversation" disabled={pending || (messages.length === 0 && entries.length === 0)}>
               <RotateCcw className="size-4" aria-hidden />
               <span className="hidden sm:inline">New chat</span>

@@ -35,7 +35,7 @@ You need the Prahari backend running (see the main README) and a Prahari API key
 
 The cache works across customers on the **first message** of a conversation, which is where most repeated support questions are. Follow-up messages carry the conversation history, so they are only reused for an identical conversation.
 
-The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation and the panel. The demo questions shown during a conversation open a new chat, because Prahari caches whole conversations and a repeat only matches without the earlier turns. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
+The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation and the panel. The chat it replaces goes to **Chats** in the header, which keeps the last 10 chats of the tab (also in `sessionStorage`); opening one brings back its panel too. The demo questions shown during a conversation open a new chat, because Prahari caches whole conversations and a repeat only matches without the earlier turns. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
 
 ## Deploy (Vercel, free)
 

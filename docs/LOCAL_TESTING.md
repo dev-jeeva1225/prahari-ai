@@ -181,7 +181,7 @@ Paste the key after `PRAHARI_API_KEY=` in `.env.local`, save, then:
 npm run dev
 ```
 
-Open http://localhost:5174 and keep **What Prahari did** visible. Prahari caches whole conversations, so a repeat only matches in a fresh chat: click **New chat** between steps when told to. The demo chips above the message box ("Try in a new chat") do this for you. **New chat** clears both the conversation and the panel. Each answer has a `#n` chip; clicking it opens that answer in the panel. The panel's **This answer** tab shows one answer at a time (**Older** / **Newer** to step through), and **All answers** lists the whole chat on one line per answer.
+Open http://localhost:5174 and keep **What Prahari did** visible. Prahari caches whole conversations, so a repeat only matches in a fresh chat: click **New chat** between steps when told to. The demo chips above the message box ("Try in a new chat") do this for you. **New chat** clears both the conversation and the panel. Each answer has a `#n` chip; clicking it opens that answer in the panel. The panel's **This answer** tab shows one answer at a time (**Older** / **Newer** to step through), and **All answers** lists the whole chat on one line per answer. **Chats** in the header lists the last 10 previous chats of this tab; opening one swaps it with the open chat.
 
 | # | Do | Expected in the reply and the side panel |
 |---|---|---|
