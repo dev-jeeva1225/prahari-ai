@@ -167,7 +167,7 @@ or the wait time. Bucket keys used in the code:
 | `LiveEvent` | Content-free projection of a log entry: no prompt, no response, no key ID or prefix. |
 | `LiveEvents` | Per-tenant SSE fan-out (section 4.9). |
 | `TooManySubscribersException` | `ResponseStatusException` with 429. |
-| `MaintenanceJobs` | Every 15 min (first after 2 min): delete expired cache rows, rate-limit buckets idle for a day, request logs older than `prahari.request-log-retention-days` (default 30), and demo-tenant logs older than `prahari.demo.retention-days` (7). Hourly (`0 0 * * * *`): reset the demo key's `spent_inr` to 0. |
+| `MaintenanceJobs` | Every 15 min (first after 2 min): delete expired cache rows, rate-limit buckets idle for a day, request logs older than `prahari.request-log-retention-days` (default 30), and demo-tenant logs older than `prahari.demo.retention-days` (7). Also deletes `audit_events` older than `prahari.audit-retention-days` (default 180). Hourly (`0 0 * * * *`): reset the demo key's `spent_inr` to 0. |
 
 ### 2.10 `admin` and `admin.auth`
 
@@ -1317,7 +1317,7 @@ Indexes: `uq_cache_exact` UNIQUE (`tenant_id`, `exact_hash`) (V5), `idx_cache_sc
 | `stage_timings` | JSONB | `{"auth": 0.02, "provider": 698.8, ...}` |
 | `latency_ms` | INTEGER | |
 | `streamed` | BOOLEAN | |
-| `prompt_redacted`, `response_redacted` | TEXT | only with `store_content` |
+| `prompt_redacted`, `response_redacted` | TEXT | only with `store_content`; masked first, then cut to 8,000 characters plus `[truncated]` (`GatewayService.truncateForStorage`) |
 | `created_at` | TIMESTAMPTZ | index `idx_request_logs_tenant_created` (`tenant_id`, `created_at DESC`, `id DESC`) for keyset paging |
 
 ### `audit_events`
@@ -1475,6 +1475,7 @@ Almost all in `backend/src/main/resources/application.yml` (the log-retention de
 | `prahari.routes` | see below | Alias chains |
 | `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` (`PRAHARI_DEMO_ENABLED`, `PRAHARI_DEMO_REAL_CALLS_PER_DAY`) | true / 50 / 7 | Demo |
 | `prahari.request-log-retention-days` (`PRAHARI_REQUEST_LOG_RETENTION_DAYS`) | 30 | Log retention |
+| `prahari.audit-retention-days` (`PRAHARI_AUDIT_RETENTION_DAYS`) | 180 | Audit-event retention |
 | `prahari.bootstrap.admin-email/admin-password/print-dev-key` (`PRAHARI_ADMIN_EMAIL`, `PRAHARI_ADMIN_PASSWORD`, `PRAHARI_PRINT_DEV_KEY`) | empty / empty / false | Owner account and dev key printing |
 
 Default routes:
@@ -1624,6 +1625,8 @@ Files: `examples/paysetu-support/server/chat.ts` (logic), `api/chat.ts` (Vercel 
 
 ```text
 POST /api/chat (api/chat.ts):
+    visitor (x-real-ip) over 8 messages/minute or 60/day → 429 visitor_rate_limited, Retry-After
+        (server/visitorLimit.ts; counts in the warm instance's memory, not global)
     body text > 64 Ki characters (JavaScript `length`, UTF-16 units) → 413 too_large
     invalid JSON → 400
     result = handleChat(body, process.env); respond with cache-control: no-store
@@ -1631,7 +1634,8 @@ POST /api/chat (api/chat.ts):
 handleChat(input, env, fetchImpl?):
     parse with ChatRequestSchema:
         messages: 1..60 of {role: user|assistant, content: trimmed 1..4000 chars}, last role = user,
-        customer messages ≤ 2000 chars; then keep the latest 20, starting with a customer message
+        customer messages ≤ 2000 chars; then keep the latest 20 messages and at most 12,000
+        characters, starting with a customer message (shared/history.ts)
         invalid → 400 invalid_request
     missing PRAHARI_BASE_URL or PRAHARI_API_KEY → 500 not_configured
     client = new OpenAI({ baseURL: PRAHARI_BASE_URL, apiKey: PRAHARI_API_KEY, timeout: 55 s, maxRetries: 0 })

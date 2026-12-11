@@ -48,6 +48,7 @@ class LiveEventsIntegrationTest extends IntegrationTestBase {
             HttpResponse<Stream<String>> first = openStream().get(10, TimeUnit.SECONDS);
             open.add(first);
             assertThat(first.statusCode()).isEqualTo(200);
+            assertThat(first.headers().firstValue("x-accel-buffering")).hasValue("no");
             Iterator<String> lines = first.body().iterator();
             assertThat(lines.next()).isEqualTo("event:ready");
 

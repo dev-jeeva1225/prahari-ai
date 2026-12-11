@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -194,7 +196,10 @@ public class RequestsController {
     }
 
     @GetMapping(path = "/events/stream", produces = "text/event-stream")
-    public SseEmitter events(@AuthenticationPrincipal AdminPrincipal me) {
+    public SseEmitter events(@AuthenticationPrincipal AdminPrincipal me, HttpServletResponse response) {
+        // Proxies (nginx, the Vercel rewrite) must pass each event through at once, not buffer the stream.
+        response.setHeader("X-Accel-Buffering", "no");
+        response.setHeader("Cache-Control", "no-cache");
         return liveEvents.subscribe(me.tenantId());
     }
 

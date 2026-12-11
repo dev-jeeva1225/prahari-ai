@@ -119,12 +119,21 @@ public class TenantBootstrap implements ApplicationRunner {
         if (existingHash.isEmpty()) {
             jdbc.sql("INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES (?, ?, ?, ?, 'OWNER')")
                     .params(Ids.newId(), tenantId, normalized, passwords.encode(password)).update();
-            log.info("Created admin user {}", email);
+            log.info("Created admin user {}", maskEmail(normalized));
         } else if (!passwords.matches(password, existingHash.get())) {
             // A new password revokes every session signed in with the old one.
             jdbc.sql("UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = now() WHERE email = ?")
                     .params(passwords.encode(password), normalized).update();
             log.info("Updated the admin password and signed out existing sessions");
         }
+    }
+
+    /** {@code owner@example.com} becomes {@code o***@example.com}: enough to recognise, not to harvest from logs. */
+    static String maskEmail(String email) {
+        int at = email.indexOf('@');
+        if (at <= 0) {
+            return "***";
+        }
+        return email.charAt(0) + "***" + email.substring(at);
     }
 }
