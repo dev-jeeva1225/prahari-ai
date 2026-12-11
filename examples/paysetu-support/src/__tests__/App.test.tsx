@@ -90,6 +90,13 @@ describe('App', () => {
     expect(screen.queryByText('hello')).not.toBeInTheDocument()
   })
 
+  it('explains a platform timeout page instead of blaming the connection', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response('An error occurred', { status: 504 })))
+    render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'hello{Enter}')
+    expect(await screen.findByText(/waking up/)).toBeInTheDocument()
+  })
+
   it('ignores a corrupt saved chat', () => {
     sessionStorage.setItem('paysetu-chat-v1', '{not json')
     render(<App />)

@@ -8,6 +8,7 @@
  */
 import OpenAI from 'openai'
 import { z } from 'zod'
+import { recentHistory } from '../shared/history.ts'
 import type { ChatResponse, GatewayMeta } from '../shared/types.ts'
 
 export type { ChatResponse, GatewayMeta }
@@ -19,17 +20,25 @@ export interface ChatEnv {
   PRAHARI_DASHBOARD_URL?: string
 }
 
+/** What a customer can type in one message. Assistant replies may be longer. */
+const MAX_QUESTION_CHARS = 2000
+const MAX_REPLY_CHARS = 4000
+
 export const ChatRequestSchema = z.object({
   messages: z
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(2000),
+        content: z.string().trim().min(1).max(MAX_REPLY_CHARS),
       }),
     )
     .min(1)
-    .max(20)
-    .refine((m) => m.at(-1)?.role === 'user', 'The last message must come from the customer.'),
+    // A hard cap against abuse. The browser sends at most MAX_HISTORY; older turns are trimmed below.
+    .max(60)
+    .refine((m) => m.at(-1)?.role === 'user', 'The last message must come from the customer.')
+    .refine((m) => m.every((x) => x.role === 'assistant' || x.content.length <= MAX_QUESTION_CHARS), 'Message too long.')
+    // Long chats keep working: only the latest turns go to the AI.
+    .transform((m) => recentHistory(m)),
 })
 
 export interface HandlerResult {
@@ -47,7 +56,10 @@ Facts you can rely on:
 - Support never asks for a full card number, CVV, UPI PIN or OTP.
 If a question needs account access, ask the customer to raise a ticket in the app.`
 
-const TIMEOUT_MS = 30_000
+// One attempt with a long timeout: a sleeping Render backend takes about a minute to wake, and
+// a retry would only start a second wait. Stays below the function's maxDuration of 60 s.
+const TIMEOUT_MS = 55_000
+const WAKING_UP = 'Our assistant is waking up. Please try again in a minute.'
 
 export function parseMeta(headers: Headers, latencyMs: number, env: ChatEnv): GatewayMeta {
   const num = (name: string) => {
@@ -108,7 +120,7 @@ export async function handleChat(
     baseURL: env.PRAHARI_BASE_URL,
     apiKey: env.PRAHARI_API_KEY,
     timeout: TIMEOUT_MS,
-    maxRetries: 1,
+    maxRetries: 0,
     ...(fetchImpl ? { fetch: fetchImpl } : {}),
   })
 
@@ -125,7 +137,17 @@ export async function handleChat(
     const reply = data.choices[0]?.message?.content?.trim() || 'Sorry, I could not find an answer to that.'
     return { status: 200, body: { ok: true, reply, meta: parseMeta(response.headers, Date.now() - started, env) } }
   } catch (err) {
+    if (err instanceof OpenAI.APIConnectionTimeoutError) {
+      console.error('prahari timeout: backend may be waking up')
+      return { status: 504, body: { ok: false, error: WAKING_UP, code: 'upstream_timeout', meta: null } }
+    }
     if (err instanceof OpenAI.APIError) {
+      // 502/503/504 without a Prahari request id came from the hosting proxy, not the gateway:
+      // the backend is starting.
+      if (err.status && err.status >= 502 && err.status <= 504 && !err.headers?.get('x-prahari-request-id')) {
+        console.error(`prahari unavailable status=${err.status}: backend may be waking up`)
+        return { status: 503, body: { ok: false, error: WAKING_UP, code: 'upstream_unavailable', meta: null } }
+      }
       const meta = err.headers ? parseMeta(err.headers, Date.now() - started, env) : null
       console.error(`prahari error status=${err.status} code=${err.code} request=${meta?.requestId}`)
       const status = err.status === 429 ? 429 : 502
