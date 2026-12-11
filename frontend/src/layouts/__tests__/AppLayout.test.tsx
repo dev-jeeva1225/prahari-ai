@@ -66,4 +66,11 @@ describe('AppLayout sign-in check', () => {
     expect(await screen.findByText('Dashboard home', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText('Login page')).not.toBeInTheDocument()
   })
+
+  it('links the logo to the landing page', async () => {
+    stubMe(() => json(me))
+    renderApp()
+    await screen.findByText('Dashboard home')
+    for (const link of screen.getAllByRole('link', { name: 'Prahari AI home' })) expect(link).toHaveAttribute('href', '/')
+  })
 })
