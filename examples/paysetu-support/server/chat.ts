@@ -8,7 +8,8 @@
  */
 import OpenAI from 'openai'
 import { z } from 'zod'
-import { recentHistory } from '../shared/history.ts'
+// .js, not .ts: Vercel compiles each function file to JavaScript and keeps import paths as written.
+import { recentHistory } from '../shared/history.js'
 import type { ChatResponse, GatewayMeta } from '../shared/types.ts'
 
 export type { ChatResponse, GatewayMeta }

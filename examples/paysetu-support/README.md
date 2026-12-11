@@ -47,7 +47,11 @@ The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), 
    - `PRAHARI_DASHBOARD_URL`: your Prahari dashboard URL (optional)
 3. Deploy. `api/chat.ts` becomes a Vercel Function.
 
-Abuse protection comes from Prahari itself: the key's per-minute rate limit and its ₹ budget cap what the public chatbot can spend.
+Abuse protection has three layers:
+
+- **Per visitor** (`server/visitorLimit.ts`): 8 messages a minute and 60 a day per IP address, counted in the function's memory. Vercel reuses warm instances, so this stops one busy client; it is not a global guarantee. For a hard per-IP limit, add a Vercel Firewall rate-limit rule on `/api/chat`.
+- **Per call** (`shared/history.ts`): at most 20 messages and 12,000 characters of conversation go to the AI, so one call has a bounded cost.
+- **Per key** (Prahari): the key's per-minute rate limit and its ₹ daily budget cap what the public chatbot can spend in total.
 
 ## Code map
 
