@@ -15,7 +15,10 @@ export function useMe() {
       }
     },
     staleTime: 5 * 60_000,
-    retry: false,
+    // A sleeping free-tier backend answers 5xx or not at all for about a minute. Keep trying for
+    // ~3 minutes instead of treating that as "signed out". 4xx (other than 401) fails at once.
+    retry: (failures, error) => !(error instanceof ApiError && error.status < 500) && failures < 14,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15_000),
   })
 }
 
