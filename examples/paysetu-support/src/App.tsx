@@ -16,7 +16,7 @@ import {
 import { recentHistory } from '../shared/history.ts'
 import type { ChatResponse } from '../shared/types.ts'
 import { loadChat, nextIdAfter, saveChat, type UiMessage } from './chatStorage.ts'
-import { Inspector, MetaStrip, type InspectorEntry } from './Inspector.tsx'
+import { Inspector, MetaStrip, type InspectorEntry, type PanelView } from './Inspector.tsx'
 import { PaySetuMark } from './Brand.tsx'
 import { cn } from './cn.ts'
 import { useTheme } from './theme.ts'
@@ -106,8 +106,9 @@ export function App() {
   const [pending, setPending] = useState(false)
   const [showInspector, setShowInspector] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
-  /** The inspector card to open: null = the newest, -1 = none. */
+  /** The answer shown in the panel: null = the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [panelView, setPanelView] = useState<PanelView>('answer')
   const { theme, toggle } = useTheme()
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -190,6 +191,7 @@ export function App() {
     setMessages([])
     setEntries([])
     setSelectedId(null)
+    setPanelView('answer')
     setInput('')
     inputRef.current?.focus()
   }
@@ -197,6 +199,7 @@ export function App() {
   /** Opens the panel card for one answer (from the chip under it). */
   function inspect(id: number) {
     setSelectedId(id)
+    setPanelView('answer')
     if (isDesktop()) setShowInspector(true)
     else setSheetOpen(true)
   }
@@ -341,7 +344,7 @@ export function App() {
           </form>
         </section>
 
-        {showInspector && <Inspector entries={entries} selectedId={selectedId} onSelect={setSelectedId} className="hidden lg:flex" />}
+        {showInspector && <Inspector entries={entries} selectedId={selectedId} view={panelView} onView={setPanelView} onSelect={setSelectedId} className="hidden lg:flex" />}
       </main>
 
       {/* Mobile: the header button opens the panel as a slide-up sheet. */}
@@ -350,7 +353,7 @@ export function App() {
           <button type="button" aria-label="Close panel" className="absolute inset-0 animate-[fade-up_0.2s_ease-out_both] bg-zinc-950/40 backdrop-blur-sm" onClick={() => setSheetOpen(false)} />
           <div className="absolute inset-x-0 bottom-0 flex max-h-[85vh] animate-sheet-up flex-col">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/70" aria-hidden />
-            <Inspector entries={entries} selectedId={selectedId} onSelect={setSelectedId} onClose={() => setSheetOpen(false)} className="rounded-b-none" />
+            <Inspector entries={entries} selectedId={selectedId} view={panelView} onView={setPanelView} onSelect={setSelectedId} onClose={() => setSheetOpen(false)} className="rounded-b-none" />
           </div>
         </div>
       )}

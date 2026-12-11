@@ -32,7 +32,11 @@ export function loadChat(): SavedChat {
     if (messages.some((m) => typeof m.id !== 'number' || typeof m.content !== 'string' || Number.isNaN(m.at.getTime()))) {
       return EMPTY
     }
-    return { messages, entries: parsed.entries as InspectorEntry[] }
+    // The panel explains the open chat only: drop cards whose answer is no longer in it (older
+    // versions kept them after New chat).
+    const ids = new Set(messages.map((m) => m.id))
+    const entries = (parsed.entries as InspectorEntry[]).filter((e) => ids.has(e.id))
+    return { messages, entries }
   } catch {
     return EMPTY
   }

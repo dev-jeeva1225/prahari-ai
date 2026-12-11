@@ -137,14 +137,45 @@ describe('App', () => {
     await screen.findByText('Second answer.')
 
     const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
-    const cardFor = (q: string) => within(panel).getByRole('button', { name: new RegExp(q) })
-    expect(cardFor('“two”')).toHaveAttribute('aria-expanded', 'true')
-    expect(cardFor('“one”')).toHaveAttribute('aria-expanded', 'false')
+    expect(within(panel).getByRole('article', { name: 'Answer 2' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /What Prahari did for answer 1:/ }))
+    expect(within(panel).getByRole('article', { name: 'Answer 1' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('article', { name: 'Answer 2' })).not.toBeInTheDocument()
 
-    expect(cardFor('“one”')).toHaveAttribute('aria-expanded', 'true')
-    expect(cardFor('“two”')).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Newer answer' }))
+    expect(within(panel).getByRole('article', { name: 'Answer 2' })).toBeInTheDocument()
+  })
+
+  it('lists every answer on one line in the All answers tab', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'First answer.', meta }))
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'Second answer.', meta })),
+    )
+    render(<App />)
+    const box = screen.getByLabelText('Your message')
+    await userEvent.type(box, 'one{Enter}')
+    await screen.findByText('First answer.')
+    await userEvent.type(box, 'two{Enter}')
+    await screen.findByText('Second answer.')
+    const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
+
+    await userEvent.click(within(panel).getByRole('tab', { name: /All answers/ }))
+    const rows = within(within(panel).getByRole('tabpanel', { name: 'All answers' })).getAllByRole('button')
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('#2two'), expect.stringContaining('#1one')])
+
+    await userEvent.click(rows[1]!)
+    expect(within(panel).getByRole('article', { name: 'Answer 1' })).toBeInTheDocument()
+  })
+
+  it('drops panel cards whose answer is not in the restored chat', () => {
+    sessionStorage.setItem('paysetu-chat-v1', JSON.stringify({ messages: [], entries: [{ id: 7, question: 'old', meta, error: null }] }))
+    render(<App />)
+    const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
+    expect(within(panel).getByText('Nothing yet in this chat')).toBeInTheDocument()
   })
 
   it('explains a platform timeout page instead of blaming the connection', async () => {

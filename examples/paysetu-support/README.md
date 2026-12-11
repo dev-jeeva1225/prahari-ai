@@ -9,7 +9,7 @@ Customer's browser ──> PaySetu server (/api/chat, holds the API key) ──>
 - **The customer** chats normally. They never see Prahari.
 - **PaySetu's server** (`server/chat.ts`) uses the standard `openai` SDK. The integration is one line: `baseURL` points at Prahari.
 - **Prahari** masks Aadhaar, PAN and other Indian PII before the LLM sees it, answers repeated questions from its cache, refuses to reuse answers when details differ (₹500 vs ₹5,000), fails over between providers and enforces the key's budget.
-- The **"What Prahari did"** panel reads Prahari's `x-prahari-*` response headers and explains each answer in plain words: a one-line outcome, the four pipeline stages (mask, cache, AI, restore), time and cost, and a link to the request in the Prahari dashboard. Each answer in the chat carries a `#n` chip that opens its card. The panel covers the open chat only.
+- The **"What Prahari did"** panel reads Prahari's `x-prahari-*` response headers and explains each answer in plain words: a one-line outcome, the four pipeline stages (mask, cache, AI, restore), time and cost, and a link to the request in the Prahari dashboard. Each answer in the chat carries a `#n` chip that opens its card. Two tabs keep long chats tidy: **This answer** (one card, with Older / Newer) and **All answers** (one line per answer). The panel covers the open chat only.
 
 ## Run it locally
 
