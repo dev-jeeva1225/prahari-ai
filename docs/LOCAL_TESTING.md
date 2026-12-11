@@ -139,15 +139,15 @@ The journeys build on each other, so run them in order. Each step gives **Do** a
 
 ### Test 2: Public live demo (no login)
 
-Open http://localhost:5173/demo. Pick each scenario tile and click **Run scenario**.
+Open http://localhost:5173/demo. Pick each scenario tile. Before you run it, the page lists what each step will do. Click **Run scenario**: each row turns into its measured result one at a time (**Show all steps** skips the replay), then a **What this run proved** summary appears with a link to the same requests in the dashboard.
 
 | Scenario | Expected |
 |---|---|
-| **Cache that knows ₹500 from ₹5000** | 5 steps on a timeline: `miss` → `exact` → `semantic` (similarity shown) → `miss` → `guard_blocked`. The ₹5000 question is **not** served the ₹500 answer, although the wording is almost identical |
-| **Personal data never leaves** | Four panels: "1. User sent" shows the real Aadhaar/PAN; "2. Provider received" shows `[AADHAAR_1]`, `[PAN_1]`; "4. User received" shows the real values restored |
-| **Survive a provider outage** | The primary provider fails and the backup answers. After repeated failures the circuit opens and later requests skip the broken provider at once |
+| **Cache that knows ₹500 from ₹5000** | Sent to the AI provider → Answered from the cache: identical question → same meaning (about 99% similar) → Sent to the AI provider → **Cache refused: ₹500 ≠ ₹5000**, with the cached and new sentences side by side and the amounts highlighted. Each row shows its route (cache, provider), latency and cost |
+| **Personal data never leaves** | Four steps: the customer's message with the real values highlighted; what leaves the gateway (`[AADHAAR_1]`, `[PAN_1]`, `[PHONE_1]`, `[UPI_1]`) with a placeholder-to-value table; the AI's answer with placeholders; what the customer receives with the real values restored |
+| **Survive a provider outage** | Requests 1–4: "Primary provider down: backup answered". Request 5: the circuit breaker opens; the circuit meter turns red at 5 of 5 failures. Request 6: "Circuit open: primary skipped, backup answered" |
 
-Then click **Run again** about 7 times within a minute: the demo shows "Too many demo runs right now. Try again in Ns." (per-visitor limit: 6 scenario runs per minute). Wait a minute before continuing.
+Then click **Run again** (or **Run it again** in the summary) about 7 times within a minute, using **Show all steps** to skip each replay: the demo shows "Too many demo runs right now. Try again in Ns." (per-visitor limit: 6 scenario runs per minute). Wait a minute before continuing.
 
 ### Test 3: Sign-in and access control
 

@@ -1,17 +1,17 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, CheckCircle2, DatabaseZap, Fingerprint, Play, RotateCcw, ServerCrash } from 'lucide-react'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowRight, CheckCircle2, DatabaseZap, FastForward, Fingerprint, Play, RotateCcw, ServerCrash } from 'lucide-react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { AttemptBadge, CacheBadge, RedactionBadges } from '@/components/badges'
+import { CircuitMeter, PiiPhase, ResultSummary, StepResult, StepRow, type RowState } from '@/components/demo/DemoViews'
+import { describeStep, PLANS, revealDelay, type Scenario } from '@/components/demo/story'
+import { usePlayback } from '@/components/demo/usePlayback'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
-import { Card, ErrorState, Skeleton } from '@/components/ui/primitives'
+import { Card, ErrorState } from '@/components/ui/primitives'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { ms } from '@/lib/format'
-import { DemoTraceSchema, type DemoStep, type DemoTrace } from '@/lib/schemas'
-
-type Scenario = 'cache' | 'pii' | 'outage'
+import { DemoTraceSchema, type DemoTrace } from '@/lib/schemas'
 
 const stagger = (i: number) => ({ '--i': i }) as CSSProperties
 
@@ -45,6 +45,17 @@ export function DemoPage() {
     mutationFn: (s: Scenario) => api.post(`/api/v1/demo/scenarios/${s}/run`, DemoTraceSchema, {}),
   })
   const current = scenarios.find((s) => s.id === active)!
+  const trace = run.data && !run.isPending ? run.data : undefined
+  const plan = PLANS[active]
+  // The first row waited for the network already; later rows take their measured latency.
+  const delays = trace ? (trace.scenario === 'pii' ? [300, 1100, 1100, 1100] : trace.steps.map((s, i) => (i === 0 ? 300 : revealDelay(s)))) : []
+  const playback = usePlayback(trace, delays)
+  const walkthrough = useRef<HTMLDivElement>(null)
+
+  const start = () => {
+    run.mutate(active)
+    walkthrough.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <div className="relative">
@@ -55,8 +66,8 @@ export function DemoPage() {
           Watch the gateway work
         </h1>
         <p className="mt-3 max-w-3xl animate-in leading-relaxed text-zinc-600 dark:text-zinc-400" style={stagger(2)}>
-          Each scenario sends real requests through the real gateway pipeline. The demo uses simulated providers, so it never
-          spends API quota, and the latencies you see are measured, not scripted.
+          Pick a scenario and run it. Real requests go through the real gateway, one step at a time, and you see what Prahari did
+          at each step. Simulated AI providers answer, so no API quota is spent; every latency is measured.
         </p>
 
         <div className="mt-8 grid gap-4 md:grid-cols-3" role="tablist" aria-label="Scenarios">
@@ -68,16 +79,17 @@ export function DemoPage() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                disabled={run.isPending}
                 onClick={() => {
                   setActive(id)
                   run.reset()
                 }}
                 style={stagger(i + 2)}
                 className={cn(
-                  'group relative animate-in cursor-pointer rounded-xl border p-5 text-left transition-all duration-200',
+                  'group relative flex animate-in cursor-pointer flex-col justify-start rounded-xl border p-5 text-left transition-all duration-200 disabled:cursor-not-allowed',
                   selected
                     ? 'border-brand-500 bg-brand-50/70 shadow-glow dark:bg-brand-500/10'
-                    : 'border-zinc-200 bg-white hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lift dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700',
+                    : 'border-zinc-200 bg-white hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lift disabled:opacity-60 disabled:hover:translate-y-0 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-700',
                 )}
               >
                 <div className="flex items-start justify-between">
@@ -91,11 +103,10 @@ export function DemoPage() {
                   >
                     <Icon className="size-4.5" aria-hidden />
                   </span>
-                  {selected ? (
-                    <CheckCircle2 className="size-5 animate-scale-in text-brand-600 dark:text-brand-400" aria-hidden />
-                  ) : (
-                    <span className="text-xs text-zinc-400">{steps}</span>
-                  )}
+                  <span className="flex items-center gap-2 text-xs text-zinc-500">
+                    {steps}
+                    {selected && <CheckCircle2 className="size-5 animate-scale-in text-brand-600 dark:text-brand-400" aria-hidden />}
+                  </span>
                 </div>
                 <p className="mt-4 font-semibold">{title}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{body}</p>
@@ -105,162 +116,107 @@ export function DemoPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button size="lg" loading={run.isPending} onClick={() => run.mutate(active)}>
-            {run.data ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-            {run.data ? 'Run again' : 'Run scenario'}
+          <Button size="lg" loading={run.isPending} disabled={playback.playing} onClick={start}>
+            {trace ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            {trace ? 'Run again' : 'Run scenario'}
           </Button>
           <Link to="/login?demo=1" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }), 'group')}>
             Watch it in the dashboard <ArrowRight className="size-4 group-hover:translate-x-0.5" aria-hidden />
           </Link>
-          {run.isPending && (
-            <span className="text-sm text-zinc-500" role="status">
-              Sending {current.steps} through the pipeline…
-            </span>
-          )}
         </div>
 
-        <div className="mt-8" aria-live="polite">
-          {run.isPending && <RunSkeleton />}
-          {run.isError && (
-            <Card>
-              <ErrorState error={run.error} onRetry={() => run.mutate(active)} />
+        <div ref={walkthrough} className="mt-10 scroll-mt-24">
+          <WalkthroughHeader
+            title={current.title}
+            trace={trace}
+            pending={run.isPending}
+            revealed={playback.revealed}
+            total={plan.length}
+            playing={playback.playing}
+            onSkip={playback.skip}
+          />
+
+          {run.isError ? (
+            <Card className="mt-4">
+              <ErrorState error={run.error} onRetry={start} />
             </Card>
-          )}
-          {run.data && !run.isPending && <TraceView trace={run.data} />}
-          {run.isIdle && (
-            <div className="rounded-xl border border-dashed border-zinc-300 px-6 py-12 text-center text-sm text-zinc-500 dark:border-zinc-700">
-              Pick a scenario and press <span className="font-medium text-zinc-700 dark:text-zinc-300">Run scenario</span>. Each
-              step appears with its cache outcome, provider attempts and measured latency.
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function RunSkeleton() {
-  return (
-    <div className="space-y-3">
-      <Skeleton className="h-14 w-full" />
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-28 w-full" />
-      ))}
-    </div>
-  )
-}
-
-function TraceView({ trace }: { trace: DemoTrace }) {
-  return (
-    <div className="space-y-5">
-      <div className="flex animate-in items-start gap-3 rounded-xl border border-brand-500/25 bg-brand-50/70 px-5 py-4 dark:bg-brand-500/10">
-        <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-brand-600 dark:text-brand-400" aria-hidden />
-        <p className="font-medium text-brand-900 dark:text-brand-100">{trace.summary}</p>
-      </div>
-      {trace.scenario === 'pii' ? (
-        trace.steps.map((s) => <PiiStep key={s.requestId} step={s} />)
-      ) : (
-        <ol className="relative space-y-3 pl-10 before:absolute before:top-4 before:bottom-4 before:left-[15px] before:w-px before:bg-zinc-200 dark:before:bg-zinc-800">
-          {trace.steps.map((s, i) => (
-            <li key={s.requestId} className="relative animate-in" style={stagger(i + 1)}>
-              <span className="absolute top-5 -left-10 grid size-8 place-items-center rounded-full border border-zinc-200 bg-white text-xs font-semibold tabular-nums text-zinc-600 shadow-soft dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                {i + 1}
-              </span>
-              <StepCard step={s} scenario={trace.scenario} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  )
-}
-
-function StepCard({ step, scenario }: { step: DemoStep; scenario: string }) {
-  const fromCache = step.cacheOutcome === 'exact' || step.cacheOutcome === 'semantic'
-  return (
-    <Card interactive className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-medium">{step.label}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {scenario === 'cache' ? (
-            <CacheBadge outcome={step.cacheOutcome} />
           ) : (
-            step.attempts.map((a, i) => <AttemptBadge key={i} attempt={a} />)
+            <>
+              {active === 'outage' && trace?.scenario === 'outage' && <CircuitMeter steps={trace.steps} revealed={playback.revealed} />}
+              <ol className="relative mt-4 space-y-3 pl-11 before:absolute before:top-6 before:bottom-6 before:left-[15px] before:w-px before:bg-zinc-200 dark:before:bg-zinc-800">
+                {plan.map((p, i) => {
+                  const state: RowState =
+                    trace && i < playback.revealed
+                      ? 'done'
+                      : (run.isPending && i === 0) || (trace && playback.playing && i === playback.revealed)
+                        ? 'running'
+                        : 'planned'
+                  const step = trace && trace.scenario !== 'pii' ? trace.steps[i] : undefined
+                  return (
+                    <StepRow key={`${active}-${i}`} index={i} plan={p} state={state} tone={step ? describeStep(step).tone : rowTone(i)}>
+                      {trace?.scenario === 'pii' && trace.steps[0] ? <PiiPhase step={trace.steps[0]} phase={i} /> : step ? <StepResult step={step} plan={p} /> : null}
+                    </StepRow>
+                  )
+                })}
+              </ol>
+              {trace && playback.done && <ResultSummary trace={trace} onRunAgain={start} />}
+            </>
           )}
-          <span
-            className={cn(
-              'rounded-md px-2 py-0.5 font-mono text-sm font-semibold tabular-nums',
-              fromCache
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
-            )}
-          >
-            {ms(step.latencyMs)}
-          </span>
         </div>
       </div>
-      <p className="mt-3 rounded-lg border border-zinc-100 bg-zinc-50 px-3 py-2 font-mono text-sm dark:border-zinc-800 dark:bg-zinc-950">
-        “{step.prompt}”
-      </p>
-      {scenario === 'cache' && step.similarity != null && step.cacheOutcome !== 'exact' && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-500">
-          <span>
-            Closest cached prompt: <span className="font-mono">“{step.comparedWith ?? '—'}”</span>
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden>
-              <span
-                className="block h-full rounded-full bg-brand-500"
-                style={{ width: `${Math.max(0, Math.min(1, step.similarity)) * 100}%` }}
-              />
-            </span>
-            similarity <span className="font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">{step.similarity.toFixed(3)}</span>
-          </span>
-        </div>
-      )}
-      {step.note && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{step.note}</p>}
-    </Card>
-  )
-}
-
-function Panel({ title, children, tone, i }: { title: string; children: ReactNode; tone: 'warn' | 'ok'; i: number }) {
-  return (
-    <div
-      style={stagger(i)}
-      className={cn(
-        'animate-in rounded-xl border p-4',
-        tone === 'warn'
-          ? 'border-violet-200 bg-violet-50/60 dark:border-violet-900 dark:bg-violet-950/30'
-          : 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30',
-      )}
-    >
-      <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">{title}</p>
-      <div className="mt-2 font-mono text-sm leading-relaxed break-words">{children}</div>
     </div>
   )
 }
 
-function PiiStep({ step }: { step: DemoStep }) {
+/** Bubble colours for the PII phases: customer, Prahari, AI, customer. */
+function rowTone(i: number) {
+  return (['provider', 'skip', 'fallback', 'cache'] as const)[i] ?? 'provider'
+}
+
+function WalkthroughHeader({
+  title,
+  trace,
+  pending,
+  revealed,
+  total,
+  playing,
+  onSkip,
+}: {
+  title: string
+  trace: DemoTrace | undefined
+  pending: boolean
+  revealed: number
+  total: number
+  playing: boolean
+  onSkip: () => void
+}) {
+  let status: string
+  if (pending) status = 'Sending the requests through the gateway…'
+  else if (trace && playing) status = `Step ${Math.min(revealed + 1, total)} of ${total}`
+  else if (trace) status = `Done: ${trace.steps.length} ${trace.steps.length === 1 ? 'request' : 'requests'}, total ${ms(trace.steps.reduce((n, s) => n + s.latencyMs, 0))}`
+  else status = 'What will happen when you run it'
+  const progress = trace ? revealed / total : 0
   return (
-    <Card className="space-y-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">What each side saw</p>
-        <RedactionBadges counts={step.redactions} />
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+          <p className="mt-0.5 text-sm text-zinc-500" role="status" aria-live="polite">
+            {status}
+          </p>
+        </div>
+        {playing && (
+          <Button variant="ghost" size="sm" onClick={onSkip}>
+            <FastForward className="size-4" aria-hidden /> Show all steps
+          </Button>
+        )}
       </div>
-      <Panel title="1. User sent" tone="ok" i={0}>
-        {step.prompt}
-      </Panel>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Panel title="2. Provider received" tone="warn" i={1}>
-          {step.providerSaw}
-        </Panel>
-        <Panel title="3. Provider replied" tone="warn" i={2}>
-          {step.providerReplied}
-        </Panel>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden>
+        <div
+          className={cn('h-full rounded-full bg-brand-500 transition-[width] duration-500 ease-out', pending && 'w-1/12 animate-pulse')}
+          style={pending ? undefined : { width: `${progress * 100}%` }}
+        />
       </div>
-      <Panel title="4. User received (restored by Prahari)" tone="ok" i={3}>
-        {step.userSaw}
-      </Panel>
-    </Card>
+    </div>
   )
 }
