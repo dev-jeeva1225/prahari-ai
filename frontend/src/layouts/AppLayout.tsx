@@ -1,4 +1,4 @@
-import { Activity, BookOpen, Eye, Gauge, KeyRound, LogOut, MessagesSquare, ShieldHalf } from 'lucide-react'
+import { Activity, BookOpen, Eye, Gauge, KeyRound, LogIn, LogOut, MessagesSquare, ShieldHalf } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useEffect } from 'react'
 import { useLogout, useMe } from '@/auth/useAuth'
@@ -62,6 +62,12 @@ export function AppLayout() {
   if (!me.data) return <Navigate to="/login" replace />
 
   const initials = me.data.email.slice(0, 2).toUpperCase()
+
+  // The login page sends signed-in users straight back, so the demo session ends first. The
+  // admin then returns to the page they were on.
+  function switchToAdmin() {
+    logout.mutate(undefined, { onSuccess: () => navigate(`/login?next=${encodeURIComponent(pathname)}`, { replace: true }) })
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -129,6 +135,16 @@ export function AppLayout() {
                 </Badge>
               </div>
             </div>
+            {!me.data.canWrite && (
+              <button
+                type="button"
+                onClick={switchToAdmin}
+                disabled={logout.isPending}
+                className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-300"
+              >
+                <LogIn className="size-3.5" aria-hidden /> Sign in as admin
+              </button>
+            )}
             <div className="mt-2 flex justify-end gap-0.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
               <ThemeToggle />
               <IconButton label="Sign out" onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/') })}>
@@ -157,7 +173,18 @@ export function AppLayout() {
               <NavLink className="font-medium underline decoration-amber-400/60 underline-offset-2 hover:decoration-amber-500" to="/demo">
                 live demo
               </NavLink>{' '}
-              to generate traffic and watch it arrive here.
+              to generate traffic and watch it arrive here.{' '}
+              <span className="whitespace-nowrap">
+                Admin?{' '}
+                <button
+                  type="button"
+                  onClick={switchToAdmin}
+                  disabled={logout.isPending}
+                  className="cursor-pointer font-medium underline decoration-amber-400/60 underline-offset-2 hover:decoration-amber-500 disabled:opacity-50"
+                >
+                  Sign in
+                </button>
+              </span>
             </div>
           )}
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-8 sm:px-8 md:pb-12">

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../AppLayout'
 
@@ -23,6 +24,11 @@ function stubMe(...responses: (() => Response)[]) {
   )
 }
 
+function LoginProbe() {
+  const { search } = useLocation()
+  return <p>Login page{search}</p>
+}
+
 function renderApp() {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -31,7 +37,7 @@ function renderApp() {
           <Route path="/app" element={<AppLayout />}>
             <Route index element={<p>Dashboard home</p>} />
           </Route>
-          <Route path="/login" element={<p>Login page</p>} />
+          <Route path="/login" element={<LoginProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -72,5 +78,41 @@ describe('AppLayout sign-in check', () => {
     renderApp()
     await screen.findByText('Dashboard home')
     for (const link of screen.getAllByRole('link', { name: 'Prahari AI home' })) expect(link).toHaveAttribute('href', '/')
+  })
+})
+
+describe('AppLayout demo viewer', () => {
+  const viewer = { ...me, email: 'viewer@demo.prahari', role: 'VIEWER', canWrite: false }
+
+  it('signs the demo viewer out and opens the admin sign-in, coming back to the same page', async () => {
+    const calls: string[] = []
+    let signedIn = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        calls.push(url)
+        if (url.startsWith('/api/v1/auth/logout')) {
+          signedIn = false
+          return new Response(null, { status: 204 })
+        }
+        if (url.startsWith('/api/v1/auth/me')) return signedIn ? json(viewer) : json({ title: 'Unauthorized' }, 401)
+        return json([])
+      }),
+    )
+    renderApp()
+    await screen.findByText('Dashboard home')
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in as admin' }))
+    expect(await screen.findByText('Login page?next=%2Fapp')).toBeInTheDocument()
+    expect(calls.some((u) => u.startsWith('/api/v1/auth/logout'))).toBe(true)
+  })
+
+  it('shows no admin switch to a signed-in admin', async () => {
+    stubMe(() => json(me))
+    renderApp()
+    await screen.findByText('Dashboard home')
+    expect(screen.queryByRole('button', { name: 'Sign in as admin' })).not.toBeInTheDocument()
   })
 })
