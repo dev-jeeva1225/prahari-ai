@@ -176,7 +176,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         jdbc.sql("UPDATE tenants SET status = 'SUSPENDED' WHERE id = ?").param(tenant).update();
 
         assertThat(new Session().attemptLogin(email, "right-password-123").statusCode()).isEqualTo(401);
-        assertThat(chat(key, userMessage("hello " + UUID.randomUUID(), false)).statusCode()).isEqualTo(401);
+        assertThat(chat(key, userMessage("hello " + uniqueText(), false)).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -190,7 +190,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         assertThat(created.statusCode()).isEqualTo(201);
         String plaintext = json(created).get("plaintext").stringValue();
         assertThat(plaintext).startsWith("pk_live_");
-        assertThat(chat(plaintext, userMessage("hello " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
+        assertThat(chat(plaintext, userMessage("hello " + uniqueText(), false)).statusCode()).isEqualTo(200);
 
         // The plaintext is never returned again.
         assertThat(s.get("/api/v1/keys").body()).doesNotContain(plaintext);
@@ -203,10 +203,10 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         var created = json(s.post("/api/v1/keys", createKeyBody(), true));
         String plaintext = created.get("plaintext").stringValue();
         String id = created.at("/key/id").stringValue();
-        assertThat(chat(plaintext, userMessage("warm " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
+        assertThat(chat(plaintext, userMessage("warm " + uniqueText(), false)).statusCode()).isEqualTo(200);
 
         assertThat(s.post("/api/v1/keys/" + id + "/revoke", "{}", true).statusCode()).isEqualTo(200);
-        assertThat(chat(plaintext, userMessage("after " + UUID.randomUUID(), false)).statusCode()).isEqualTo(401);
+        assertThat(chat(plaintext, userMessage("after " + uniqueText(), false)).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -273,7 +273,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     @Test
     void tenantsCannotSeeEachOthersRequests() throws Exception {
         // A request in the demo tenant.
-        var r = chat(key().plaintext(), userMessage("tenant isolation " + UUID.randomUUID(), false));
+        var r = chat(key().plaintext(), userMessage("tenant isolation " + uniqueText(), false));
         logWriter.drainAll();
         UUID logId = jdbc.sql("SELECT id FROM request_logs WHERE request_id = ?")
                 .param(r.headers().firstValue("x-prahari-request-id").orElseThrow()).query(UUID.class).single();
@@ -303,7 +303,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     void requestListPaginatesWithCursor() throws Exception {
         String key = key().plaintext();
         for (int i = 0; i < 3; i++) {
-            chat(key, userMessage("page " + i + " " + UUID.randomUUID(), false));
+            chat(key, userMessage("page " + i + " " + uniqueText(), false));
         }
         logWriter.drainAll();
         Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);

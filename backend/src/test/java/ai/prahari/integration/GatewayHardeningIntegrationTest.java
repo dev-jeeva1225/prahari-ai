@@ -193,7 +193,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         assertThat(r.statusCode()).isEqualTo(400);
         assertThat(json(r).at("/error/param").stringValue()).isEqualTo("n");
         assertThat(chat(key, "{\"model\":\"prahari/fast\",\"n\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi "
-                + UUID.randomUUID() + "\"}]}").statusCode()).isEqualTo(200);
+                + uniqueText() + "\"}]}").statusCode()).isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- tool calls
@@ -201,7 +201,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     @Test
     void toolCallArgumentsAreRestoredForTheCaller() throws Exception {
         String key = key().plaintext();
-        var r = chat(key, scriptedRequest(false, "Verify Aadhaar " + AADHAAR + " please " + UUID.randomUUID()));
+        var r = chat(key, scriptedRequest(false, "Verify Aadhaar " + AADHAAR + " please " + uniqueText()));
 
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(scripted.lastRequest.get().toString()).doesNotContain("2345");
@@ -215,7 +215,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         ObjectNode node = mapper.createObjectNode();
         node.put("model", "test/scripted");
         var messages = node.putArray("messages");
-        messages.addObject().put("role", "user").put("content", "Check my KYC " + UUID.randomUUID());
+        messages.addObject().put("role", "user").put("content", "Check my KYC " + uniqueText());
         ObjectNode assistant = messages.addObject().put("role", "assistant");
         assistant.putNull("content");
         assistant.putArray("tool_calls").addObject().put("id", "call_0").put("type", "function")
@@ -232,7 +232,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     @Test
     void streamedToolArgumentsAndContentAreRestoredBeforeTheFinishChunk() throws Exception {
         String key = key().plaintext();
-        var r = chat(key, scriptedRequest(true, "Verify Aadhaar " + AADHAAR + " now " + UUID.randomUUID()));
+        var r = chat(key, scriptedRequest(true, "Verify Aadhaar " + AADHAAR + " now " + uniqueText()));
         assertThat(r.statusCode()).isEqualTo(200);
 
         StringBuilder content = new StringBuilder();
@@ -277,7 +277,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         var response = http.send(HttpRequest.newBuilder(URI.create(url("/v1/chat/completions")))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + issued.plaintext())
-                .POST(HttpRequest.BodyPublishers.ofString(scriptedRequest(true, "long story " + UUID.randomUUID())))
+                .POST(HttpRequest.BodyPublishers.ofString(scriptedRequest(true, "long story " + uniqueText())))
                 .build(), HttpResponse.BodyHandlers.ofInputStream());
         String requestId = response.headers().firstValue("x-prahari-request-id").orElseThrow();
         try (InputStream in = response.body()) {
@@ -294,7 +294,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     @Test
     void clientDisconnectDuringACachedStreamIsNotAServerError() throws Exception {
         var issued = key();
-        String body = userMessage("Cached then dropped " + UUID.randomUUID(), true);
+        String body = userMessage("Cached then dropped " + uniqueText(), true);
         assertThat(chat(issued.plaintext(), body).statusCode()).isEqualTo(200); // fills the cache
 
         StreamSink dropping = new StreamSink() {
@@ -334,7 +334,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         String key = key().plaintext();
         jdbc.sql("ALTER TABLE cache_entries RENAME TO cache_entries_offline").update();
         try {
-            var r = chat(key, userMessage("Cache is down " + UUID.randomUUID(), false));
+            var r = chat(key, userMessage("Cache is down " + uniqueText(), false));
             assertThat(r.statusCode()).isEqualTo(200);
             assertThat(r.headers().firstValue("x-prahari-cache")).hasValue("bypass");
             assertThat(r.headers().firstValue("x-prahari-provider")).hasValue("simulated-primary");
@@ -349,7 +349,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         String key = key().plaintext();
         jdbc.sql("ALTER TABLE api_keys RENAME TO api_keys_offline").update();
         try {
-            var r = chat(key, userMessage("db down " + UUID.randomUUID(), false));
+            var r = chat(key, userMessage("db down " + uniqueText(), false));
             assertThat(r.statusCode()).isEqualTo(500);
             assertThat(r.headers().firstValue("x-prahari-request-id")).isPresent();
             JsonNode error = json(r).get("error");
@@ -364,7 +364,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     @Test
     void allowModeNeverWritesRawPiiToTheCache() throws Exception {
         String key = key(policy(Policy.PiiMode.ALLOW, 1000), null).plaintext();
-        String body = userMessage("Aadhaar " + AADHAAR + " status " + UUID.randomUUID(), false);
+        String body = userMessage("Aadhaar " + AADHAAR + " status " + uniqueText(), false);
         var first = chat(key, body);
         var second = chat(key, body);
 
@@ -391,11 +391,11 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
                 EnumSet.of(PiiType.PAN), true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true));
         String key = key(panOnly, null).plaintext();
 
-        String withAadhaar = userMessage("Aadhaar " + AADHAAR + " check " + UUID.randomUUID(), false);
+        String withAadhaar = userMessage("Aadhaar " + AADHAAR + " check " + uniqueText(), false);
         chat(key, withAadhaar);
         assertThat(chat(key, withAadhaar).headers().firstValue("x-prahari-cache")).hasValue("bypass");
 
-        String clean = userMessage("Branch timings " + UUID.randomUUID(), false);
+        String clean = userMessage("Branch timings " + uniqueText(), false);
         chat(key, clean);
         assertThat(chat(key, clean).headers().firstValue("x-prahari-cache")).hasValue("exact");
     }
