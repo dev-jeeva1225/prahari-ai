@@ -302,6 +302,22 @@ public class GatewayService {
     }
 
     /** True unless every known PII type was already redacted from the request. */
+    /** Stored prompt and response text is capped so one large request cannot fill the database. */
+    static final int MAX_STORED_CHARS = 8_000;
+    static final String TRUNCATION_MARKER = "\n[truncated]";
+
+    /** Keeps the first {@link #MAX_STORED_CHARS} characters, never splitting a surrogate pair. */
+    static String truncateForStorage(String text) {
+        if (text == null || text.length() <= MAX_STORED_CHARS) {
+            return text;
+        }
+        int end = MAX_STORED_CHARS;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(0, end) + TRUNCATION_MARKER;
+    }
+
     /** Replaces every detectable PII value with a non-restorable {@code [TYPE]} mask before storage. */
     static String maskForStorage(String text) {
         if (text == null) {
@@ -682,6 +698,9 @@ public class GatewayService {
             // ALLOW mode or a partial policy sends some PII upstream on purpose; it is still never persisted.
             storedPrompt = scrub ? maskForStorage(ctx.promptRedacted) : ctx.promptRedacted;
             storedResponse = scrub ? maskForStorage(ctx.responseRedacted) : ctx.responseRedacted;
+            // Truncate after masking: cutting first could split a PII value so the detector misses it.
+            storedPrompt = truncateForStorage(storedPrompt);
+            storedResponse = truncateForStorage(storedResponse);
         }
         RequestLogEntry entry = new RequestLogEntry(
                 Ids.newId(), ctx.principal.tenantId(), ctx.principal.keyId(), ctx.principal.keyPrefix(), ctx.requestId,
