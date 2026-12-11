@@ -797,7 +797,7 @@ Part B front to back.
 | HikariCP | Database connection pool | [B23](#b23-hikaricp) |
 | Caffeine | Short-lived in-memory caches | [B24](#b24-caffeine) |
 | Resilience4j | Circuit breakers per provider | [B25](#b25-resilience4j-circuit-breaker) |
-| ONNX Runtime, MiniLM, Spring AI Transformers, DJL tokenizer | Local embeddings for the semantic cache | [B26](#b26-onnx-runtime-minilm-and-the-tokenizer) |
+| ONNX Runtime, MiniLM, DJL tokenizer | Local embeddings for the semantic cache | [B26](#b26-onnx-runtime-minilm-and-the-tokenizer) |
 | JWT with jjwt | Dashboard session tokens | [B27](#b27-jwt-with-jjwt) |
 | BCrypt and HMAC-SHA-256 | Password hashes and API-key hashes | [B28](#b28-bcrypt-and-hmac-sha-256) |
 | Server-Sent Events | Streaming completions and the live dashboard feed | [B29](#b29-server-sent-events-sse) |
@@ -1308,14 +1308,14 @@ version for you. Think of `pom.xml` as a shopping list plus cooking steps.
 
 - **Coordinates**: `groupId:artifactId:version`.
 - **Parent POM**: `spring-boot-starter-parent` 4.2.0 manages versions of most libraries.
-- **BOM** (bill of materials): `spring-ai-bom` pins Spring AI versions.
+- **BOM** (bill of materials): a POM that pins the versions of a family of libraries; the Spring Boot parent plays this role here.
 - **Scopes**: `compile`, `runtime`, `test`, `provided`.
 - **Lifecycle phases**: `validate` → `compile` → `test` → `package` → `verify` → `install`.
   Running a phase runs all earlier phases.
 - **Plugins** do the work in phases: compiler, Surefire (tests), Spring Boot (repackage), JaCoCo.
 
 **4. How Prahari uses it.** `backend/pom.xml`: Java 21; versions as properties
-(`resilience4j.version`, `jjwt.version`, `spring-ai.version`, ...); the compiler keeps
+(`resilience4j.version`, `jjwt.version`, `onnxruntime.version`, ...); the compiler keeps
 parameter names (`<parameters>true</parameters>`) and runs the configuration processor; the
 Spring Boot plugin adds `build-info`; JaCoCo's agent runs during tests and writes a report in
 `verify`. All tests, including Testcontainers integration tests, run in the `test` phase
@@ -1714,9 +1714,9 @@ release a half-open permit when code throws unexpectedly (the code calls `onErro
 
 **1. What it is.** **ONNX** is a portable file format for trained neural networks; **ONNX
 Runtime** executes it. **all-MiniLM-L6-v2** is a small sentence-embedding model (384 numbers
-out, 128 tokens in). A **tokenizer** splits text into the model's word pieces. **Spring AI
-Transformers** wraps these for Java; **DJL** (Deep Java Library) provides the HuggingFace
-tokenizer binding. Think of a pocket translator that turns sentences into map coordinates,
+out, 128 tokens in). A **tokenizer** splits text into the model's word pieces. ONNX Runtime
+has an official Java binding; **DJL** (Deep Java Library) provides the HuggingFace tokenizer
+binding. Think of a pocket translator that turns sentences into map coordinates,
 running on your own machine.
 
 **2. Why it exists.** Embeddings without sending text to a third party and without API quota.
@@ -1725,21 +1725,21 @@ running on your own machine.
 inference = tokenise → run the network → pool → normalise; **truncation** beyond the token
 limit; native code via JNI.
 
-**4. How Prahari uses it.** `…/prahari/embedding/LocalOnnxEmbeddingProvider.java` uses
-`TransformersEmbeddingModel` (from `spring-ai-transformers`) with files from
-`PRAHARI_EMBEDDING_MODEL_DIR`, plus an untruncated `HuggingFaceTokenizer` to detect prompts
+**4. How Prahari uses it.** `…/prahari/embedding/LocalOnnxEmbeddingProvider.java` loads
+`model.onnx` and `tokenizer.json` from `PRAHARI_EMBEDDING_MODEL_DIR`, runs the ONNX session
+directly, and mean-pools the token vectors over the attention mask in plain Java, plus an untruncated `HuggingFaceTokenizer` to detect prompts
 longer than 128 tokens (those become exact-only). Inference runs on 1–2 platform threads with a
 bounded queue (256) and a 10 s timeout. `EmbeddingConfig` falls back to
 `HashingEmbeddingProvider` if loading fails; tests use the hashing embedder. The model is
 fetched by `scripts/fetch-embedding-model.sh` (local, CI) or the Dockerfile `model` stage, both
-SHA-256 verified. Not used: GPU, other Spring AI features (chat clients, vector stores).
+SHA-256 verified. Not used: GPU, Spring AI (its wrapper pulled in the PyTorch engine and did not fit in 512 MB).
 
 **5. Commands.** `scripts/fetch-embedding-model.sh` once; `PRAHARI_EMBEDDING_PROVIDER=hashing`
 to skip the model.
 
 **6. Pitfalls and self-check.** Silent truncation (the tail of a long prompt is ignored);
-native calls pinning virtual threads; heap peaks while loading the model (the Dockerfile keeps
-60% heap for this).
+native calls pinning virtual threads; memory: the session is created from the file path, so
+the model never passes through the Java heap (the Dockerfile keeps the heap at 45%).
 
 - Why are prompts over 128 tokens excluded from semantic matching?
 - What happens to semantic caching if the model fails to load?

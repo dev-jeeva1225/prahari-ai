@@ -235,7 +235,6 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |
-| `PRAHARI_EMBEDDING_CACHE_DIR` | temp dir | Cache directory if the model must be downloaded |
 | `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint (free tier works; on a 429 the next provider in the chain answers) |
 | `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
 | `GEMINI_MODEL` / `GROQ_MODEL` | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names for the real providers |
@@ -280,7 +279,7 @@ prahari-ai/
 
 ## Tech stack
 
-- **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, Spring AI Transformers (ONNX), Micrometer + Prometheus, springdoc-openapi.
+- **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, ONNX Runtime + DJL tokenizer (local embeddings), Micrometer + Prometheus, springdoc-openapi.
 - **Data:** PostgreSQL 16 + pgvector (HNSW index).
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Zod, Recharts.
 - **Testing:** JUnit Jupiter 6, AssertJ, Testcontainers, WireMock, jqwik, ArchUnit, Vitest, Testing Library.

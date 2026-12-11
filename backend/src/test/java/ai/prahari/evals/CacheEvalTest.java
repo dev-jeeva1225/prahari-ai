@@ -66,11 +66,10 @@ class CacheEvalTest {
         Path modelDir = Path.of("models", "all-MiniLM-L6-v2");
         assertThat(Files.isRegularFile(modelDir.resolve("model.onnx")))
                 .as("model missing; run scripts/fetch-embedding-model.sh").isTrue();
-        Path cacheDir = Files.createTempDirectory("prahari-onnx-eval");
 
         List<Pair> pairs;
         List<Pair> holdout;
-        try (LocalOnnxEmbeddingProvider embeddings = new LocalOnnxEmbeddingProvider(cacheDir.toString(), modelDir.toString())) {
+        try (LocalOnnxEmbeddingProvider embeddings = new LocalOnnxEmbeddingProvider(modelDir.toString())) {
             Map<String, float[]> vectors = new HashMap<>();
             pairs = load(EvalFiles.evalsDir().resolve("cache/pairs.jsonl"), embeddings, vectors);
             Path holdoutFile = EvalFiles.evalsDir().resolve("cache/holdout.jsonl");

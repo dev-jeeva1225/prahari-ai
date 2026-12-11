@@ -131,7 +131,7 @@ or the wait time. Bucket keys used in the code:
 | Class | Responsibility |
 |---|---|
 | `EmbeddingProvider` | Interface: `DIMENSIONS = 384`, `name()`, `embed(text)`, `truncates(text)` (default false). |
-| `LocalOnnxEmbeddingProvider` | all-MiniLM-L6-v2 via Spring AI `TransformersEmbeddingModel`. `name()` = `local-minilm`. Loads `model.onnx` and `tokenizer.json` from `PRAHARI_EMBEDDING_MODEL_DIR` if present. Runs inference on a pool of 1–2 **platform** threads with a bounded queue of 256 (`AbortPolicy`: fail fast when full) and a 10 s timeout, because native calls would pin virtual threads. `truncates` counts tokens with an untruncated tokenizer (`MAX_TOKENS = 128`) or, without one, a rough regex count that never over-reports. Output is normalised to unit length. |
+| `LocalOnnxEmbeddingProvider` | all-MiniLM-L6-v2 on ONNX Runtime directly. `name()` = `local-minilm`. Loads `model.onnx` and `tokenizer.json` from `PRAHARI_EMBEDDING_MODEL_DIR` (fails if missing, so `EmbeddingConfig` falls back to hashing). Session created from the file path with one intra-op thread, no CPU arena and no memory-pattern cache; mean pooling over the attention mask in plain Java (`meanPool`). Runs inference on a pool of 1–2 **platform** threads with a bounded queue of 256 (`AbortPolicy`: fail fast when full) and a 10 s timeout, because native calls would pin virtual threads. `truncates` counts tokens with an untruncated tokenizer (`MAX_TOKENS = 128`). Output is normalised to unit length. |
 | `HashingEmbeddingProvider` | Lexical fallback and test embedder: CRC32 feature hashing of words and word pairs into 384 buckets, then normalised. `name()` = `hashing`. |
 | `EmbeddingConfig` | Picks `local` (with a warm-up call) or falls back to `hashing` if loading fails. |
 
@@ -1468,7 +1468,6 @@ Almost all in `backend/src/main/resources/application.yml` (the log-retention de
 | `prahari.cache.eligible-max-temperature` | 0.3 | Above this, bypass |
 | `prahari.embedding.provider` (`PRAHARI_EMBEDDING_PROVIDER`) | `local` | `local` or `hashing` |
 | `prahari.embedding.model-dir` (`PRAHARI_EMBEDDING_MODEL_DIR`) | `models/all-MiniLM-L6-v2` | Pre-fetched model files |
-| `prahari.embedding.resource-cache-dir` (`PRAHARI_EMBEDDING_CACHE_DIR`) | temp dir | Where a downloaded model is cached |
 | `springdoc.*.enabled` (`SPRINGDOC_ENABLED`) | true | Swagger UI at `/api/v1/docs` and the OpenAPI spec |
 | `prahari.providers.gemini/groq.enabled/api-key` (`GEMINI_ENABLED`, `GEMINI_API_KEY`, `GROQ_...`) | off | Real providers |
 | route models (`GEMINI_MODEL`, `GROQ_MODEL`) | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names |

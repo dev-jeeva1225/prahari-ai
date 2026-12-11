@@ -17,7 +17,7 @@ public class EmbeddingConfig {
         String choice = props.embedding().provider();
         if ("local".equalsIgnoreCase(choice)) {
             try {
-                EmbeddingProvider local = new LocalOnnxEmbeddingProvider(props.embedding().resourceCacheDir(), props.embedding().modelDir());
+                EmbeddingProvider local = new LocalOnnxEmbeddingProvider(props.embedding().modelDir());
                 long t0 = System.nanoTime();
                 local.embed("warm up the ONNX session so the first request is not slow");
                 log.info("Semantic cache embeddings: local ONNX all-MiniLM-L6-v2 (warm-up {} ms)",

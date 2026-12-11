@@ -107,7 +107,6 @@ prahari:
     eligible-max-temperature: 0.3
   embedding:
     provider: ${PRAHARI_EMBEDDING_PROVIDER:local}
-    resource-cache-dir: ${PRAHARI_EMBEDDING_CACHE_DIR:${java.io.tmpdir}/prahari-onnx}
     # Directory with model.onnx + tokenizer.json (see scripts/fetch-embedding-model.sh).
     model-dir: ${PRAHARI_EMBEDDING_MODEL_DIR:models/all-MiniLM-L6-v2}
   providers:
