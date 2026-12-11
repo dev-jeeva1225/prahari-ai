@@ -55,9 +55,12 @@ Rules:
    | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | from step 1 |
    | `PRAHARI_SECURITY_KEY_PEPPER` / `PRAHARI_SECURITY_JWT_SECRET` | from step 2 |
    | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | from step 2 |
-   | `GEMINI_API_KEY` / `GROQ_API_KEY` | optional; leave empty to use only the simulated providers |
+   | `GEMINI_API_KEY` / `GROQ_API_KEY` | optional free-tier keys ([Google AI Studio](https://aistudio.google.com/apikey), [Groq console](https://console.groq.com/keys)); leave empty to use only the simulated providers |
+   | `GEMINI_ENABLED` / `GROQ_ENABLED` | `true` for each provider whose key you set, otherwise `false` |
 
-   The blueprint already sets `PRAHARI_SECURE_COOKIES=true`, `LOG_FORMAT=ecs`, `DB_POOL_SIZE=5` and `GEMINI_ENABLED`/`GROQ_ENABLED=false`. To use a real provider, set its key and change its `*_ENABLED` value to `true`.
+   The blueprint already sets `PRAHARI_SECURE_COOKIES=true`, `LOG_FORMAT=ecs` and `DB_POOL_SIZE=5`. The two `*_ENABLED` switches are `sync: false`, so they live only in the Render dashboard and a later Blueprint sync never turns a provider off.
+
+   With both keys, `prahari/smart` (used by PaySetu and the playground) tries Gemini, then Groq, then the simulated provider. When a free tier hits its rate limit (429), the next provider answers in the same request, and the circuit breaker skips a provider that keeps failing. The public demo scenarios always use the simulated providers, so free-tier limits never affect them.
 3. Decide on the two settings the blueprint does not set:
    - **`SPRINGDOC_ENABLED`** (default `true`). When on, Swagger UI (`/api/v1/docs`) and the OpenAPI spec (`/api/v1/openapi`) are public. That is useful for a portfolio demo: reviewers can browse the API. It also describes every endpoint to anyone. Every endpoint still needs its own authentication, so this is not a hole, but set `false` if you prefer a smaller surface.
    - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and check it in step 7.
