@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +17,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void secondIdenticalRequestIsAnExactCacheHit() throws Exception {
         String key = key().plaintext();
-        String body = userMessage("How do I reset my password for account " + UUID.randomUUID() + "?", false);
+        String body = userMessage("How do I reset my password for account " + uniqueText() + "?", false);
 
         var first = chat(key, body);
         var second = chat(key, body);
@@ -35,7 +34,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void noStoreHeaderBypassesCache() throws Exception {
         String key = key().plaintext();
-        String body = userMessage("Refund status " + UUID.randomUUID(), false);
+        String body = userMessage("Refund status " + uniqueText(), false);
         chat(key, body);
         var r = chat(key, body, "x-prahari-cache-control", "no-store");
         assertThat(r.headers().firstValue("x-prahari-cache")).hasValue("bypass");
@@ -44,7 +43,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void piiIsRestoredForCallerButNeverStored() throws Exception {
         String key = key().plaintext();
-        String marker = UUID.randomUUID().toString();
+        String marker = uniqueText();
         var r = chat(key, userMessage("Update KYC " + marker + ": Aadhaar " + AADHAAR + ", PAN ABCPE1234F", false));
 
         assertThat(r.statusCode()).isEqualTo(200);
@@ -71,7 +70,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void streamingRestoresPiiAndEndsWithDone() throws Exception {
         String key = key().plaintext();
-        var r = chat(key, userMessage("KYC check " + UUID.randomUUID() + " Aadhaar " + AADHAAR, true));
+        var r = chat(key, userMessage("KYC check " + uniqueText() + " Aadhaar " + AADHAAR, true));
 
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(r.headers().firstValue("content-type")).hasValueSatisfying(v -> assertThat(v).startsWith("text/event-stream"));
@@ -97,7 +96,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void streamedResponseIsCachedAndServedAsStream() throws Exception {
         String key = key().plaintext();
-        String body = userMessage("Opening hours " + UUID.randomUUID(), true);
+        String body = userMessage("Opening hours " + uniqueText(), true);
         chat(key, body);
         var second = chat(key, body);
         assertThat(second.headers().firstValue("x-prahari-cache")).hasValue("exact");
@@ -115,7 +114,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void revokedKeyIsRejected() throws Exception {
         var issued = key();
-        assertThat(chat(issued.plaintext(), userMessage("hi " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
+        assertThat(chat(issued.plaintext(), userMessage("hi " + uniqueText(), false)).statusCode()).isEqualTo(200);
         apiKeys.revoke(tenantId(), issued.id());
         assertThat(chat(issued.plaintext(), userMessage("hi", false)).statusCode()).isEqualTo(401);
     }
@@ -137,8 +136,8 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void rateLimitReturns429WithRetryAfter() throws Exception {
         String key = key(policy(Policy.PiiMode.REDACT, 1), null).plaintext();
-        assertThat(chat(key, userMessage("first " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
-        var limited = chat(key, userMessage("second " + UUID.randomUUID(), false));
+        assertThat(chat(key, userMessage("first " + uniqueText(), false)).statusCode()).isEqualTo(200);
+        var limited = chat(key, userMessage("second " + uniqueText(), false));
         assertThat(limited.statusCode()).isEqualTo(429);
         assertThat(json(limited).at("/error/code").stringValue()).isEqualTo("rate_limit_exceeded");
         assertThat(limited.headers().firstValue("retry-after")).isPresent();
@@ -147,7 +146,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void exhaustedBudgetReturnsInsufficientQuota() throws Exception {
         String key = key(policy(Policy.PiiMode.REDACT, 1000), BigDecimal.ZERO).plaintext();
-        var r = chat(key, userMessage("anything " + UUID.randomUUID(), false));
+        var r = chat(key, userMessage("anything " + uniqueText(), false));
         assertThat(r.statusCode()).isEqualTo(429);
         assertThat(json(r).at("/error/code").stringValue()).isEqualTo("insufficient_quota");
     }
@@ -155,7 +154,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
     @Test
     void budgetIsChargedWithActualCost() throws Exception {
         var issued = key(policy(Policy.PiiMode.REDACT, 1000), new BigDecimal("100"));
-        var r = chat(issued.plaintext(), userMessage("charge me " + UUID.randomUUID(), false));
+        var r = chat(issued.plaintext(), userMessage("charge me " + uniqueText(), false));
         BigDecimal headerCost = new BigDecimal(r.headers().firstValue("x-prahari-cost-inr").orElseThrow());
         var usage = budgets.usage(tenantId(), issued.id());
         assertThat(usage).singleElement().satisfies(u -> {
@@ -171,7 +170,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
         assertThat(r.statusCode()).isEqualTo(403);
         assertThat(json(r).at("/error/code").stringValue()).isEqualTo("pii_blocked");
         assertThat(r.body()).doesNotContain("ABCPE1234F");
-        assertThat(chat(key, userMessage("no personal data " + UUID.randomUUID(), false)).statusCode()).isEqualTo(200);
+        assertThat(chat(key, userMessage("no personal data " + uniqueText(), false)).statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -179,7 +178,7 @@ class GatewayIntegrationTest extends IntegrationTestBase {
         String key = key().plaintext();
         var r = chat(key, userMessage("PAN ABCPE1234F", false), "x-prahari-pii-mode", "block");
         assertThat(r.statusCode()).isEqualTo(403);
-        var allowAttempt = chat(key, userMessage("PAN ABCPE1234F " + UUID.randomUUID(), false), "x-prahari-pii-mode", "allow");
+        var allowAttempt = chat(key, userMessage("PAN ABCPE1234F " + uniqueText(), false), "x-prahari-pii-mode", "allow");
         assertThat(allowAttempt.headers().firstValue("x-prahari-redactions")).hasValue("1");
     }
 

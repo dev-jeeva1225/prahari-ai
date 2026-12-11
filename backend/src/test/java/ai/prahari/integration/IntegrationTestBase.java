@@ -63,6 +63,19 @@ abstract class IntegrationTestBase {
 
     final HttpClient http = HttpClient.newHttpClient();
 
+    /**
+     * A unique suffix for prompt text, made of letters only. A random UUID can contain a run of
+     * digits that the PII detector reads as a phone or Aadhaar number, which adds a redaction and
+     * makes assertions on redaction counts flaky.
+     */
+    static String uniqueText() {
+        StringBuilder sb = new StringBuilder();
+        for (char c : UUID.randomUUID().toString().replace("-", "").toCharArray()) {
+            sb.append(Character.isDigit(c) ? (char) ('g' + (c - '0')) : c);
+        }
+        return sb.toString();
+    }
+
     UUID tenantId() {
         return bootstrap.demo().tenantId();
     }
