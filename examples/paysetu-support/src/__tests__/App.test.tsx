@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../App.tsx'
 import type { ChatResponse } from '../../shared/types.ts'
@@ -88,6 +88,63 @@ describe('App', () => {
 
     render(<App />)
     expect(screen.queryByText('hello')).not.toBeInTheDocument()
+  })
+
+  it('clears the panel and its counters on New chat', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Done.', meta })))
+    render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'hello{Enter}')
+    await screen.findByText('Done.')
+    const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
+    expect(within(panel).getByText('“hello”')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /New chat/ }))
+
+    expect(within(panel).queryByText('“hello”')).not.toBeInTheDocument()
+    expect(within(panel).getByText('Nothing yet in this chat')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /New chat/ })).toBeDisabled()
+  })
+
+  it('asks a demo question in a new chat, so the cache can match it', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Done.', meta }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'hello{Enter}')
+    await screen.findByText('Done.')
+
+    const demos = screen.getByRole('group', { name: /Demo questions/ })
+    await userEvent.click(within(demos).getByRole('button', { name: /Common question/ }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+
+    const second = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))
+    expect(second.messages).toEqual([{ role: 'user', content: 'How do I reset my UPI PIN?' }])
+    expect(screen.queryByText('hello')).not.toBeInTheDocument()
+  })
+
+  it('opens the matching panel card from the chip under an answer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'First answer.', meta }))
+        .mockResolvedValueOnce(reply({ ok: true, reply: 'Second answer.', meta: { ...meta, requestId: 'req_2' } })),
+    )
+    render(<App />)
+    const box = screen.getByLabelText('Your message')
+    await userEvent.type(box, 'one{Enter}')
+    await screen.findByText('First answer.')
+    await userEvent.type(box, 'two{Enter}')
+    await screen.findByText('Second answer.')
+
+    const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
+    const cardFor = (q: string) => within(panel).getByRole('button', { name: new RegExp(q) })
+    expect(cardFor('“two”')).toHaveAttribute('aria-expanded', 'true')
+    expect(cardFor('“one”')).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: /What Prahari did for answer 1:/ }))
+
+    expect(cardFor('“one”')).toHaveAttribute('aria-expanded', 'true')
+    expect(cardFor('“two”')).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('explains a platform timeout page instead of blaming the connection', async () => {

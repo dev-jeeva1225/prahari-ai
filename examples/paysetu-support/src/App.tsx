@@ -106,6 +106,8 @@ export function App() {
   const [pending, setPending] = useState(false)
   const [showInspector, setShowInspector] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
+  /** The inspector card to open: null = the newest, -1 = none. */
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const { theme, toggle } = useTheme()
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -128,14 +130,21 @@ export function App() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`
   }, [input])
 
-  async function send(text: string) {
+  /**
+   * Sends a message. `fresh` starts a new chat first: Prahari caches whole conversations, so a
+   * demo question only matches an earlier answer when it is asked without the turns before it.
+   */
+  async function send(text: string, fresh = false) {
     const content = text.trim()
     if (!content || pending) return
     const userMessage: UiMessage = { id: nextId++, role: 'user', content, at: new Date() }
+    const earlier = fresh ? [] : messages
     // Earlier error bubbles are UI only; they are not part of the conversation.
     // Only the latest turns are sent, so long chats keep working.
-    const history = recentHistory([...messages.filter((m) => !m.error), userMessage])
-    setMessages((m) => [...m, userMessage])
+    const history = recentHistory([...earlier.filter((m) => !m.error), userMessage])
+    if (fresh) setEntries([])
+    setSelectedId(null)
+    setMessages([...earlier, userMessage])
     setInput('')
     setPending(true)
     try {
@@ -150,7 +159,8 @@ export function App() {
         : { id: nextId++, role: 'assistant', content: body.error, meta: body.meta, error: true, at: new Date() }
       setMessages((m) => [...m, reply])
       if (body.meta) {
-        setEntries((e) => [{ id: reply.id, question: content, meta: body.meta!, error: body.ok ? null : body.error }, ...e])
+        const entry: InspectorEntry = { id: reply.id, question: content, meta: body.meta, error: body.ok ? null : body.error, at: reply.at.toISOString() }
+        setEntries((e) => [entry, ...e])
       }
     } catch {
       setMessages((m) => [
@@ -175,11 +185,24 @@ export function App() {
     }
   }
 
+  /** A new chat starts clean everywhere: the conversation and the panel that explains it. */
   function newChat() {
     setMessages([])
+    setEntries([])
+    setSelectedId(null)
     setInput('')
     inputRef.current?.focus()
   }
+
+  /** Opens the panel card for one answer (from the chip under it). */
+  function inspect(id: number) {
+    setSelectedId(id)
+    if (isDesktop()) setShowInspector(true)
+    else setSheetOpen(true)
+  }
+
+  // Answer number in this chat, matching the "#n" on its panel card.
+  const numberOf = new Map(entries.map((e, i) => [e.id, entries.length - i]))
 
   function toggleInspector() {
     if (isDesktop()) setShowInspector((v) => !v)
@@ -207,7 +230,7 @@ export function App() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <HeaderButton onClick={newChat} label="New chat" title="Start a new conversation">
+            <HeaderButton onClick={newChat} label="New chat" title="Start a new conversation" disabled={pending || (messages.length === 0 && entries.length === 0)}>
               <RotateCcw className="size-4" aria-hidden />
               <span className="hidden sm:inline">New chat</span>
             </HeaderButton>
@@ -245,15 +268,27 @@ export function App() {
           className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 shadow-soft backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/60 dark:shadow-none"
         >
           <div ref={listRef} className="flex-1 space-y-5 overflow-y-auto px-4 pb-6 pt-5 sm:px-6" aria-live="polite">
-            {messages.length === 0 && <Welcome onPick={(t) => void send(t)} />}
+            {messages.length === 0 && <Welcome panelOpen={showInspector} onPick={(t) => void send(t, true)} />}
             {messages.map((m) => (
-              <Message key={m.id} message={m} showMeta={showInspector} />
+              <Message
+                key={m.id}
+                message={m}
+                showMeta={showInspector}
+                number={numberOf.get(m.id) ?? 0}
+                selected={m.id === selectedId}
+                onInspect={() => inspect(m.id)}
+              />
             ))}
             {pending && <Typing />}
           </div>
 
           {messages.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:px-6" aria-label="Suggested questions">
+            <div
+              className="flex items-center gap-2 overflow-x-auto px-4 pb-2 pt-1 [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] sm:px-6"
+              role="group" aria-label="Demo questions, each opens a new chat">
+              <span className="shrink-0 text-[11px] font-medium text-zinc-400" title="Prahari caches whole conversations, so a demo question is asked in a new chat to match earlier answers.">
+                Try in a new chat:
+              </span>
               {SUGGESTIONS.map((s) => {
                 const Icon = KIND_STYLE[s.kind].icon
                 return (
@@ -261,7 +296,7 @@ export function App() {
                     key={s.label}
                     type="button"
                     disabled={pending}
-                    onClick={() => void send(s.text)}
+                    onClick={() => void send(s.text, true)}
                     title={s.hint}
                     className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition-all hover:-translate-y-px hover:border-brand-300 hover:text-brand-700 hover:shadow-sm active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-brand-500/60 dark:hover:text-brand-300"
                   >
@@ -306,7 +341,7 @@ export function App() {
           </form>
         </section>
 
-        {showInspector && <Inspector entries={entries} className="hidden lg:flex" />}
+        {showInspector && <Inspector entries={entries} selectedId={selectedId} onSelect={setSelectedId} className="hidden lg:flex" />}
       </main>
 
       {/* Mobile: the header button opens the panel as a slide-up sheet. */}
@@ -315,7 +350,7 @@ export function App() {
           <button type="button" aria-label="Close panel" className="absolute inset-0 animate-[fade-up_0.2s_ease-out_both] bg-zinc-950/40 backdrop-blur-sm" onClick={() => setSheetOpen(false)} />
           <div className="absolute inset-x-0 bottom-0 flex max-h-[85vh] animate-sheet-up flex-col">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/70" aria-hidden />
-            <Inspector entries={entries} onClose={() => setSheetOpen(false)} className="rounded-b-none" />
+            <Inspector entries={entries} selectedId={selectedId} onSelect={setSelectedId} onClose={() => setSheetOpen(false)} className="rounded-b-none" />
           </div>
         </div>
       )}
@@ -331,25 +366,50 @@ export function App() {
   )
 }
 
-function HeaderButton({ onClick, label, title, children }: { onClick: () => void; label: string; title: string; children: React.ReactNode }) {
+function HeaderButton({
+  onClick,
+  label,
+  title,
+  disabled,
+  children,
+}: {
+  onClick: () => void
+  label: string
+  title: string
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={label}
       title={title}
-      className="inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.97] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+      className="inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
     >
       {children}
     </button>
   )
 }
 
-function Message({ message: m, showMeta }: { message: UiMessage; showMeta: boolean }) {
+function Message({
+  message: m,
+  showMeta,
+  number,
+  selected,
+  onInspect,
+}: {
+  message: UiMessage
+  showMeta: boolean
+  number: number
+  selected: boolean
+  onInspect: () => void
+}) {
   const mine = m.role === 'user'
   return (
     <div className={cn('flex animate-[fade-up_0.35s_var(--ease-out-expo)_both] items-end gap-2.5', mine ? 'justify-end' : 'justify-start')}>
-      {!mine && <PaySetuMark className="mb-5 size-7 rounded-lg" />}
+      {!mine && <PaySetuMark className="mt-1 size-7 self-start rounded-lg" />}
       <div className={cn('flex max-w-[85%] flex-col sm:max-w-[75%]', mine ? 'items-end' : 'items-start')}>
         <div
           className={cn(
@@ -364,7 +424,7 @@ function Message({ message: m, showMeta }: { message: UiMessage; showMeta: boole
         <span className="mt-1 px-1 text-[11px] text-zinc-400">
           {mine ? 'You' : 'PaySetu assistant'} · {timeFormat.format(m.at)}
         </span>
-        {showMeta && m.meta && <MetaStrip meta={m.meta} />}
+        {showMeta && m.meta && !m.error && <MetaStrip meta={m.meta} number={number} selected={selected} onInspect={onInspect} />}
       </div>
     </div>
   )
@@ -383,7 +443,7 @@ function Typing() {
   )
 }
 
-function Welcome({ onPick }: { onPick: (text: string) => void }) {
+function Welcome({ panelOpen, onPick }: { panelOpen: boolean; onPick: (text: string) => void }) {
   return (
     <div className="mx-auto max-w-2xl pb-6 pt-8 text-center sm:pb-10 sm:pt-14">
       <div className="mx-auto mb-5 w-fit animate-[scale-in_0.4s_var(--ease-out-expo)_both]">
@@ -393,8 +453,17 @@ function Welcome({ onPick }: { onPick: (text: string) => void }) {
         Hi! How can we help with your payments today?
       </h1>
       <p className="mx-auto mt-2 max-w-md animate-in text-sm text-zinc-600 dark:text-zinc-400" style={{ '--i': 2 } as React.CSSProperties}>
-        This is what a customer sees. Turn on <strong className="font-semibold text-guard-600 dark:text-guard-400">“what Prahari did”</strong> to see the
-        gateway's work behind each answer.
+        {panelOpen ? (
+          <>
+            This is what a customer sees. The <strong className="font-semibold text-guard-600 dark:text-guard-400">Prahari panel</strong> shows the gateway's
+            work behind each answer.
+          </>
+        ) : (
+          <>
+            This is what a customer sees. Open <strong className="font-semibold text-guard-600 dark:text-guard-400">“what Prahari did”</strong> to see the
+            gateway's work behind each answer.
+          </>
+        )}
       </p>
       <ul className="mt-8 grid gap-3 text-left sm:grid-cols-2">
         {SUGGESTIONS.map((s, i) => {
