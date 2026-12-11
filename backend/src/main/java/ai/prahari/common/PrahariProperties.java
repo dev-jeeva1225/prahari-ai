@@ -34,7 +34,7 @@ public record PrahariProperties(
     public record Cache(double eligibleMaxTemperature) {
     }
 
-    public record Embedding(String provider, String resourceCacheDir, String modelDir) {
+    public record Embedding(String provider, String modelDir) {
     }
 
     public record ProviderSettings(boolean enabled, String baseUrl, String apiKey) {

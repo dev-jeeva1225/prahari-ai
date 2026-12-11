@@ -29,24 +29,14 @@
         <springdoc.version>3.2.1</springdoc.version>
         <uuid-creator.version>6.1.1</uuid-creator.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <spring-ai.version>2.1.0</spring-ai.version>
+        <onnxruntime.version>1.21.1</onnxruntime.version>
+        <djl.version>0.36.0</djl.version>
         <archunit.version>1.5.1</archunit.version>
         <wiremock.version>3.13.2</wiremock.version>
         <jqwik.version>1.10.2</jqwik.version>
         <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-bom</artifactId>
-                <version>${spring-ai.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <dependencies>
         <!-- Web, security, data -->
@@ -129,10 +119,17 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Local embeddings (ONNX all-MiniLM-L6-v2), used off the proxy path -->
+        <!-- Local embeddings (ONNX all-MiniLM-L6-v2), used off the proxy path. ONNX Runtime and the
+             tokenizer only: no Spring AI wrapper, so the PyTorch engine is never pulled in. -->
         <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-transformers</artifactId>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.djl.huggingface</groupId>
+            <artifactId>tokenizers</artifactId>
+            <version>${djl.version}</version>
         </dependency>
 
         <dependency>

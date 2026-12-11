@@ -9,7 +9,7 @@ A gateway must forward requests almost unchanged. Callers rely on fields the gat
 
 ## Decision
 
-Write a small `LlmProvider` interface and one `OpenAiCompatibleProvider` on the JDK `HttpClient`. The request body stays a Jackson `ObjectNode`; the gateway only rewrites `model` (and sets `stream`/`stream_options`). Gemini (OpenAI-compatible endpoint), Groq, OpenAI, Ollama and similar APIs all use the same adapter. Spring AI is used only off the proxy path, for local ONNX embeddings.
+Write a small `LlmProvider` interface and one `OpenAiCompatibleProvider` on the JDK `HttpClient`. The request body stays a Jackson `ObjectNode`; the gateway only rewrites `model` (and sets `stream`/`stream_options`). Gemini (OpenAI-compatible endpoint), Groq, OpenAI, Ollama and similar APIs all use the same adapter. Spring AI was used only off the proxy path, for local ONNX embeddings, and was later removed (see ADR-0008, update of 2026-12-11).
 
 ### Update (2026-12, PR #15)
 
