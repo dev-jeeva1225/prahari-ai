@@ -236,7 +236,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |
 | `PRAHARI_EMBEDDING_CACHE_DIR` | temp dir | Cache directory if the model must be downloaded |
-| `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint |
+| `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint (free tier works; on a 429 the next provider in the chain answers) |
 | `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
 | `GEMINI_MODEL` / `GROQ_MODEL` | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names for the real providers |
 | `PRAHARI_DEMO_ENABLED` | `true` | Public demo scenarios, playground and the read-only demo viewer |

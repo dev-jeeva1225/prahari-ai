@@ -32,10 +32,12 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # "true" or "false". Set in the dashboard, not here, so a later Blueprint sync never turns a
+      # configured provider off. Without a key the provider is dropped from the chain anyway.
       - key: GEMINI_ENABLED
-        value: "false"
+        sync: false
       - key: GROQ_ENABLED
-        value: "false"
+        sync: false
       - key: PRAHARI_SECURE_COOKIES
         value: "true"
       - key: LOG_FORMAT
