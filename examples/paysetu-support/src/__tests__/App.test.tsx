@@ -49,6 +49,28 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: /Open in Prahari dashboard/ })).toHaveAttribute('href', meta.dashboardUrl)
   })
 
+  it('shows the masked message the AI received, with a placeholder of the masked type', async () => {
+    const phoneMeta = {
+      ...meta,
+      cache: 'miss',
+      provider: 'gemini',
+      redactionTypes: { PHONE: 1 },
+      sentToAi: 'is aadhar 8645 linked with [PHONE_1]?',
+    }
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'I cannot check that.', meta: phoneMeta })))
+    render(<App />)
+
+    await userEvent.type(screen.getByLabelText('Your message'), 'is aadhar 8645 linked with 9010203012?{Enter}')
+    await screen.findByText('I cannot check that.')
+
+    const sent = screen.getByLabelText('Message as the AI received it')
+    expect(sent).toHaveTextContent('is aadhar 8645 linked with [PHONE_1]?')
+    expect(sent).not.toHaveTextContent('9010203012')
+    expect(within(sent).getByText('[PHONE_1]').tagName).toBe('MARK')
+    expect(screen.getByText('[PHONE_1]', { selector: 'code' })).toBeInTheDocument()
+    expect(screen.queryByText('[AADHAAR_1]', { selector: 'code' })).not.toBeInTheDocument()
+  })
+
   it('shows the friendly error and keeps it out of the next request', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

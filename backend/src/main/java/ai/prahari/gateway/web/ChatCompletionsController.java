@@ -59,6 +59,7 @@ public class ChatCompletionsController {
                                 @RequestHeader(value = "Authorization", required = false) String authorization,
                                 @RequestHeader(value = "x-prahari-cache-control", required = false) String cacheControl,
                                 @RequestHeader(value = "x-prahari-pii-mode", required = false) String piiMode,
+                                @RequestHeader(value = "x-prahari-show-redacted", required = false) String showRedacted,
                                 HttpServletResponse response) throws IOException {
         String requestId = Ids.newRequestId();
         MDC.put("request_id", requestId);
@@ -70,7 +71,8 @@ public class ChatCompletionsController {
             ObjectNode body = parse(readBody(request));
             ClientOptions client = new ClientOptions(
                     cacheControl != null && cacheControl.toLowerCase(Locale.ROOT).contains("no-store"),
-                    parsePiiMode(piiMode));
+                    parsePiiMode(piiMode),
+                    "true".equalsIgnoreCase(showRedacted == null ? null : showRedacted.trim()));
             GatewayResult result = gateway.handle(ctx, null, principal, body, client,
                     new ServletStreamSink(response, mapper));
             if (result != null) {

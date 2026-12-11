@@ -313,7 +313,7 @@ examples:
 
 | Type | Shape |
 |---|---|
-| Aadhaar | 12 digits, first digit 2–9, often written `XXXX XXXX XXXX` |
+| Aadhaar | 12 digits, first digit 2–9, often written `XXXX XXXX XXXX`. A Virtual ID (VID) is a 16-digit stand-in that can be used instead |
 | PAN (Permanent Account Number) | 5 letters, 4 digits, 1 letter; the 4th letter is the holder type (P person, C company...) |
 | GSTIN (GST Identification Number) | 15 characters that embed a PAN, ending in a check character |
 | Card number | 13–19 digits |
@@ -740,7 +740,7 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest` and
 `evals/PiiEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The suite has 210 backend, 39 frontend and 31
+results in `loadtest/results/local-2026-12-10.md`. The suite has 220 backend, 39 frontend and 34
 chatbot tests plus 2 eval suites, and 90.8% line coverage of the core packages (87.6% overall).
 
 ### Key takeaways
@@ -2348,7 +2348,7 @@ robot user that reads the screen and presses buttons.
 **4. How Prahari uses it.** Dashboard tests in `frontend/src/pages/__tests__/`,
 `frontend/src/pages/app/__tests__/`, `frontend/src/layouts/__tests__/` and
 `frontend/src/components/demo/__tests__/` (39 tests); PaySetu tests in
-`examples/paysetu-support/src/__tests__/` (31 tests: server handler with a fake Prahari,
+`examples/paysetu-support/src/__tests__/` (34 tests: server handler with a fake Prahari,
 per-visitor limit, chat storage, and the UI).
 Setup files import `@testing-library/jest-dom/vitest`.
 

@@ -128,6 +128,7 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 | Type | Shape | Extra validation |
 |---|---|---|
 | Aadhaar | 12 digits, first digit 2–9, optional spaces or hyphens | Verhoeff checksum |
+| Aadhaar, labelled | 12 digits, or a 16-digit Virtual ID, within 25 characters after the word *Aadhaar* (`aadhar`, `adhaar`, any case) or *UIDAI* | None: the label is the evidence, so a mistyped or made-up number the customer calls an Aadhaar is still masked |
 | PAN inside a GSTIN | 15 characters: 2 digits, a PAN, an entity character (digit or letter), `Z`, a check character | PAN holder type and the GSTIN mod-36 check character; the whole GSTIN is masked as `PAN` |
 | PAN | 5 letters, 4 digits, 1 letter | 4th letter must be a valid holder type (P, C, H, F, A, T, B, L, J, G) |
 | Card | 13–19 digits with optional separators | Luhn checksum |

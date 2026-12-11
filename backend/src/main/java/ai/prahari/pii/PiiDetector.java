@@ -26,7 +26,11 @@ public final class PiiDetector {
         }
     }
 
-    private record Rule(PiiType type, Pattern pattern, Predicate<String> validator) {
+    /** {@code group} is the regex group holding the value: 0 for the whole match. */
+    private record Rule(PiiType type, Pattern pattern, Predicate<String> validator, int group) {
+        Rule(PiiType type, Pattern pattern, Predicate<String> validator) {
+            this(type, pattern, validator, 0);
+        }
     }
 
     /** PAN 4th character: the holder type (P person, C company, H HUF, F firm, ...). */
@@ -39,6 +43,13 @@ public final class PiiDetector {
             new Rule(PiiType.AADHAAR,
                     Pattern.compile("(?<!\\d[ -]?)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![ -]?\\d)"),
                     v -> Checksums.verhoeffValid(digitsOnly(v))),
+            // A 12-digit number (or a 16-digit Aadhaar Virtual ID) that the text itself calls an
+            // Aadhaar is masked even when its check digit is wrong: a mistyped or made-up number is
+            // still meant as one, and the label makes a false match unlikely.
+            new Rule(PiiType.AADHAAR,
+                    Pattern.compile("(?i)(?<![A-Za-z])(?:a{1,2}dh{1,2}a{1,2}r|uidai)(?![A-Za-z])[^\\d\\n]{0,25}?"
+                            + "(?<![\\d])(\\d{4}[ -]?\\d{4}[ -]?\\d{4}(?:[ -]?\\d{4})?)(?![ -]?\\d)"),
+                    v -> true, 1),
             // A GSTIN embeds the holder's PAN (characters 3 to 12), so it is masked as PAN data.
             new Rule(PiiType.PAN,
                     Pattern.compile("(?<![A-Za-z0-9])\\d{2}[A-Za-z]{5}\\d{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z](?![A-Za-z0-9])"),
@@ -83,8 +94,9 @@ public final class PiiDetector {
             }
             Matcher m = rule.pattern().matcher(folded);
             while (m.find()) {
-                if (rule.validator().test(m.group())) {
-                    candidates.add(new Match(rule.type(), m.start(), m.end(), text.substring(m.start(), m.end())));
+                int g = rule.group();
+                if (rule.validator().test(m.group(g))) {
+                    candidates.add(new Match(rule.type(), m.start(g), m.end(g), text.substring(m.start(g), m.end(g))));
                 }
             }
         }

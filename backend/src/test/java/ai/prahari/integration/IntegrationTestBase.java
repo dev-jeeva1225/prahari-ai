@@ -14,6 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -42,6 +47,29 @@ abstract class IntegrationTestBase {
     static final String ADMIN_PASSWORD = "test-admin-password-1";
     /** Passes the Verhoeff check, so it is detected as an Aadhaar number. */
     static final String AADHAAR = "2345 6789 0124";
+
+    /** Model alias routed to {@link #UPSTREAM}, a fake OpenAI-compatible provider that records requests. */
+    static final String CAPTURE_ALIAS = "prahari/capture";
+
+    /**
+     * A real HTTP provider for tests that must see the exact bytes the gateway sends upstream.
+     * Started once and registered as provider {@code capture}; it is the only provider of
+     * {@link #CAPTURE_ALIAS}, so other tests never reach it.
+     */
+    static final WireMockServer UPSTREAM = new WireMockServer(WireMockConfiguration.options().dynamicPort());
+
+    static {
+        UPSTREAM.start();
+    }
+
+    @DynamicPropertySource
+    static void captureProvider(DynamicPropertyRegistry registry) {
+        registry.add("prahari.providers.capture.enabled", () -> "true");
+        registry.add("prahari.providers.capture.base-url", () -> UPSTREAM.baseUrl() + "/v1");
+        registry.add("prahari.providers.capture.api-key", () -> "test-upstream-key");
+        registry.add("prahari.routes[" + CAPTURE_ALIAS + "][0].provider", () -> "capture");
+        registry.add("prahari.routes[" + CAPTURE_ALIAS + "][0].model", () -> "capture-model");
+    }
 
     @LocalServerPort
     int port;

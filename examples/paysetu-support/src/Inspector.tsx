@@ -411,13 +411,14 @@ function Entry({ entry, number }: { entry: InspectorEntry; number: number }) {
           {pii ? (
             <>
               <strong className="font-semibold text-zinc-900 dark:text-white">{pii}</strong> replaced with placeholders such as{' '}
-              <code className="rounded bg-zinc-100 px-1 font-mono text-[11px] dark:bg-zinc-800">[AADHAAR_1]</code> before the conversation left PaySetu.
+              <code className="rounded bg-zinc-100 px-1 font-mono text-[11px] dark:bg-zinc-800">{examplePlaceholder(meta.redactionTypes)}</code> before the conversation left PaySetu.
               The real values were put back in the answer.
             </>
           ) : (
             'No personal data in this conversation.'
           )}
         </Detail>
+        {meta.sentToAi && <SentToAi text={meta.sentToAi} truncated={meta.sentToAiTruncated === true} />}
         <Detail label="Cache">{story.detail}</Detail>
         {meta.fallbacks > 0 && (
           <Detail label="Failover">The main AI provider failed {meta.fallbacks}×, so Prahari switched to the backup in the same request.</Detail>
@@ -450,6 +451,39 @@ function Pipeline({ stages }: { stages: Stage[] }) {
         </span>
       ))}
     </span>
+  )
+}
+
+/** A placeholder of a type that was actually masked, e.g. [PHONE_1]. */
+function examplePlaceholder(types: Record<string, number>): string {
+  const first = Object.keys(types)[0]
+  return `[${first ?? 'AADHAAR'}_1]`
+}
+
+const PLACEHOLDER = /(\[[A-Z]+_\d+\])/
+
+/** The message as the AI provider received it, with each placeholder highlighted. */
+function SentToAi({ text, truncated }: { text: string; truncated: boolean }) {
+  return (
+    <div>
+      <span className="mr-1.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-400">Sent to AI</span>
+      <span>Your message exactly as the AI received it:</span>
+      <blockquote
+        aria-label="Message as the AI received it"
+        className="mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 font-mono text-[11.5px] leading-relaxed text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
+      >
+        {text.split(PLACEHOLDER).map((part, i) =>
+          PLACEHOLDER.test(part) ? (
+            <mark key={i} className="rounded bg-guard-500/15 px-0.5 font-semibold text-guard-700 dark:text-guard-300">
+              {part}
+            </mark>
+          ) : (
+            part
+          ),
+        )}
+        {truncated && <span className="text-zinc-400"> …</span>}
+      </blockquote>
+    </div>
   )
 }
 

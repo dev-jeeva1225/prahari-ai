@@ -87,8 +87,9 @@ Streaming, usage reporting and the error format are unchanged, so existing SDK r
 | `x-prahari-redaction-types` | Masked types and counts, never values, e.g. `AADHAAR=1,PAN=1` |
 | `x-prahari-cost-inr` | Cost of the call in INR, at list price (non-streaming only) |
 | `x-prahari-fallbacks` | Number of failed or skipped provider attempts before success |
+| `x-prahari-redacted-prompt` | Only when the request sent `x-prahari-show-redacted: true`: the last user message exactly as the provider received it, after masking, base64url-encoded UTF-8 (at most 2,000 characters; `x-prahari-redacted-prompt-truncated: true` when cut) |
 
-Callers can make behaviour stricter per request, never looser: `x-prahari-cache-control: no-store` and `x-prahari-pii-mode: redact|block`.
+Callers can make behaviour stricter per request, never looser: `x-prahari-cache-control: no-store` and `x-prahari-pii-mode: redact|block`. `x-prahari-show-redacted: true` asks for the masked copy of the message. The caller already has the raw text, so the echo reveals nothing new; it lets an app show what left for the provider.
 
 ## Features
 
@@ -178,7 +179,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 210 backend + 39 frontend + 31 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 220 backend + 39 frontend + 34 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
