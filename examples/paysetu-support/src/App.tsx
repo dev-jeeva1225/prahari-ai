@@ -13,18 +13,12 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react'
-import type { ChatMessage, ChatResponse, GatewayMeta } from '../shared/types.ts'
+import type { ChatResponse } from '../shared/types.ts'
+import { loadChat, nextIdAfter, saveChat, type UiMessage } from './chatStorage.ts'
 import { Inspector, MetaStrip, type InspectorEntry } from './Inspector.tsx'
 import { PaySetuMark } from './Brand.tsx'
 import { cn } from './cn.ts'
 import { useTheme } from './theme.ts'
-
-interface UiMessage extends ChatMessage {
-  id: number
-  at: Date
-  meta?: GatewayMeta | null
-  error?: boolean
-}
 
 type SuggestionKind = 'cache' | 'privacy' | 'guard'
 
@@ -88,8 +82,13 @@ const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '
 let nextId = 1
 
 export function App() {
-  const [messages, setMessages] = useState<UiMessage[]>([])
-  const [entries, setEntries] = useState<InspectorEntry[]>([])
+  const [saved] = useState(() => {
+    const chat = loadChat()
+    nextId = Math.max(nextId, nextIdAfter(chat))
+    return chat
+  })
+  const [messages, setMessages] = useState<UiMessage[]>(saved.messages)
+  const [entries, setEntries] = useState<InspectorEntry[]>(saved.entries)
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [showInspector, setShowInspector] = useState(true)
@@ -105,6 +104,8 @@ export function App() {
     if (messages.length === 0) list.scrollTo({ top: 0 })
     else list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [messages, pending])
+
+  useEffect(() => saveChat({ messages, entries }), [messages, entries])
 
   // Autosize the composer up to ~6 lines.
   useLayoutEffect(() => {

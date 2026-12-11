@@ -35,6 +35,8 @@ You need the Prahari backend running (see the main README) and a Prahari API key
 
 The cache works across customers on the **first message** of a conversation, which is where most repeated support questions are. Follow-up messages carry the conversation history, so they are only reused for an identical conversation.
 
+The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
+
 ## Deploy (Vercel, free)
 
 1. Import the repository in Vercel as a new project and set **Root Directory** to `examples/paysetu-support`.

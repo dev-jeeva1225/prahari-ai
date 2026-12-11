@@ -24,7 +24,10 @@ beforeAll(() => {
   Element.prototype.scrollTo = () => {}
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  sessionStorage.clear()
+})
 
 describe('App', () => {
   it('sends the conversation to /api/chat and explains what Prahari did', async () => {
@@ -60,5 +63,36 @@ describe('App', () => {
 
     const second = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))
     expect(second.messages.map((m: { content: string }) => m.content)).toEqual(['first', 'second'])
+  })
+
+  it('keeps the open chat across a page refresh, in sessionStorage only', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Your KYC is being verified.', meta })))
+    const first = render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'KYC status?{Enter}')
+    await screen.findByText('Your KYC is being verified.')
+    first.unmount()
+
+    render(<App />)
+    expect(screen.getByText('KYC status?')).toBeInTheDocument()
+    expect(screen.getByText('Your KYC is being verified.')).toBeInTheDocument()
+    expect(localStorage.getItem('paysetu-chat-v1')).toBeNull()
+  })
+
+  it('forgets the conversation on New chat', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Done.', meta })))
+    const first = render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'hello{Enter}')
+    await screen.findByText('Done.')
+    await userEvent.click(screen.getByRole('button', { name: /New chat/ }))
+    first.unmount()
+
+    render(<App />)
+    expect(screen.queryByText('hello')).not.toBeInTheDocument()
+  })
+
+  it('ignores a corrupt saved chat', () => {
+    sessionStorage.setItem('paysetu-chat-v1', '{not json')
+    render(<App />)
+    expect(screen.getByLabelText('Your message')).toBeInTheDocument()
   })
 })
