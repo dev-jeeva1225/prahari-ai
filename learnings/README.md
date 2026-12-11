@@ -2,8 +2,10 @@
 
 A guided course through this repository. Read the four files in order and you will understand
 what Prahari does, the concepts it rests on, how it is designed, and how every part is built.
-Every statement was checked against the code on `main` (after the backend hardening in PR #15); when the code
-and an older doc disagree, trust the code.
+Every statement was checked against the code on `main` as deployed in Dec 2026 (through PR #29);
+when the code and an older doc disagree, trust the code. The system runs live: dashboard
+`https://prahari-ai-sigma.vercel.app`, PaySetu chatbot `https://paysetu-support.vercel.app`,
+backend `https://prahari-ai-csfx.onrender.com` (Render free, Neon).
 
 ## Reading order
 
@@ -35,7 +37,8 @@ for opening the referenced files.
 learning files explain the same system for a reader who is new to it and link to the ADRs for
 the "why". The ADRs keep their original decision text; ADRs whose facts PR #15 changed
 (0001–0005, 0008–0010, 0012) carry a dated "Update (2026-12, PR #15)" note; 0006, 0007 and 0011
-were still accurate and are unchanged. `docs/PLAN.md` is the original plan, with a
+were still accurate and are unchanged. ADR-0008 has a second note (2026-12-11): the embedder now
+calls ONNX Runtime directly, without Spring AI (PR #25). `docs/PLAN.md` is the original plan, with a
 "Status vs plan" note at the top. `docs/LOCAL_TESTING.md` is the hands-on runbook and
 `docs/DEPLOYMENT.md` the step-by-step deployment guide. If any doc and the code disagree, trust the code.
 

@@ -128,6 +128,8 @@ request body (prompts), so it can cache answers, mask personal data and count to
 deployment: Vercel rewrites `/api/*` and `/v1/*` to the backend (`frontend/vercel.json`), and
 nginx does the same in the local container setup (`deploy/nginx.conf`). Because of this, the
 backend must not trust the client's `X-Forwarded-For` blindly (`…/prahari/common/ClientIpResolver.java`).
+It counts a fixed number of trusted proxy hops from the right (default 1). Production uses 4:
+behind the Vercel rewrite the header reads client, Vercel, Cloudflare, Render.
 
 ### Key takeaways
 
@@ -738,7 +740,7 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest` and
 `evals/PiiEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The README reports 199 backend, 19 frontend and 7
+results in `loadtest/results/local-2026-12-10.md`. The suite has 210 backend, 39 frontend and 31
 chatbot tests plus 2 eval suites, and 90.8% line coverage of the core packages (87.6% overall).
 
 ### Key takeaways
@@ -1176,6 +1178,9 @@ started on demand); **environment variables** set in the project settings.
   enforces a 64 KiB body limit and calls `server/chat.ts`. `PRAHARI_API_KEY` lives only in
   Vercel's environment variables. Its `vercel.json` sets security headers.
 
+Live URLs: dashboard `https://prahari-ai-sigma.vercel.app` (root `frontend/`), PaySetu
+`https://paysetu-support.vercel.app` (root `examples/paysetu-support/`).
+
 Not used: Vercel Edge Middleware, Vercel Postgres or KV.
 
 **5. Commands and config.** Projects are linked in the Vercel dashboard; `vercel.json` in each
@@ -1203,7 +1208,9 @@ renting a small flat: you bring the furniture (your container), they provide the
 **4. How Prahari uses it.** `deploy/render.yaml`: one free Docker web service in Singapore
 built from `backend/Dockerfile`, health check `/livez` (liveness, so a database blip does not
 restart the instance and reload the model), secrets entered by hand, `PRAHARI_SECURE_COOKIES=true`,
-`LOG_FORMAT=ecs`, `DB_POOL_SIZE=5`. Free-plan facts from the README: 512 MB RAM, sleeps after
+`LOG_FORMAT=ecs`, `DB_POOL_SIZE=5`. `PRAHARI_TRUSTED_PROXY_HOPS=4` is set in the Render
+dashboard, not in the Blueprint. The live backend is `https://prahari-ai-csfx.onrender.com`,
+on Neon. Free-plan facts from the README: 512 MB RAM, sleeps after
 15 minutes idle, the first request after that takes about a minute (the UI shows a "waking up"
 banner). `keepalive.yml` can ping it every 10 minutes; its comment notes that one always-on
 service uses about 744 of Render's 750 free instance hours per month.
@@ -2338,9 +2345,11 @@ robot user that reads the screen and presses buttons.
 **3. Core concepts.** `describe`/`it`/`expect`, `render`, `screen.getByRole`, `findBy...`
 (async), mocking `fetch` with `vi.fn()`.
 
-**4. How Prahari uses it.** `frontend/src/pages/__tests__/LoginPage.test.tsx` and
-`frontend/src/pages/app/__tests__/*` (19 tests in total per the README); PaySetu tests in
-`examples/paysetu-support/src/__tests__/` (server handler with a fake Prahari, and the UI).
+**4. How Prahari uses it.** Dashboard tests in `frontend/src/pages/__tests__/`,
+`frontend/src/pages/app/__tests__/`, `frontend/src/layouts/__tests__/` and
+`frontend/src/components/demo/__tests__/` (39 tests); PaySetu tests in
+`examples/paysetu-support/src/__tests__/` (31 tests: server handler with a fake Prahari,
+per-visitor limit, chat storage, and the UI).
 Setup files import `@testing-library/jest-dom/vitest`.
 
 **5. Commands.** `npx vitest run` (once), `npx vitest` (watch mode).

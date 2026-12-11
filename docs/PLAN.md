@@ -31,6 +31,8 @@ Status: Draft v1 · Owner: Jeevan Allu · Date: 2026-12-10
 > - **API key format:** `pk_live_` + an 8-character lookup id (the stored 16-character prefix) + a 32-character base62 secret; only an HMAC-SHA-256 of the whole key is stored.
 > - **Local stack:** `docker compose -f deploy/docker-compose.yml up` starts only Postgres; the app needs `--profile app` (and `--profile observability` for Prometheus and Grafana).
 > - **Evals** (`evals/results/`): the cache set has 342 labelled pairs plus 36 held-out pairs (plan: ~300); the shipped threshold 0.90 was chosen from the sweep. The PII set has 554 entities plus 110 look-alikes (plan: ~500 strings).
+> - **Embeddings (2026-12-11, PR #25; noted 2026-12-12):** Spring AI Transformers was dropped. `LocalOnnxEmbeddingProvider` calls ONNX Runtime and the DJL tokenizer directly, because the Spring AI path did not fit in Render's 512 MB (ADR-0008, update of 2026-12-11).
+> - **Deployed (Dec 2026; noted 2026-12-12):** dashboard and public pages at https://prahari-ai-sigma.vercel.app, PaySetu chatbot at https://paysetu-support.vercel.app, backend on Render free with Neon. `PRAHARI_TRUSTED_PROXY_HOPS` is `4` in production, set from the admin-only `/api/v1/network-check` (PR #29). Runbook: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 

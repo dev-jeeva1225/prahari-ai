@@ -11,8 +11,9 @@ import org.springframework.stereotype.Component;
  * <p>{@code X-Forwarded-For} is a comma-separated list that every proxy appends to, so only the
  * entries added by our own proxies can be trusted: the leftmost entries are whatever the client
  * sent. With {@code trustedProxyHops = n}, the client address is the n-th entry from the right
- * (Render's edge appends one entry, so the default is 1). Without the header, or with fewer
- * entries than trusted hops, the TCP peer address is used.
+ * (default 1). The live deployment, reached through the Vercel rewrite, uses 4 (client, Vercel,
+ * Cloudflare, Render), read from {@code GET /api/v1/network-check}. Without the header, or with
+ * fewer entries than trusted hops, the TCP peer address is used.
  *
  * <p>Spring's forwarded-header handling is turned off ({@code server.forward-headers-strategy:
  * none}) because it trusts the leftmost, client-controlled entry.

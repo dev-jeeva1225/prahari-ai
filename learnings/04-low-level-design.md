@@ -2,7 +2,7 @@
 
 > This file goes class by class and algorithm by algorithm. It assumes the HLD
 > ([03-high-level-design.md](03-high-level-design.md)). Every class, method, constant and SQL
-> statement named here exists as of PR #16. Line numbers are avoided on purpose;
+> statement named here exists as of PR #29 (the deployed version). Line numbers are avoided on purpose;
 > search for the class and method name instead.
 >
 > Path shorthand: `…/prahari/` = `backend/src/main/java/ai/prahari/`.
@@ -182,6 +182,7 @@ or the wait time. Bucket keys used in the code:
 | `KeysController` | List, create, rotate, revoke, set budget, assign policy (section 6). |
 | `PoliciesController` | List, create, update policies (update clears cached principals); purge cache; list audit events (latest 100). |
 | `RequestsController` | Request list with keyset pagination, request detail, summary metrics, time series, live-event stream. |
+| `NetworkCheckController` | `GET /api/v1/network-check` (OWNER or ADMIN). Echoes the caller's own forwarding headers (`X-Forwarded-For`, `CF-Connecting-IP`, ...; each capped at 300 characters), `remoteAddr`, `trustedProxyHops` and the `resolvedClientIp`. Used to pick `PRAHARI_TRUSTED_PROXY_HOPS` after deploying. |
 | `AuditService` | Append-only `audit_events` writes and reads. |
 | `AdminExceptionHandler` | RFC 9457 problem details for the admin package. Messages are fixed strings, never library exception text (which could leak SQL or values); bean-validation errors list `field: message` from the DTO annotations. `AccessDeniedException` → 403 "This account is read-only." |
 
@@ -200,7 +201,7 @@ or the wait time. Bucket keys used in the code:
 | `GatewayException` | `(status, type, code, message, retryAfter)` with factories `invalidRequest`, `unauthorized`, `forbidden`, `rateLimited`, `budgetExhausted`. |
 | `Ids` | UUIDv7 (`uuid-creator`), and `newRequestId()` = `req_` + 32 hex characters. |
 | `Json` | Null-safe readers for Jackson nodes. |
-| `ClientIpResolver` | The n-th `X-Forwarded-For` entry from the right (n = trusted proxy hops, default 1), validated; else the TCP peer. Spring's forwarded-header support is disabled (`server.forward-headers-strategy: none`) because it trusts the leftmost, client-controlled entry. |
+| `ClientIpResolver` | The n-th `X-Forwarded-For` entry from the right (n = `trustedProxyHops()`, default 1, 4 in production: client, Vercel, Cloudflare, Render), validated; else the TCP peer. Spring's forwarded-header support is disabled (`server.forward-headers-strategy: none`) because it trusts the leftmost, client-controlled entry. |
 | `SecretsCheck` | At start-up, lists problems with the JWT secret and pepper (missing, published default, contains `change-me`, < 32 bytes, equal to each other). Throws in production (`secure-cookies=true`), warns otherwise. |
 
 ### Key takeaways
@@ -1394,6 +1395,7 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 | `GET /api/v1/metrics/summary?range=1h\|24h\|7d` | any role | Counts, hit rate, cost, savings, p50/p95 latency (SQL `percentile_cont`), redactions, fallbacks |
 | `GET /api/v1/metrics/timeseries?range=` | any role | `date_bin` buckets of 2 min / 1 h / 6 h |
 | `GET /api/v1/events/stream` | any role | SSE: `ready`, then `request` events; 429 beyond 20 streams per tenant |
+| `GET /api/v1/network-check` | OWNER, ADMIN | The caller's own forwarding headers, `remoteAddr`, `trustedProxyHops` and `resolvedClientIp`; used to set `PRAHARI_TRUSTED_PROXY_HOPS` |
 
 **Error envelope (RFC 9457 problem details)**, `application/problem+json`, from
 `AdminExceptionHandler`:
@@ -1528,7 +1530,11 @@ redirects to `/login`. A 5xx or network error is retried with backoff for about 
 sleeping backend never signs a user out; if it still fails, the page shows an error with a retry
 button. `AppLayout` also renders `WakeUpBanner`, which pings `/api/v1/demo/models`, shows "The
 free-tier backend is waking up" after 2.5 s, retries for up to 180 s, and reloads every query
-once the backend answers after a slow start.
+once the backend answers after a slow start. A VIEWER sees a "Sign in as admin" button: it
+logs out and navigates to `/login?next=<current path>`.
+
+`PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
+and to `/app` ("Dashboard") when signed in.
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
 
@@ -1595,14 +1601,15 @@ cleanup on unmount: close source, clear timers
 ```
 
 `OverviewPage` calls `useLiveEvents([['metrics']])`, so new events refresh the summary and
-time-series queries at most every 5 s, instead of on every event.
+time-series queries at most every 5 s, instead of on every event. `RequestsPage` calls
+`useLiveEvents([['requests']])`, so the table refreshes the same way.
 
 ### 8.6 Pages
 
 | Page | Data | Behaviour |
 |---|---|---|
 | `OverviewPage` | `metrics/summary`, `metrics/timeseries` for a range (1h/24h/7d), live events | Stat cards, Recharts time series, live feed linking to request details |
-| `RequestsPage` | `useInfiniteQuery` over `/api/v1/requests` with `getNextPageParam = nextCursor`; filters model, status, cache | Table; click opens detail |
+| `RequestsPage` | `useInfiniteQuery` over `/api/v1/requests` with `getNextPageParam = nextCursor`; filters model, status, cache; live events | Table, refreshed within 5 s of new requests; click opens detail |
 | `RequestDetailPage` | `/api/v1/requests/{id}` | Summary, attempts (fallback chain), `StageWaterfall` of `stageTimings`, redacted prompt/response if stored |
 | `KeysPage` | `/api/v1/keys`, `/api/v1/policies` | Create, rotate, revoke, edit budget; shows the plaintext key once in a dialog with a copy button |
 | `PoliciesPage` | `/api/v1/policies`, `/api/v1/audit-events`, `/api/v1/demo/models` | Create/edit policies, purge cache, audit list |
@@ -1665,6 +1672,16 @@ dashboard) or the public `req_...` request ID (used by this link and by anyone c
 `x-prahari-request-id` header); the `req_` form is looked up through the indexed `request_id`
 column. Both are scoped to the caller's tenant.
 
+**Browser side.** `src/App.tsx` lays out three columns: the "Chats" sidebar
+(`src/ChatSidebar.tsx`), the chat, and the Prahari panel (`src/Inspector.tsx`). Below 1280 px
+(Tailwind `xl`) the sidebar becomes a drawer. The sidebar has New chat, the current chat, up to
+10 past chats (`MAX_PAST_CHATS`) with a delete button each, Clear all, and the theme toggle.
+`src/chatStorage.ts` keeps the current chat in `sessionStorage` under `paysetu-chat-v1` and past
+chats under `paysetu-past-chats-v1` (`loadChat`, `saveChat`, `loadPastChats`, `savePastChats`,
+`archiveChat`). `archiveChat` puts a chat at the top, skips empty chats and keeps at most 10.
+The Prahari panel has two tabs: "This answer" (one full card with Older/Newer stepping) and
+"All answers" (one line per answer).
+
 ### Key takeaways
 
 - The integration really is one line (`baseURL`); everything else is ordinary app code.
@@ -1689,14 +1706,18 @@ column. Both are scoped to the caller's tenant.
 | `provider/OpenAiCompatibleProviderTest` | contract (WireMock) | Success and usage; 429 with Retry-After; 5xx; 400 not retryable; timeouts; connection refused; SSE parsing; rejected stream; in-band errors; stream without `[DONE]`; stalled body; idle timeout; max duration; 401/404 retryable; invalid chunk retryable |
 | `provider/RoutingServiceTest` | unit | Primary + model rewrite; fallback; no fallback on 4xx; all fail → 503; breaker opens and skips; 4xx does not trip breaker; unknown alias 404; stream fallback on first chunk/pull; mid-stream failure recorded; completed stream success; upstream auth failure → 502; no provider details leak; adapter bug releases permission |
 | `common/ClientIpResolverTest`, `common/SecretsCheckTest` | unit | Trusted hops and spoofing; production secret rules |
+| `embedding/LocalOnnxEmbeddingProviderTest` | unit | Mean pooling uses only the tokens the mask keeps; all-padding input gives zero, not NaN |
+| `gateway/StoredContentLimitsTest` | unit | Stored text cut at 8,000 characters and marked; never splits a surrogate pair; masking before truncation |
+| `tenancy/MaskEmailTest` | unit | Logged admin email keeps the first letter and the domain |
 | `observability/LiveEventsTest` | unit | Stalled subscriber does not block; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
 | `arch/ArchitectureTest` | ArchUnit | Rules in section 1 |
 | `integration/GatewayIntegrationTest` | Testcontainers | Exact hit; `no-store`; PII restored but never stored; streaming restore and `[DONE]`; streamed answer cached and replayed; 401 before body; revoked key; OpenAI-shape 4xx; 429 + Retry-After; budget exhausted; actual-cost charge; BLOCK; client can only tighten PII mode; `/v1/models` |
 | `integration/GatewayHardeningIntegrationTest` | Testcontainers | 413 without buffering; `n` > 1 names the param; tool-call args restored and redacted in history; streamed tool args restored before finish; disconnects logged 499 and settled; cache failure falls through; ALLOW never writes raw PII to cache; partial-PII policy |
 | `integration/ConcurrencyIntegrationTest` | Testcontainers | Parallel reservations never overspend; settle/release; parallel rate limit admits only capacity |
 | `integration/BudgetHardeningIntegrationTest` | Testcontainers | Settle after sweep still records spend; sweeper spares live holds; remove/re-add limit keeps spend; real models priced, unpriced never free |
-| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end |
+| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only |
 | `integration/LiveEventsIntegrationTest` | Testcontainers | Dashboards get content-free summaries; extra streams get 429 |
+| `integration/MaintenanceJobsIntegrationTest` | Testcontainers | Purges audit events past their retention |
 | `integration/RequestLogWriterIntegrationTest` | Testcontainers | Bad row does not drop the batch; NUL stripped; stop writes everything accepted; stops after the web server |
 | `evals/CacheEvalTest`, `evals/PiiEvalTest` | eval (tag `eval`, needs `PRAHARI_EVALS=true`) | Write `evals/results/*.md` |
 
@@ -1706,10 +1727,13 @@ integration classes reuse it. Synthetic Aadhaar `2345 6789 0124` passes Verhoeff
 
 ### 10.2 Frontend and example tests
 
-- `frontend/src/pages/__tests__/LoginPage.test.tsx` and `frontend/src/pages/app/__tests__/`
-  (`KeysPage`, `OverviewPage`, `PoliciesPage`, `RequestsPage`): Vitest + Testing Library with
-  mocked fetch.
-- `examples/paysetu-support/src/__tests__/server.test.ts` (handler with a mocked Prahari) and
+- Dashboard (39 tests): `frontend/src/pages/__tests__/` (`LoginPage`, `DemoPage`),
+  `frontend/src/pages/app/__tests__/` (`KeysPage`, `OverviewPage`, `PoliciesPage`,
+  `RequestsPage`), `frontend/src/layouts/__tests__/` (`AppLayout`, `PublicLayout`) and
+  `frontend/src/components/demo/__tests__/story.test.ts`: Vitest + Testing Library with mocked
+  fetch.
+- PaySetu (31 tests) in `examples/paysetu-support/src/__tests__/`: `server.test.ts` (handler
+  with a mocked Prahari), `visitorLimit.test.ts`, `chatStorage.test.ts`, `describe.test.ts` and
   `App.test.tsx` (UI).
 
 ### 10.3 CI (`.github/workflows/`)

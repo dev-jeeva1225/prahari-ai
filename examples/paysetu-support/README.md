@@ -35,7 +35,7 @@ You need the Prahari backend running (see the main README) and a Prahari API key
 
 The cache works across customers on the **first message** of a conversation, which is where most repeated support questions are. Follow-up messages carry the conversation history, so they are only reused for an identical conversation.
 
-The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation and the panel. The chat it replaces goes to the **Chats** sidebar on the left (a drawer on smaller screens), which keeps the last 10 chats of the tab (also in `sessionStorage`); opening one brings back its panel too. The demo questions shown during a conversation open a new chat, because Prahari caches whole conversations and a repeat only matches without the earlier turns. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
+The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation and the panel. The chat it replaces goes to the **Chats** sidebar on the left (a drawer on smaller screens), which keeps the last 10 chats of the tab (also in `sessionStorage`); opening one brings back its panel too. Each chat has a delete button, **Clear all** removes them all, and the sidebar also holds the light/dark theme toggle. The demo questions shown during a conversation open a new chat, because Prahari caches whole conversations and a repeat only matches without the earlier turns. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
 
 ## Deploy (Vercel, free)
 
@@ -60,6 +60,10 @@ Abuse protection has three layers:
 | `server/chat.ts` | Validates the conversation, calls Prahari with the OpenAI SDK, turns headers into `GatewayMeta`, maps errors to customer-friendly text |
 | `api/chat.ts` | Vercel Function wrapper |
 | `vite.config.ts` | Serves the same handler at `/api/chat` during `npm run dev` |
+| `server/visitorLimit.ts` | Per-visitor message limit |
+| `shared/history.ts` | Trims the conversation sent to the AI (20 messages, 12,000 characters) |
 | `src/App.tsx` | Chat UI |
+| `src/ChatSidebar.tsx` | **Chats** sidebar: New chat, past chats, delete, Clear all, theme toggle |
+| `src/chatStorage.ts` | Open chat and past chats in `sessionStorage` |
 | `src/Inspector.tsx`, `src/describe.ts` | "What Prahari did" panel |
 | `src/__tests__/` | Handler tests with a mocked Prahari, UI tests |

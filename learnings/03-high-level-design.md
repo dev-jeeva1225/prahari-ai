@@ -76,7 +76,7 @@ and non-goals"). Also: detecting names and addresses as PII.
 | Cost | ₹0 to build, run and demo | Free tiers; simulated providers by default; real calls capped per day in the demo |
 | Privacy | Cache and logs hold only redacted text | Enforced in `GatewayService.lookupCache` (bypass when raw PII could be stored) and `finish` (content only when `store_content`) |
 | Availability | Survive one provider failing | Fallback chain plus circuit breakers |
-| Memory | Fit 512 MB | JVM flags in `backend/Dockerfile`; the comments in `backend/Dockerfile` explain each flag |
+| Memory | Fit 512 MB | Heap capped at 45% of RAM; ONNX Runtime loads the model from its file, off the heap (no Spring AI, PR #25). About 335 MB peak at start-up in a 512 MB container (ADR-0008). The comments in `backend/Dockerfile` explain each flag |
 | Security | Hashed keys, secrets only from the environment | `ApiKeyService` (HMAC), `SecretsCheck` |
 | Operability | Probes, structured logs, metrics, graceful shutdown | `application.yml` probes, `LOG_FORMAT`, Micrometer, `server.shutdown: graceful` |
 
@@ -594,6 +594,8 @@ and (unless `store_content` is on) prompt and response text.
 ## 8. Deployment
 
 Step-by-step instructions live in [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md); this section explains the shape.
+The system has been live since Dec 2026: dashboard `https://prahari-ai-sigma.vercel.app`, PaySetu
+`https://paysetu-support.vercel.app`, backend `https://prahari-ai-csfx.onrender.com`.
 
 ```mermaid
 flowchart LR
@@ -630,9 +632,9 @@ flowchart LR
 | Piece | Service | Constraint and how the design copes |
 |---|---|---|
 | Dashboard | Vercel (`frontend/vercel.json`) | Rewrites give one origin: no CORS, cookies just work. Security headers (CSP, HSTS) set there. |
-| PaySetu | Vercel (`examples/paysetu-support/vercel.json`) | The key stays in the function's environment, never in the browser. |
-| Gateway | Render free plan, Docker (`deploy/render.yaml`) | **512 MB RAM**: JVM flags cap heap at 45% of RAM and trim native memory (`backend/Dockerfile`). **Sleeps after 15 min idle**: first request takes about a minute; the SPA shows a "waking up" banner (`WakeUpBanner.tsx`); an optional GitHub Action pings `/livez` (`.github/workflows/keepalive.yml`). Health check uses `/livez`, not `/readyz`, so a database blip does not restart the instance and reload the model. `DB_POOL_SIZE=5`. |
-| Database | Neon free tier | Limited storage (1 GB per README) and compute; scales to zero. `MaintenanceJobs` deletes expired cache rows, old logs (30 days; demo tenant 7 days) and idle rate-limit buckets. |
+| PaySetu | Vercel (`examples/paysetu-support/vercel.json`) | The key stays in the function's environment, never in the browser. A per-visitor limit in the function (`server/visitorLimit.ts`) stops one visitor from using up the shared key. |
+| Gateway | Render free plan, Docker (`deploy/render.yaml`) | **512 MB RAM**: JVM flags cap heap at 45% of RAM and trim native memory (`backend/Dockerfile`); ONNX Runtime is called directly, without Spring AI, which brought start-up peak to about 335 MB. **Sleeps after 15 min idle**: first request takes about a minute; the SPA shows a "waking up" banner (`WakeUpBanner.tsx`); an optional GitHub Action pings `/livez` (`.github/workflows/keepalive.yml`). Health check uses `/livez`, not `/readyz`, so a database blip does not restart the instance and reload the model. `DB_POOL_SIZE=5`. `PRAHARI_TRUSTED_PROXY_HOPS=4`: behind the Vercel rewrite, `X-Forwarded-For` holds client, Vercel, Cloudflare and Render entries. |
+| Database | Neon free tier | Limited storage (1 GB per README) and compute; scales to zero. `MaintenanceJobs` deletes expired cache rows, old logs (30 days; demo tenant 7 days), audit events older than 180 days and idle rate-limit buckets. |
 | LLMs | Simulated by default; Gemini/Groq optional | Free quotas are small. Demo playground caps real-model calls (`PRAHARI_DEMO_REAL_CALLS_PER_DAY`, default 50). |
 | Local | `deploy/docker-compose.yml` | Postgres only, or the full stack with nginx as the same-origin proxy (`--profile app`), plus optional Prometheus and Grafana. |
 
@@ -656,7 +658,7 @@ flowchart LR
 | **Reserve-then-settle budgets with one conditional UPDATE** | Check then spend; locks around the call | Correct under concurrency without holding locks during an LLM call | Spend can exceed a limit by one request's estimate error | [ADR-0005](../docs/adr/0005-reserve-then-settle-budgets.md) |
 | **Fallback only before the first streamed byte** | Commit headers immediately | No spliced answers from two providers | One chunk of buffering; mid-stream failures go to the client | [ADR-0007](../docs/adr/0007-fallback-before-first-byte.md) |
 | **Spring MVC on virtual threads** | WebFlux + R2DBC | Plain blocking code, simple stack traces, JDBC + pgvector work as is | Pinning in native code (handled with a platform-thread pool for ONNX) | [ADR-0001](../docs/adr/0001-spring-mvc-with-virtual-threads.md) |
-| **Local ONNX embeddings** | Hosted embedding API | No quota, no network hop, no extra data sharing | About 90 MB of model in a 512 MB instance | [ADR-0008](../docs/adr/0008-local-onnx-embeddings.md) |
+| **Local ONNX embeddings** (ONNX Runtime called directly, no Spring AI) | Hosted embedding API | No quota, no network hop, no extra data sharing | About 90 MB of model in a 512 MB instance | [ADR-0008](../docs/adr/0008-local-onnx-embeddings.md) |
 | **HMAC-hashed API keys + short principal cache** | BCrypt per request; JWT keys | Fast verification, safe if the DB leaks | Revocation reaches other instances within the cache TTL (15 s in code) | [ADR-0009](../docs/adr/0009-hmac-api-keys.md) |
 | **Single origin, cookie JWT, SPA CSRF** | Token in localStorage; CORS | No CORS; JavaScript cannot read the session | Needs rewrites; SSE through rewrites must be checked on deploy | [ADR-0010](../docs/adr/0010-single-origin-cookie-auth.md) |
 | **Simulated provider + request-scoped faults** | Real providers only; global fault switch | Unlimited demo and load tests at zero cost; one visitor's outage never affects others | Canned answers | [ADR-0011](../docs/adr/0011-simulated-provider.md) |
@@ -712,7 +714,7 @@ dashboard sees only requests handled by the instance it is connected to.
 | Authorization | Writes need `OWNER` or `ADMIN` (`@PreAuthorize`); `VIEWER` is read-only | `admin/*Controller` |
 | Tenant isolation | Tenant ID comes only from the key or session; every query filters by it; cache lookups are per tenant and scope | All repositories, `ResponseCache` |
 | Brute force | Login: 10/min per client IP and 5 failures/min per account; constant-time path for unknown emails | `AuthController` |
-| Client IP | Only the `X-Forwarded-For` entry added by trusted proxies is used (`PRAHARI_TRUSTED_PROXY_HOPS`, default 1) | `ClientIpResolver` |
+| Client IP | Only the `X-Forwarded-For` entry added by trusted proxies is used (`PRAHARI_TRUSTED_PROXY_HOPS`: code default 1, 4 in production). The admin-only `GET /api/v1/network-check` shows the forwarding headers and resolved IP, so the hop count is set from evidence | `ClientIpResolver`, `NetworkCheckController` |
 | Secrets | From environment only; production (`PRAHARI_SECURE_COOKIES=true`) refuses missing, short (< 32 bytes), reused or default secrets | `SecretsCheck` |
 | Input limits | Body ≤ 1 MiB (read without buffering more), ≤ 200 messages, `n = 1` | `ChatCompletionsController`, `GatewayService.validate` |
 | Privacy | Redacted cache and logs; content in logs only with `store_content`; live events never carry text or key IDs; error messages never contain upstream text or values | `GatewayService`, `LiveEvent`, `RoutingService` |
@@ -772,7 +774,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 199 backend + 19 frontend + 7 chatbot tests, plus 2 eval suites; 90.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.5% overall | README |
+| Tests and coverage | 210 backend + 39 frontend + 31 chatbot tests, plus 2 eval suites; 90.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | README |
 
 How to read these:
 

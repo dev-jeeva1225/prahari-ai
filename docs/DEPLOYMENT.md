@@ -63,13 +63,13 @@ Rules:
    With both keys, `prahari/smart` (used by PaySetu and the playground) tries Gemini, then Groq, then the simulated provider. When a free tier hits its rate limit (429), the next provider answers in the same request, and the circuit breaker skips a provider that keeps failing. The public demo scenarios always use the simulated providers, so free-tier limits never affect them.
 3. Decide on the two settings the blueprint does not set:
    - **`SPRINGDOC_ENABLED`** (default `true`). When on, Swagger UI (`/api/v1/docs`) and the OpenAPI spec (`/api/v1/openapi`) are public. That is useful for a portfolio demo: reviewers can browse the API. It also describes every endpoint to anyone. Every endpoint still needs its own authentication, so this is not a hole, but set `false` if you prefer a smaller surface.
-   - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and check it in step 7.
+   - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and set it from evidence in step 7. The live deployment uses `4`.
 4. Wait for the first build. The Docker build downloads the embedding model and verifies its SHA-256, so it takes several minutes.
 5. Check the logs for:
    - Flyway applying migrations V1 to V5.
    - `Semantic cache embeddings: local ONNX all-MiniLM-L6-v2`. If you see `falling back to hashing embeddings` instead, the model did not load; the app still runs, but semantic hits are lexical only.
    - No `Refusing to start with weak secrets` error.
-6. Note the service URL. If it is not `https://prahari-ai.onrender.com`, change both rewrite destinations in `frontend/vercel.json` to the real host and merge that change through a pull request before step 4.
+6. Note the service URL. `frontend/vercel.json` sends both rewrites to the live host, `https://prahari-ai-csfx.onrender.com`. If your URL differs, change both rewrite destinations to your host and merge that change through a pull request before step 4.
 7. Test: `curl -s --max-time 90 https://<backend>/livez` and `curl -s https://<backend>/readyz` both return `{"status":"UP"}`.
 
 Render's health check uses `/livez`, not `/readyz`. A short Neon outage then makes the app not-ready without Render restarting it (a restart would reload the ONNX model).
@@ -100,7 +100,7 @@ The key lives only in the Vercel Function (`api/chat.ts`). The browser never see
 
 ## 6. Optional: keepalive
 
-Render's free plan sleeps after 15 minutes without traffic. `.github/workflows/keepalive.yml` pings `/livez` every 10 minutes, but only when the repository variable `BACKEND_URL` is set (GitHub > Settings > Secrets and variables > Actions > Variables), for example `https://prahari-ai.onrender.com`.
+Render's free plan sleeps after 15 minutes without traffic. `.github/workflows/keepalive.yml` pings `/livez` every 10 minutes, but only when the repository variable `BACKEND_URL` is set (GitHub > Settings > Secrets and variables > Actions > Variables), for example `https://<backend>`.
 
 Read Render's current free-tier terms before you enable it. A sleeping backend is acceptable for a demo: the UI explains the wait. Leave `BACKEND_URL` unset if in doubt. The keepalive also uses free instance hours, and Neon compute hours when the app touches the database.
 
@@ -110,7 +110,7 @@ Run the `/deploy-check` project skill (`.claude/skills/deploy-check/SKILL.md`). 
 
 ### Trusted-proxy hops
 
-`ClientIpResolver` takes the client IP from `X-Forwarded-For`, counting `PRAHARI_TRUSTED_PROXY_HOPS` entries from the right. Calls that go straight to Render pass one proxy. Dashboard calls go browser → Vercel → Render and may pass one more.
+`ClientIpResolver` takes the client IP from `X-Forwarded-For`, counting `PRAHARI_TRUSTED_PROXY_HOPS` entries from the right. Dashboard calls go browser → Vercel → Render, and Render sits behind Cloudflare. Calls that go straight to the Render URL skip Vercel and carry one entry fewer.
 
 If the value is too low, the resolver picks a proxy address, and every visitor shares one per-IP bucket (demo: 6 scenario runs per minute; login: 10 attempts per minute). If it is too high, a client can spoof its IP with a fake left-hand entry.
 
@@ -137,7 +137,7 @@ Then confirm it as `/deploy-check` describes: hit the per-IP limit from one netw
 - [ ] Swagger exposure matches your `SPRINGDOC_ENABLED` choice
 - [ ] Per-IP limits are per visitor (trusted hops checked)
 
-After the checks pass, add the live links to the README Status line.
+After the checks pass, add the live links to the README "Try it live" table.
 
 ## Troubleshooting
 
