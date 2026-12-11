@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { CacheBadge, RedactionBadges, StatusBadge } from '@/components/badges'
 import { Button } from '@/components/ui/button'
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton } from '@/components/ui/primitives'
+import { useLiveEvents } from '@/hooks/useLiveEvents'
 import { cn } from '@/lib/cn'
 import { api } from '@/lib/api'
 import { inr, ms, relativeTime } from '@/lib/format'
@@ -19,6 +20,9 @@ const cacheOptions = [
   ['guard_blocked', 'Guard refused'],
   ['bypass', 'No cache'],
 ] as const
+
+/** Refetch the request list when the gateway pushes a new request over the live feed. */
+const LIVE_REFRESH_KEYS = [['requests']] as const
 
 export function RequestsPage() {
   const [model, setModel] = useState('')
@@ -44,6 +48,7 @@ export function RequestsPage() {
     },
     getNextPageParam: (last) => last.nextCursor,
   })
+  useLiveEvents(LIVE_REFRESH_KEYS)
 
   const rows = requests.data?.pages.flatMap((p) => p.items) ?? []
   const navigate = useNavigate()
