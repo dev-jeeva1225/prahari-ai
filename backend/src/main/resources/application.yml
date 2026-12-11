@@ -15,7 +15,8 @@ spring:
       maximum-pool-size: ${DB_POOL_SIZE:10}
       minimum-idle: 1
       idle-timeout: 60000
-      connection-timeout: 5000
+      # Neon suspends idle compute; the first connection after a pause waits for it to resume.
+      connection-timeout: 15000
       data-source-properties:
         # Server error messages can inline the failing row (redacted prompts); keep them out of logs.
         logServerErrorDetail: false

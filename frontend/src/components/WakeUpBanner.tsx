@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 
@@ -7,18 +8,28 @@ import { Loader2 } from 'lucide-react'
  */
 export function WakeUpBanner() {
   const [state, setState] = useState<'checking' | 'slow' | 'ready' | 'down'>('checking')
+  const qc = useQueryClient()
 
   useEffect(() => {
     let cancelled = false
-    const slowTimer = setTimeout(() => !cancelled && setState((s) => (s === 'checking' ? 'slow' : s)), 2500)
-    const deadline = Date.now() + 90_000
+    let wasSlow = false
+    const slowTimer = setTimeout(() => {
+      if (cancelled) return
+      wasSlow = true
+      setState((s) => (s === 'checking' ? 'slow' : s))
+    }, 2500)
+    // A cold start on the free tier's fractional CPU can take longer than a minute.
+    const deadline = Date.now() + 180_000
 
     async function ping() {
       while (!cancelled && Date.now() < deadline) {
         try {
           const res = await fetch('/api/v1/demo/models', { cache: 'no-store' })
           if (res.ok) {
-            if (!cancelled) setState('ready')
+            if (cancelled) return
+            setState('ready')
+            // Queries that failed while the backend slept have given up: load them again.
+            if (wasSlow) void qc.invalidateQueries()
             return
           }
         } catch {
@@ -33,7 +44,7 @@ export function WakeUpBanner() {
       cancelled = true
       clearTimeout(slowTimer)
     }
-  }, [])
+  }, [qc])
 
   if (state === 'slow') {
     return (

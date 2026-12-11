@@ -13,6 +13,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react'
+import { recentHistory } from '../shared/history.ts'
 import type { ChatResponse } from '../shared/types.ts'
 import { loadChat, nextIdAfter, saveChat, type UiMessage } from './chatStorage.ts'
 import { Inspector, MetaStrip, type InspectorEntry } from './Inspector.tsx'
@@ -81,6 +82,18 @@ const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '
 
 let nextId = 1
 
+const WAKING_UP = 'Our assistant is waking up. Please try again in a minute.'
+
+/** The JSON reply, or a friendly error when the hosting platform answered instead (for example a timeout page). */
+async function readReply(res: Response): Promise<ChatResponse> {
+  try {
+    return (await res.json()) as ChatResponse
+  } catch {
+    const error = res.status >= 500 ? WAKING_UP : 'Something went wrong. Please try again.'
+    return { ok: false, error, code: null, meta: null }
+  }
+}
+
 export function App() {
   const [saved] = useState(() => {
     const chat = loadChat()
@@ -120,7 +133,8 @@ export function App() {
     if (!content || pending) return
     const userMessage: UiMessage = { id: nextId++, role: 'user', content, at: new Date() }
     // Earlier error bubbles are UI only; they are not part of the conversation.
-    const history = [...messages.filter((m) => !m.error), userMessage]
+    // Only the latest turns are sent, so long chats keep working.
+    const history = recentHistory([...messages.filter((m) => !m.error), userMessage])
     setMessages((m) => [...m, userMessage])
     setInput('')
     setPending(true)
@@ -130,7 +144,7 @@ export function App() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ messages: history.map(({ role, content: c }) => ({ role, content: c })) }),
       })
-      const body = (await res.json()) as ChatResponse
+      const body = await readReply(res)
       const reply: UiMessage = body.ok
         ? { id: nextId++, role: 'assistant', content: body.reply, meta: body.meta, at: new Date() }
         : { id: nextId++, role: 'assistant', content: body.error, meta: body.meta, error: true, at: new Date() }

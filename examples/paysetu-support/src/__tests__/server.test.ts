@@ -75,6 +75,40 @@ describe('handleChat', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('keeps long chats working by sending only the latest turns', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => completion('ok', { 'x-prahari-request-id': 'req_long' }))
+    const messages = Array.from({ length: 31 }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: `turn ${i}` }))
+    const result = await handleChat({ messages }, env, fetchMock)
+
+    expect(result.status).toBe(200)
+    const sent = JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))
+    const history = sent.messages.slice(1) // after the system prompt
+    expect(history.length).toBeLessThanOrEqual(20)
+    expect(history[0].role).toBe('user')
+    expect(history.at(-1)).toEqual({ role: 'user', content: 'turn 30' })
+  })
+
+  it('rejects a customer message over 2000 characters but accepts a long assistant reply', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => completion('ok', { 'x-prahari-request-id': 'req_len' }))
+    const tooLong = await handleChat({ messages: [{ role: 'user', content: 'a'.repeat(2001) }] }, env, fetchMock)
+    expect(tooLong.status).toBe(400)
+    const longReply = await handleChat(
+      { messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'b'.repeat(3000) }, { role: 'user', content: 'more' }] },
+      env,
+      fetchMock,
+    )
+    expect(longReply.status).toBe(200)
+  })
+
+  it('says the assistant is waking up when the hosting proxy answers 503', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('Service starting', { status: 503 }))
+    const result = await handleChat({ messages: [{ role: 'user', content: 'hi' }] }, env, fetchMock)
+    expect(result.status).toBe(503)
+    expect(result.body).toMatchObject({ ok: false, code: 'upstream_unavailable' })
+    expect(result.body.ok === false && result.body.error).toMatch(/waking up/)
+    expect(fetchMock).toHaveBeenCalledTimes(1) // no retry
+  })
+
   it('reports missing configuration instead of calling out', async () => {
     const result = await handleChat({ messages: [{ role: 'user', content: 'hi' }] }, {})
     expect(result.status).toBe(500)

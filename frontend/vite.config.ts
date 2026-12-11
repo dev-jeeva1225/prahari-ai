@@ -1,13 +1,23 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 const backend = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080'
 
+// Link previews (LinkedIn, Slack, X) need absolute URLs. Vercel sets VERCEL_PROJECT_PRODUCTION_URL
+// at build time; SITE_URL overrides it (for a custom domain). Locally the links stay relative.
+const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL
+const siteUrl = (process.env.SITE_URL ?? (productionHost ? `https://${productionHost}` : '')).replace(/\/$/, '')
+
+const siteUrlPlugin: Plugin = {
+  name: 'site-url',
+  transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', siteUrl),
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), siteUrlPlugin],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

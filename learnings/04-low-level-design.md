@@ -1523,9 +1523,12 @@ Stack: React 19, React Router, TanStack Query, Zod, Tailwind 4, Recharts, Vite, 
 | `*` | | `NotFoundPage` | |
 
 Every page except the landing page is `React.lazy`-loaded and wrapped in `Suspense` with a
-skeleton. `AppLayout` calls `useMe()`; while pending it shows skeletons, and with no user it
-redirects to `/login`. It also renders `WakeUpBanner`, which pings `/api/v1/demo/models` and
-shows "The free-tier backend is waking up" after 2.5 s, retrying for up to 90 s.
+skeleton. `AppLayout` calls `useMe()`; while pending it shows skeletons. Only a 401 (no user)
+redirects to `/login`. A 5xx or network error is retried with backoff for about 3 minutes, so a
+sleeping backend never signs a user out; if it still fails, the page shows an error with a retry
+button. `AppLayout` also renders `WakeUpBanner`, which pings `/api/v1/demo/models`, shows "The
+free-tier backend is waking up" after 2.5 s, retries for up to 180 s, and reloads every query
+once the backend answers after a slow start.
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
 
@@ -1627,15 +1630,19 @@ POST /api/chat (api/chat.ts):
 
 handleChat(input, env, fetchImpl?):
     parse with ChatRequestSchema:
-        messages: 1..20 of {role: user|assistant, content: trimmed 1..2000 chars}, last role = user
+        messages: 1..60 of {role: user|assistant, content: trimmed 1..4000 chars}, last role = user,
+        customer messages ≤ 2000 chars; then keep the latest 20, starting with a customer message
         invalid → 400 invalid_request
     missing PRAHARI_BASE_URL or PRAHARI_API_KEY → 500 not_configured
-    client = new OpenAI({ baseURL: PRAHARI_BASE_URL, apiKey: PRAHARI_API_KEY, timeout: 30 s, maxRetries: 1 })
+    client = new OpenAI({ baseURL: PRAHARI_BASE_URL, apiKey: PRAHARI_API_KEY, timeout: 55 s, maxRetries: 0 })
     { data, response } = client.chat.completions.create({
         model: PRAHARI_MODEL or "prahari/smart", temperature: 0.2, max_tokens: 400,
         messages: [system SYSTEM_PROMPT, ...conversation] }).withResponse()
     reply = first choice content, trimmed (or a fallback sentence)
     return 200 { ok: true, reply, meta: parseMeta(response.headers, latency, env) }
+  on OpenAI.APIConnectionTimeoutError: 504 upstream_timeout, "Our assistant is waking up…"
+  on OpenAI.APIError e with status 502..504 and no x-prahari-request-id (hosting proxy, backend
+    still starting): 503 upstream_unavailable, "Our assistant is waking up…"
   on OpenAI.APIError e:
     meta = parseMeta(e.headers) if present; log status, code, request id (never content)
     return (e.status == 429 ? 429 : 502) { ok: false, error: friendlyError(status, code), code, meta }

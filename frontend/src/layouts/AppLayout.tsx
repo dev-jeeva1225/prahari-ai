@@ -5,7 +5,7 @@ import { useLogout, useMe } from '@/auth/useAuth'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
-import { Badge, IconButton, Skeleton } from '@/components/ui/primitives'
+import { Badge, ErrorState, IconButton, Skeleton } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 
 const nav = [
@@ -28,18 +28,33 @@ export function AppLayout() {
 
   if (me.isPending) {
     return (
-      <div className="flex min-h-screen">
-        <div className="hidden w-64 border-r border-zinc-200 p-5 md:block dark:border-zinc-800">
-          <Skeleton className="h-8 w-32" />
-          <div className="mt-8 space-y-2">
-            {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-9 w-full" />
-            ))}
+      <div className="flex min-h-screen flex-col">
+        <WakeUpBanner />
+        <div className="flex flex-1">
+          <div className="hidden w-64 border-r border-zinc-200 p-5 md:block dark:border-zinc-800">
+            <Skeleton className="h-8 w-32" />
+            <div className="mt-8 space-y-2">
+              {Array.from({ length: 5 }, (_, i) => (
+                <Skeleton key={i} className="h-9 w-full" />
+              ))}
+            </div>
+          </div>
+          <div className="flex-1 p-8">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="mt-6 h-32 w-full" />
           </div>
         </div>
-        <div className="flex-1 p-8">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="mt-6 h-32 w-full" />
+      </div>
+    )
+  }
+  // Only a real 401 (data === null) means signed out. Any other failure is the backend being
+  // unreachable: say so instead of sending a signed-in user to the login page.
+  if (me.isError) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <WakeUpBanner />
+        <div className="mx-auto mt-24 w-full max-w-md px-4">
+          <ErrorState error={me.error} onRetry={() => void me.refetch()} />
         </div>
       </div>
     )

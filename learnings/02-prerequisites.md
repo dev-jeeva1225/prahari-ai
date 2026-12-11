@@ -1635,7 +1635,7 @@ cabs wait ready instead of being built for each trip.
 free connection), leaks (connections not returned).
 
 **4. How Prahari uses it.** `application.yml`: `maximum-pool-size: ${DB_POOL_SIZE:10}`,
-`minimum-idle: 1`, `connection-timeout: 5000`, and the driver property
+`minimum-idle: 1`, `connection-timeout: 15000` (Neon needs a few seconds to resume after a pause), and the driver property
 `logServerErrorDetail: false` so redacted prompt values never appear in error messages. With
 virtual threads, the pool, not the thread count, limits concurrent queries.
 
@@ -2391,14 +2391,14 @@ shape: any appliance that fits the socket works.
 
 **4. How Prahari uses it.** The gateway *implements* the shape (`/v1/chat/completions`,
 `/v1/models`, OpenAI error envelope). PaySetu *calls* it with the `openai` SDK v7 in
-`examples/paysetu-support/server/chat.ts`: `baseURL` = `PRAHARI_BASE_URL`, 30 s timeout,
-1 retry, `.withResponse()` to read the `x-prahari-*` headers. PaySetu does not stream. The
+`examples/paysetu-support/server/chat.ts`: `baseURL` = `PRAHARI_BASE_URL`, one attempt with a
+55 s timeout (a sleeping Render backend needs about a minute to wake), `.withResponse()` to read the `x-prahari-*` headers. PaySetu does not stream. The
 backend does not use any OpenAI library; it forwards JSON with the JDK `HttpClient`.
 
 **5. Config.** PaySetu's `PRAHARI_BASE_URL`, `PRAHARI_API_KEY`, `PRAHARI_MODEL` (server-side only).
 
 **6. Pitfalls and self-check.** Putting the API key in browser code; SDK retries hiding a
-`429` (here `maxRetries: 1`).
+`429`, or doubling a cold-start wait (here `maxRetries: 0`).
 
 - Why does PaySetu call `.withResponse()` instead of just awaiting `create(...)`?
 - What changes in the Python SDK snippet in file 01 to point it at Prahari?
