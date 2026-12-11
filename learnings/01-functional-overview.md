@@ -80,7 +80,8 @@ those values are sent to an external model provider and may be stored in logs an
 
 **What Prahari does:**
 
-- Detects Indian personal data: Aadhaar (with the Verhoeff checksum), PAN and GSTIN (which
+- Detects Indian personal data: Aadhaar (with the Verhoeff checksum, or without it when the
+  text labels the number an Aadhaar, including 16-digit Virtual IDs), PAN and GSTIN (which
   embeds a PAN; masked as `PAN`), payment cards (Luhn checksum), UPI IDs, IFSC codes, Indian
   mobile numbers and emails.
 - Replaces each value with a **placeholder** such as `[AADHAAR_1]` before the provider sees
@@ -145,6 +146,7 @@ Every response carries headers that explain what the gateway did
 | `x-prahari-redaction-types` | Types and counts, never values (sent only when at least one value was masked) | `AADHAAR=1,PAN=1` |
 | `x-prahari-cost-inr` | Cost of this call at list price, in rupees (non-streaming only) | `0` on a cache hit |
 | `x-prahari-fallbacks` | Failed or skipped provider attempts before success (sent only when non-zero) | `1` |
+| `x-prahari-redacted-prompt` | The last user message as the provider received it, base64url UTF-8 (only when the request sent `x-prahari-show-redacted: true`) | `TXkgUEFOIGlzIFtQQU5fMV0` |
 
 A caller can make behaviour **stricter** for one request, never looser
 (`gateway/ClientOptions.java`):
@@ -153,6 +155,8 @@ A caller can make behaviour **stricter** for one request, never looser
 - `x-prahari-pii-mode: redact|block|allow` asks for a PII mode. The gateway uses the stricter
   of this and the key's policy, in the order `ALLOW < REDACT < BLOCK`. Asking for `allow` on a
   `REDACT` key still redacts.
+- `x-prahari-show-redacted: true` returns the masked copy of the last user message in
+  `x-prahari-redacted-prompt`. It changes nothing else. PaySetu uses it to show "Sent to AI".
 
 ### Key takeaways
 

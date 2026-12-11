@@ -54,6 +54,8 @@ public final class GatewayContext {
     BigDecimal costInr = BigDecimal.ZERO;
     BigDecimal savedInr = BigDecimal.ZERO;
     String promptRedacted;
+    /** The caller asked to see the masked prompt ({@code x-prahari-show-redacted}). */
+    boolean showRedacted;
     String responseRedacted;
     String errorCode;
     int httpStatus = 200;

@@ -12,6 +12,10 @@ export interface GatewayMeta {
   fallbacks: number
   latencyMs: number
   dashboardUrl: string | null
+  /** The customer's message exactly as the AI provider received it, after masking. */
+  sentToAi?: string | null
+  /** True when Prahari shortened {@link sentToAi} to keep its header small. */
+  sentToAiTruncated?: boolean
 }
 
 export type ChatResponse =

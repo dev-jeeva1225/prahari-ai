@@ -65,5 +65,5 @@ Abuse protection has three layers:
 | `src/App.tsx` | Chat UI |
 | `src/ChatSidebar.tsx` | **Chats** sidebar: New chat, past chats, delete, Clear all, theme toggle |
 | `src/chatStorage.ts` | Open chat and past chats in `sessionStorage` |
-| `src/Inspector.tsx`, `src/describe.ts` | "What Prahari did" panel |
+| `src/Inspector.tsx`, `src/describe.ts` | "What Prahari did" panel, including **Sent to AI**: the customer's message exactly as the AI received it (from `x-prahari-redacted-prompt`, requested with `x-prahari-show-redacted: true`) |
 | `src/__tests__/` | Handler tests with a mocked Prahari, UI tests |

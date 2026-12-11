@@ -62,6 +62,19 @@ If a question needs account access, ask the customer to raise a ticket in the ap
 const TIMEOUT_MS = 55_000
 const WAKING_UP = 'Our assistant is waking up. Please try again in a minute.'
 
+/** Decodes Prahari's base64url (UTF-8) header value; null when absent or malformed. */
+export function decodeBase64Url(value: string | null): string | null {
+  if (!value) return null
+  try {
+    const b64 = value.replace(/-/g, '+').replace(/_/g, '/')
+    const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0))
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
 export function parseMeta(headers: Headers, latencyMs: number, env: ChatEnv): GatewayMeta {
   const num = (name: string) => {
     const v = headers.get(name)
@@ -84,6 +97,8 @@ export function parseMeta(headers: Headers, latencyMs: number, env: ChatEnv): Ga
     costInr: num('x-prahari-cost-inr'),
     fallbacks: num('x-prahari-fallbacks') ?? 0,
     latencyMs,
+    sentToAi: decodeBase64Url(headers.get('x-prahari-redacted-prompt')),
+    sentToAiTruncated: headers.get('x-prahari-redacted-prompt-truncated') === 'true',
     dashboardUrl:
       dashboard && requestId
         ? `${dashboard}/login?demo=1&next=${encodeURIComponent(`/app/requests/${requestId}`)}`
@@ -133,6 +148,9 @@ export async function handleChat(
         temperature: 0.2, // low temperature keeps answers consistent, which also makes them cacheable
         max_tokens: 400,
         messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...parsed.data.messages],
+      }, {
+        // Ask Prahari to echo the masked message, so the panel can show what left PaySetu.
+        headers: { 'x-prahari-show-redacted': 'true' },
       })
       .withResponse()
     const reply = data.choices[0]?.message?.content?.trim() || 'Sorry, I could not find an answer to that.'

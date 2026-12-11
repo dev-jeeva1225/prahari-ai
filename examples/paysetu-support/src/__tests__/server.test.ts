@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { handleChat, parseMeta } from '../../server/chat.ts'
+import { decodeBase64Url, handleChat, parseMeta } from '../../server/chat.ts'
 
 const env = {
   PRAHARI_BASE_URL: 'http://prahari.test/v1',
@@ -58,6 +58,19 @@ describe('handleChat', () => {
     expect(sent.model).toBe('prahari/smart')
     expect(sent.messages[0].role).toBe('system')
     expect(sent.messages[1]).toEqual({ role: 'user', content: 'My PAN is ABCPE1234F' })
+    expect(new Headers(init?.headers).get('x-prahari-show-redacted')).toBe('true')
+  })
+
+  it('decodes the masked message Prahari sent to the AI', async () => {
+    const masked = 'My PAN is [PAN_1] — ₹500 refund'
+    const header = btoa(String.fromCharCode(...new TextEncoder().encode(masked)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      completion('ok', { 'x-prahari-request-id': 'req_m', 'x-prahari-redacted-prompt': header }),
+    )
+    const result = await handleChat({ messages: [{ role: 'user', content: 'My PAN is ABCPE1234F — ₹500 refund' }] }, env, fetchMock)
+
+    expect(result.body).toMatchObject({ ok: true, meta: { sentToAi: masked, sentToAiTruncated: false } })
   })
 
   it('turns a budget error into a customer-friendly message', async () => {
@@ -117,6 +130,11 @@ describe('handleChat', () => {
 })
 
 describe('parseMeta', () => {
+  it('ignores a malformed masked-message header', () => {
+    expect(parseMeta(new Headers({ 'x-prahari-redacted-prompt': '%%%' }), 1, {}).sentToAi).toBeNull()
+    expect(decodeBase64Url(null)).toBeNull()
+  })
+
   it('handles a cache hit without cost or provider details', () => {
     const meta = parseMeta(new Headers({ 'x-prahari-cache': 'semantic', 'x-prahari-cache-similarity': '0.9731' }), 14, {})
     expect(meta).toMatchObject({ cache: 'semantic', similarity: 0.9731, redactions: 0, costInr: null, dashboardUrl: null })

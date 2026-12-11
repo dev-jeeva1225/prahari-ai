@@ -774,7 +774,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 210 backend + 39 frontend + 31 chatbot tests, plus 2 eval suites; 90.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | README |
+| Tests and coverage | 220 backend + 39 frontend + 34 chatbot tests, plus 2 eval suites; 90.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | README |
 
 How to read these:
 

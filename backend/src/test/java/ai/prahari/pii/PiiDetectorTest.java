@@ -44,6 +44,35 @@ class PiiDetectorTest {
         assertThat(detect("order 234567890125 shipped")).isEmpty();
     }
 
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', value = {
+            // The user's own example: a 16-digit number (an Aadhaar Virtual ID shape) labelled Aadhaar.
+            "can you check whether this aadhar number - 8645 5678 4563 2378 is linked|8645 5678 4563 2378",
+            // 12 digits with a wrong Verhoeff digit, but the text calls it an Aadhaar.
+            "My Aadhaar is 234567890125|234567890125",
+            "AADHAAR NO: 1234-5678-9012|1234-5678-9012",
+            "adhar card 1111 2222 3333 please|1111 2222 3333",
+            "UIDAI VID 9123 4567 8912 3456|9123 4567 8912 3456",
+    })
+    void numberLabelledAadhaarIsMaskedWithoutChecksum(String text, String value) {
+        assertThat(detect(text)).filteredOn(m -> m.type() == PiiType.AADHAAR).singleElement()
+                .satisfies(m -> {
+                    assertThat(m.value()).isEqualTo(value);
+                    assertThat(text.substring(m.start(), m.end())).isEqualTo(value);
+                });
+    }
+
+    @Test
+    void unlabelledNumbersStillNeedTheChecksum() {
+        assertThat(detect("order 234567890125 shipped, ref 8645 5678 4563 2378")).isEmpty();
+        // The label must be close: a number far from the word is not taken as an Aadhaar.
+        assertThat(detect("Aadhaar KYC is done. Your order reference for the parcel is 234567890125"))
+                .noneMatch(m -> m.type() == PiiType.AADHAAR);
+        // Other digit counts next to the label are not Aadhaar numbers.
+        assertThat(detect("Aadhaar ending 4321")).isEmpty();
+        assertThat(detect("Aadhaar 1234 5678 9012 3")).isEmpty();
+    }
+
     @Test
     void aadhaarCannotStartWithZeroOrOne() {
         String payload = "13456789012";

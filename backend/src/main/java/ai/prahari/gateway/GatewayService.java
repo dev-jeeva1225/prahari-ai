@@ -128,6 +128,7 @@ public class GatewayService {
                 throw GatewayException.invalidRequest("Streaming is not supported on this endpoint.");
             }
             ctx.time("rate_limit", () -> enforceRateLimits(ctx));
+            ctx.showRedacted = client.showRedacted();
             ctx.time("pii", () -> redact(ctx, client));
             ctx.time("cache", () -> lookupCache(ctx, client));
 
@@ -753,7 +754,28 @@ public class GatewayService {
         if (fallbacks > 0) {
             h.put("x-prahari-fallbacks", String.valueOf(fallbacks));
         }
+        if (ctx.showRedacted && ctx.promptRedacted != null) {
+            // The caller already holds the raw text, so echoing the masked copy reveals nothing new.
+            // It lets a client show exactly what left for the provider.
+            String shown = capCodePoints(ctx.promptRedacted, MAX_SHOWN_PROMPT_CHARS);
+            h.put("x-prahari-redacted-prompt", java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(shown.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            if (shown.length() < ctx.promptRedacted.length()) {
+                h.put("x-prahari-redacted-prompt-truncated", "true");
+            }
+        }
         return h;
+    }
+
+    /** Longest masked prompt echoed in {@code x-prahari-redacted-prompt}, keeping the header small. */
+    static final int MAX_SHOWN_PROMPT_CHARS = 2000;
+
+    /** The first {@code max} code points of {@code s}, never splitting a surrogate pair. */
+    static String capCodePoints(String s, int max) {
+        if (s.codePointCount(0, s.length()) <= max) {
+            return s;
+        }
+        return s.substring(0, s.offsetByCodePoints(0, max));
     }
 
     // ---------------------------------------------------------------- helpers

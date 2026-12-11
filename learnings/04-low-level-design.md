@@ -110,7 +110,7 @@ or the wait time. Bucket keys used in the code:
 | Class | Responsibility |
 |---|---|
 | `PiiType` | Enum `EMAIL, AADHAAR, PAN, CARD, UPI, IFSC, PHONE`. Order breaks ties between same-length overlapping matches. |
-| `PiiDetector` | `detect(text, enabled)` → non-overlapping `Match(type, start, end, value)` list. Eight rules (two for PAN: GSTIN and plain PAN). Runs on a same-length **folded** copy of the text. |
+| `PiiDetector` | `detect(text, enabled)` → non-overlapping `Match(type, start, end, value)` list. Nine rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN). A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
 | `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
@@ -1344,7 +1344,7 @@ Indexes: `uq_cache_exact` UNIQUE (`tenant_id`, `exact_hash`) (V5), `idx_cache_sc
 
 | Method and path | Purpose | Notes |
 |---|---|---|
-| `POST /v1/chat/completions` | Chat completion, JSON or SSE | Headers in: `Authorization: Bearer pk_live_...`, optional `x-prahari-cache-control`, `x-prahari-pii-mode`. Body ≤ 1 MiB, ≤ 200 messages, `n` = 1 |
+| `POST /v1/chat/completions` | Chat completion, JSON or SSE | Headers in: `Authorization: Bearer pk_live_...`, optional `x-prahari-cache-control`, `x-prahari-pii-mode`, `x-prahari-show-redacted` (echoes the masked last user message in `x-prahari-redacted-prompt`). Body ≤ 1 MiB, ≤ 200 messages, `n` = 1 |
 | `GET /v1/models` | Aliases the key may use | `{"object":"list","data":[{"id":"prahari/fast","object":"model","created":0,"owned_by":"prahari"}]}` |
 
 **Error envelope (OpenAI style)**, from `GatewayExceptionHandler`:
@@ -1696,7 +1696,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | Test class | Kind | Covers |
 |---|---|---|
 | `pii/ChecksumsTest` | unit | Verhoeff catches every single-digit change and adjacent swap; Luhn on known test cards |
-| `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast |
+| `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not |
 | `pii/RedactionSessionTest` | unit | Stable numbering across messages; restore; unknown placeholders untouched; regex-special values; counts never contain values; typed placeholders never restored; phone formats share a placeholder; indexes above 4 digits |
 | `pii/StreamingRestorerPropertiesTest` | property (jqwik) | Any chunking gives identical output; split placeholder held then restored; a `[` that cannot become a placeholder is not held |
 | `cache/CacheKeysTest` | unit | Whitespace, system prompt, output params, alias, content parts, indentation, images, names and tool calls, missing temperature, eligibility reasons |
@@ -1711,6 +1711,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `tenancy/MaskEmailTest` | unit | Logged admin email keeps the first letter and the domain |
 | `observability/LiveEventsTest` | unit | Stalled subscriber does not block; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
 | `arch/ArchitectureTest` | ArchUnit | Rules in section 1 |
+| `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked |
 | `integration/GatewayIntegrationTest` | Testcontainers | Exact hit; `no-store`; PII restored but never stored; streaming restore and `[DONE]`; streamed answer cached and replayed; 401 before body; revoked key; OpenAI-shape 4xx; 429 + Retry-After; budget exhausted; actual-cost charge; BLOCK; client can only tighten PII mode; `/v1/models` |
 | `integration/GatewayHardeningIntegrationTest` | Testcontainers | 413 without buffering; `n` > 1 names the param; tool-call args restored and redacted in history; streamed tool args restored before finish; disconnects logged 499 and settled; cache failure falls through; ALLOW never writes raw PII to cache; partial-PII policy |
 | `integration/ConcurrencyIntegrationTest` | Testcontainers | Parallel reservations never overspend; settle/release; parallel rate limit admits only capacity |
@@ -1732,7 +1733,7 @@ integration classes reuse it. Synthetic Aadhaar `2345 6789 0124` passes Verhoeff
   `RequestsPage`), `frontend/src/layouts/__tests__/` (`AppLayout`, `PublicLayout`) and
   `frontend/src/components/demo/__tests__/story.test.ts`: Vitest + Testing Library with mocked
   fetch.
-- PaySetu (31 tests) in `examples/paysetu-support/src/__tests__/`: `server.test.ts` (handler
+- PaySetu (34 tests) in `examples/paysetu-support/src/__tests__/`: `server.test.ts` (handler
   with a mocked Prahari), `visitorLimit.test.ts`, `chatStorage.test.ts`, `describe.test.ts` and
   `App.test.tsx` (UI).
 
