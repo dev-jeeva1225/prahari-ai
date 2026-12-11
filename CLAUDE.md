@@ -16,13 +16,11 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 
 ## Status (Dec 2026)
 
-- Merged: backend + dashboard + PaySetu chatbot, UI overhaul (PR #14), backend hardening (PR #15), docs + `learnings/` + deployment runbook + `docs/LOCAL_TESTING.md` (PR #16), Requests page live refresh (PR #17), PaySetu chat kept in `sessionStorage` (PR #18).
-- Pre-deploy audit (Dec 2026): cold-start and chatbot fixes merged (PR #19); follow-ups (chatbot per-visitor limit and 12,000-character context cap, stored text capped at 8,000 characters, masked admin email in logs, `audit_events` purge after 180 days, SSE `X-Accel-Buffering`, template files removed) in `fix/post-audit-hardening`. Verify on deploy: startup memory peak within 512 MB, cold-start time on 0.1 CPU, `PRAHARI_TRUSTED_PROXY_HOPS`, SSE through the Vercel rewrite, Neon compute hours (keep keepalive off).
-- Before deploying, the user wants a full manual end-to-end pass locally with `docs/LOCAL_TESTING.md` (13 test journeys + checklist).
-- **Not deployed yet.** Step-by-step runbook: `docs/DEPLOYMENT.md`. Plan: Neon (Postgres 16, Singapore, direct non-pooled host) → Render Blueprint from `deploy/render.yaml` → Vercel project for `frontend/` → Vercel project for `examples/paysetu-support/` → run `/deploy-check`.
-- Backend live (Dec 2026): Neon + Render at `https://prahari-ai-csfx.onrender.com`, Gemini and Groq free-tier keys enabled; `frontend/vercel.json` rewrites point there. First deploy was OOM-killed at startup; fixed by loading ONNX without Spring AI (PR #25).
-- Deploy follow-ups: Check `PRAHARI_TRUSTED_PROXY_HOPS` (default 1; may need 2 because dashboard traffic goes Vercel → Render). The chatbot needs a Prahari key created by the admin on the live dashboard. Gemini/Groq keys are optional (simulated providers otherwise).
-- After deploy: live links in README, demo video script, resume bullets, LinkedIn post.
+- Merged: backend + dashboard + PaySetu chatbot, UI overhaul (PR #14), backend hardening (PR #15), docs + `learnings/` + deployment runbook + `docs/LOCAL_TESTING.md` (PR #16), Requests page live refresh (PR #17), PaySetu chat kept in `sessionStorage` (PR #18), demo walkthrough (PR #22), PaySetu UX: chats sidebar and Prahari panel tabs (PR #27), dashboard sign-in entry and viewer-to-admin switch (PR #28).
+- Pre-deploy audit (Dec 2026): cold-start and chatbot fixes merged (PR #19); follow-ups (chatbot per-visitor limit and 12,000-character context cap, stored text capped at 8,000 characters, masked admin email in logs, `audit_events` purge after 180 days, SSE `X-Accel-Buffering`, template files removed) in `fix/post-audit-hardening`. Still to watch live: Neon compute hours (keep keepalive off).
+- **Deployed (Dec 2026).** Dashboard and public pages: `https://prahari-ai-sigma.vercel.app` (Vercel, root `frontend/`). PaySetu chatbot: `https://paysetu-support.vercel.app` (Vercel, root `examples/paysetu-support/`, key `paysetu-bot`). Backend: `https://prahari-ai-csfx.onrender.com` (Render free) on Neon. Runbook: `docs/DEPLOYMENT.md`.
+- Deploy notes: first deploy was OOM-killed at startup; fixed by loading ONNX without Spring AI (PR #25). `PRAHARI_TRUSTED_PROXY_HOPS=4` on Render: through the Vercel rewrite `X-Forwarded-For` is `client, Vercel, Cloudflare, Render`, found with the admin-only `/api/v1/network-check` (PR #29); verified 6 of 10 burst demo runs allowed. Direct calls to the Render URL have one entry fewer and can spoof past the per-IP demo limit (global limit still applies). Gemini and Groq free-tier keys enabled.
+- Next: demo video script, resume bullets, LinkedIn post. Live links are in the README and the portfolio site.
 
 ## Layout
 

@@ -6,7 +6,16 @@ An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-
 
 ![Prahari AI landing page: the gateway masks an Aadhaar number, answers from the semantic cache and restores the value for the user](docs/images/landing.png)
 
-> **Status (Dec 2026):** feature-complete and tested locally; **not deployed yet**. The live demo, the PaySetu chatbot link and a 2-minute demo video will be added after deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+**Try it live:**
+
+| | Link |
+|---|---|
+| Landing page, live demo and docs | https://prahari-ai-sigma.vercel.app |
+| Live demo (three scripted scenarios) | https://prahari-ai-sigma.vercel.app/demo |
+| Dashboard (read-only demo viewer, one click) | https://prahari-ai-sigma.vercel.app/login |
+| PaySetu, an example support chatbot that calls the LLM through Prahari | https://paysetu-support.vercel.app |
+
+Hosted at zero cost: Render free tier for the backend, Neon for Postgres, Vercel for both frontends. The backend sleeps when idle, so the first request after a quiet spell takes about a minute while it wakes up; the pages show a banner while that happens.
 
 ---
 
