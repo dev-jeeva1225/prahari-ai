@@ -114,7 +114,7 @@ Run the `/deploy-check` project skill (`.claude/skills/deploy-check/SKILL.md`). 
 
 If the value is too low, the resolver picks a proxy address, and every visitor shares one per-IP bucket (demo: 6 scenario runs per minute; login: 10 attempts per minute). If it is too high, a client can spoof its IP with a fake left-hand entry.
 
-If proxies in the chain use a pool of addresses, a value that points at a proxy changes on every request instead: each request gets a fresh bucket and the per-IP limit never triggers. On the first deploy (Dec 2026), hops `2` picked Cloudflare addresses (`172.69.x.x`, Render's edge), so a burst of 10 demo runs was never limited.
+If proxies in the chain use a pool of addresses, a value that points at a proxy changes on every request instead: each request gets a fresh bucket and the per-IP limit never triggers. On the first deploy (Dec 2026), hops `2` picked Cloudflare addresses (`172.69.x.x`, Render's edge), so a burst of 10 demo runs was never limited. The network check showed four entries through the Vercel rewrite (`client, Vercel, Cloudflare, Render`), so the value is `4`; with it, a burst of 10 runs gave 6 allowed and 4 refused.
 
 Set the value from evidence:
 
