@@ -5,18 +5,16 @@ import {
   Eye,
   EyeOff,
   Lock,
-  Moon,
+  Menu,
   PanelRightClose,
   PanelRightOpen,
-  RotateCcw,
   ScanSearch,
   Sparkles,
-  Sun,
 } from 'lucide-react'
 import { recentHistory } from '../shared/history.ts'
 import type { ChatResponse } from '../shared/types.ts'
-import { archiveChat, loadChat, loadPastChats, newChatId, nextIdAfter, saveChat, savePastChats, type PastChat, type UiMessage } from './chatStorage.ts'
-import { ChatHistory } from './ChatHistory.tsx'
+import { archiveChat, chatTitle, loadChat, loadPastChats, newChatId, nextIdAfter, saveChat, savePastChats, type PastChat, type UiMessage } from './chatStorage.ts'
+import { ChatSidebar, type ChatSidebarProps } from './ChatSidebar.tsx'
 import { Inspector, MetaStrip, type InspectorEntry, type PanelView } from './Inspector.tsx'
 import { PaySetuMark } from './Brand.tsx'
 import { cn } from './cn.ts'
@@ -110,6 +108,7 @@ export function App() {
   const [pending, setPending] = useState(false)
   const [showInspector, setShowInspector] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   /** The answer shown in the panel: null = the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [panelView, setPanelView] = useState<PanelView>('answer')
@@ -127,6 +126,18 @@ export function App() {
 
   useEffect(() => saveChat({ id: chatId, messages, entries }), [chatId, messages, entries])
   useEffect(() => savePastChats(pastChats), [pastChats])
+
+  // Escape closes the chats drawer and the Prahari sheet on phones.
+  useEffect(() => {
+    if (!drawerOpen && !sheetOpen) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setDrawerOpen(false)
+      setSheetOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawerOpen, sheetOpen])
 
   // Autosize the composer up to ~6 lines.
   useLayoutEffect(() => {
@@ -235,6 +246,25 @@ export function App() {
   // Answer number in this chat, matching the "#n" on its panel card.
   const numberOf = new Map(entries.map((e, i) => [e.id, entries.length - i]))
 
+  const sidebar: ChatSidebarProps = {
+    current: messages.length > 0 ? chatTitle(messages) : null,
+    chats: pastChats,
+    pending,
+    canStartNew: !pending && (messages.length > 0 || entries.length > 0),
+    theme,
+    onNew: () => {
+      newChat()
+      setDrawerOpen(false)
+    },
+    onOpen: (id) => {
+      openPast(id)
+      setDrawerOpen(false)
+    },
+    onDelete: (id) => setPastChats((past) => past.filter((c) => c.id !== id)),
+    onClear: () => setPastChats([]),
+    onToggleTheme: toggle,
+  }
+
   function toggleInspector() {
     if (isDesktop()) setShowInspector((v) => !v)
     else setSheetOpen(true)
@@ -243,8 +273,11 @@ export function App() {
   return (
     <div className="bg-app flex h-full flex-col">
       <header className="sticky top-0 z-20 border-b border-zinc-200/70 bg-white/75 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/75">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-[100rem] items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
+            <HeaderButton onClick={() => setDrawerOpen(true)} label="Open chats" title="Chats" className="xl:hidden">
+              <Menu className="size-4" aria-hidden />
+            </HeaderButton>
             <PaySetuMark />
             <div className="min-w-0">
               <p className="flex items-center gap-2 font-semibold leading-tight tracking-tight">
@@ -261,25 +294,6 @@ export function App() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <ChatHistory
-              chats={pastChats}
-              onOpen={openPast}
-              onDelete={(id) => setPastChats((past) => past.filter((c) => c.id !== id))}
-              onClear={() => setPastChats([])}
-            />
-            <HeaderButton onClick={newChat} label="New chat" title="Start a new conversation" disabled={pending || (messages.length === 0 && entries.length === 0)}>
-              <RotateCcw className="size-4" aria-hidden />
-              <span className="hidden sm:inline">New chat</span>
-            </HeaderButton>
-            <HeaderButton
-              onClick={toggle}
-              label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-            >
-              <span key={theme} className="animate-scale-in">
-                {theme === 'dark' ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-              </span>
-            </HeaderButton>
             <button
               type="button"
               onClick={toggleInspector}
@@ -299,7 +313,13 @@ export function App() {
         </div>
       </header>
 
-      <main className={cn('mx-auto grid min-h-0 w-full max-w-7xl flex-1 gap-4 p-3 sm:p-4', showInspector && 'lg:grid-cols-[1fr_27rem]')}>
+      <main
+        className={cn(
+          'mx-auto grid min-h-0 w-full max-w-[100rem] flex-1 gap-4 p-3 sm:p-4',
+          showInspector ? 'lg:grid-cols-[1fr_27rem] xl:grid-cols-[16rem_1fr_27rem]' : 'xl:grid-cols-[16rem_1fr]',
+        )}
+      >
+        <ChatSidebar {...sidebar} className="hidden xl:flex" />
         <section
           aria-label="Chat with PaySetu support"
           className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 shadow-soft backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/60 dark:shadow-none"
@@ -381,6 +401,16 @@ export function App() {
         {showInspector && <Inspector entries={entries} selectedId={selectedId} view={panelView} onView={setPanelView} onSelect={setSelectedId} className="hidden lg:flex" />}
       </main>
 
+      {/* Below xl: the menu button opens the chats as a drawer from the left. */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-40 xl:hidden" role="dialog" aria-modal="true" aria-label="Chats">
+          <button type="button" aria-label="Close chats" tabIndex={-1} className="absolute inset-0 animate-[fade-up_0.2s_ease-out_both] bg-zinc-950/40 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] animate-[drawer-in_0.3s_var(--ease-out-expo)_both] p-2">
+            <ChatSidebar {...sidebar} onClose={() => setDrawerOpen(false)} className="w-full" />
+          </div>
+        </div>
+      )}
+
       {/* Mobile: the header button opens the panel as a slide-up sheet. */}
       {sheetOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="What Prahari did">
@@ -408,12 +438,14 @@ function HeaderButton({
   label,
   title,
   disabled,
+  className,
   children,
 }: {
   onClick: () => void
   label: string
   title: string
   disabled?: boolean
+  className?: string
   children: React.ReactNode
 }) {
   return (
@@ -423,7 +455,7 @@ function HeaderButton({
       disabled={disabled}
       aria-label={label}
       title={title}
-      className="inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
+      className={cn(className, "inline-flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm font-medium text-zinc-700 shadow-sm transition-all hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-700 dark:hover:bg-zinc-800")}
     >
       {children}
     </button>

@@ -29,6 +29,8 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+const chatArea = () => screen.getByRole('region', { name: 'Chat with PaySetu support' })
+
 describe('App', () => {
   it('sends the conversation to /api/chat and explains what Prahari did', async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Your KYC is being verified.', meta }))
@@ -73,7 +75,7 @@ describe('App', () => {
     first.unmount()
 
     render(<App />)
-    expect(screen.getByText('KYC status?')).toBeInTheDocument()
+    expect(within(chatArea()).getByText('KYC status?')).toBeInTheDocument()
     expect(screen.getByText('Your KYC is being verified.')).toBeInTheDocument()
     expect(localStorage.getItem('paysetu-chat-v1')).toBeNull()
   })
@@ -87,7 +89,7 @@ describe('App', () => {
     first.unmount()
 
     render(<App />)
-    expect(screen.queryByText('hello')).not.toBeInTheDocument()
+    expect(within(chatArea()).queryByText('hello')).not.toBeInTheDocument()
   })
 
   it('clears the panel and its counters on New chat', async () => {
@@ -118,7 +120,7 @@ describe('App', () => {
 
     const second = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))
     expect(second.messages).toEqual([{ role: 'user', content: 'How do I reset my UPI PIN?' }])
-    expect(screen.queryByText('hello')).not.toBeInTheDocument()
+    expect(within(chatArea()).queryByText('hello')).not.toBeInTheDocument()
   })
 
   it('opens the matching panel card from the chip under an answer', async () => {
@@ -187,23 +189,30 @@ describe('App', () => {
     await userEvent.type(box, 'second chat{Enter}')
     await screen.findByText('Second answer.')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Previous chats (1)' }))
-    const list = screen.getByRole('dialog', { name: 'Previous chats' })
-    expect(within(list).getByText('first chat')).toBeInTheDocument()
-    expect(within(list).queryByText('second chat')).not.toBeInTheDocument()
-    await userEvent.click(within(list).getByText('first chat'))
+    const nav = screen.getByRole('navigation', { name: 'Chats' })
+    expect(within(nav).getByText('second chat').closest('[aria-current]')).not.toBeNull()
+    await userEvent.click(within(nav).getByRole('button', { name: /^first chat/ }))
 
     expect(screen.getByText('First answer.')).toBeInTheDocument()
     expect(screen.queryByText('Second answer.')).not.toBeInTheDocument()
+    expect(within(nav).getByText('first chat').closest('[aria-current]')).not.toBeNull()
     const panel = screen.getByRole('complementary', { name: 'What Prahari did' })
     expect(within(panel).getByText('“first chat”')).toBeInTheDocument()
     // The chat that was open moved into the list, and the list survives a refresh.
     expect(JSON.parse(sessionStorage.getItem('paysetu-past-chats-v1')!)[0].messages[0].content).toBe('second chat')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Previous chats (1)' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete chat: second chat' }))
-    expect(screen.getByRole('button', { name: 'Previous chats (0)' })).toBeInTheDocument()
+    await userEvent.click(within(nav).getByRole('button', { name: 'Delete chat: second chat' }))
+    expect(within(nav).queryByText('second chat')).not.toBeInTheDocument()
     expect(sessionStorage.getItem('paysetu-past-chats-v1')).toBeNull()
+  })
+
+  it('opens the chats as a drawer from the menu button', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open chats' }))
+    const drawer = screen.getByRole('dialog', { name: 'Chats' })
+    expect(within(drawer).getByText('Your chats appear here.')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Chats' })).not.toBeInTheDocument()
   })
 
   it('drops panel cards whose answer is not in the restored chat', () => {
