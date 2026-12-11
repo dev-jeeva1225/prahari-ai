@@ -178,7 +178,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 199 backend + 19 frontend + 7 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 210 backend + 39 frontend + 31 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -240,7 +240,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_SECURITY_KEY_PEPPER` | dev value | Server secret mixed into API-key hashes, at least 32 bytes. **Required in production.** |
 | `PRAHARI_SECURITY_JWT_SECRET` | dev value | Dashboard session signing key, at least 32 bytes and different from the pepper. **Required in production.** |
 | `PRAHARI_SECURE_COOKIES` | `false` | Set `true` behind HTTPS. Also marks a production instance: it then refuses to start with missing, short, reused or default secrets. Generate each with `openssl rand -base64 48`. |
-| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. Behind Vercel's rewrite to Render there may be an extra hop: if it is set too low, every visitor shares one per-IP bucket. Verify on the first deploy ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). |
+| `PRAHARI_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the app append to `X-Forwarded-For`. Per-IP limits use the address that many entries from the right, so clients cannot spoof it. If it is set too low, every visitor shares one per-IP bucket. The live deployment uses `4` (client, Vercel, Cloudflare, Render); read the right value from the admin-only `/api/v1/network-check` ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). |
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |

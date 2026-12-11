@@ -1,8 +1,8 @@
 # 01 · Functional overview: what Prahari does and for whom
 
 > Read this first. It explains the product in plain language, with no code. Every behaviour
-> described here is taken from the code as of PR #16; file pointers are given so you
-> can check. Terms in **bold** are defined in the [glossary](#glossary) at the end.
+> described here is taken from the code as deployed in Dec 2026 (through PR #29); file pointers
+> are given so you can check. Terms in **bold** are defined in the [glossary](#glossary) at the end.
 
 ---
 
@@ -476,7 +476,8 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
 
 ### Scenario L: a dashboard visitor in read-only demo mode
 
-1. A visitor opens the dashboard and clicks the demo sign-in. The browser calls
+1. A visitor opens the public site. Its header shows **Sign in** when signed out and
+   **Dashboard** when signed in. The visitor clicks the demo sign-in, and the browser calls
    `POST /api/v1/auth/demo`.
 2. The server issues a session for the shared demo viewer account with role `VIEWER`.
 3. The visitor can see the overview, the request list, request details with a per-stage
@@ -486,8 +487,8 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
 5. The live feed shows each finished request. Live events never carry prompt or response
    text or key identifiers.
 6. To act as the admin, the visitor clicks **Sign in as admin** (sidebar) or **Sign in**
-   (read-only banner). The demo session ends, the login page opens, and after signing in
-   the admin returns to the page they were on.
+   (read-only banner). The demo session ends, the login page opens at `/login?next=<path>`,
+   and after signing in the admin returns to the page they were on.
 7. The demo policy has `store_content` off, so request details show no text either.
    Anything the PII detector misses (names, addresses) is therefore never shown to other
    anonymous visitors.
@@ -519,17 +520,25 @@ Customer's browser ──> PaySetu server (/api/chat, holds the key) ──> Pra
 
 1. A customer types "How do I reset my UPI PIN?". The browser posts the conversation to
    PaySetu's own server at `/api/chat`. The Prahari key never reaches the browser.
-2. The server (`server/chat.ts`) validates the conversation (last message from the customer,
-   customer messages up to 2,000 characters), keeps only the latest 20 messages so long chats
-   keep working, and adds PaySetu's system prompt.
+2. The server (`api/chat.ts`, logic in `server/chat.ts`) first applies a per-visitor limit
+   (8 messages a minute, 60 a day; `server/visitorLimit.ts`). It validates the conversation
+   (last message from the customer, customer messages up to 2,000 characters), keeps only the
+   latest 20 messages and at most 12,000 characters so long chats keep working
+   (`shared/history.ts`), and adds PaySetu's system prompt.
 3. It calls Prahari with the standard `openai` SDK: `temperature: 0.2` (low, so answers are
    consistent and cacheable), `max_tokens: 400`, model from `PRAHARI_MODEL` (default
    `prahari/smart`).
 4. It reads the `x-prahari-*` headers and returns them to the browser as `meta`.
-5. A "What Prahari did" side panel explains them in plain words: "Answered from cache",
-   "Cache refused: details differ", "Aadhaar, PAN masked", the provider and the cost.
+5. A "What Prahari did" panel (`src/Inspector.tsx`) explains them in plain words: "Answered
+   from cache", "Cache refused: details differ", "Aadhaar, PAN masked", the provider and the
+   cost. Its **This answer** tab shows one answer with Older / Newer stepping; **All answers**
+   lists every answer in one line each.
 6. If Prahari returns an error, the server maps it to friendly text: budget exhausted,
    too many questions, remove personal details, or "unavailable right now".
+7. A left **Chats** sidebar (`src/ChatSidebar.tsx`) has New chat, the current chat, up to 10
+   past chats, delete per chat, Clear all and a theme toggle. Below 1280 px wide it opens as a
+   drawer. Chats live in `sessionStorage` (`paysetu-chat-v1` for the open chat,
+   `paysetu-past-chats-v1` for past ones), so they survive a refresh but not a closed tab.
 
 The cache helps most on the **first message** of a conversation, because later messages carry
 the conversation history, which is part of the cache scope.
