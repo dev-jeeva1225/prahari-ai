@@ -9,7 +9,7 @@ Customer's browser ──> PaySetu server (/api/chat, holds the API key) ──>
 - **The customer** chats normally. They never see Prahari.
 - **PaySetu's server** (`server/chat.ts`) uses the standard `openai` SDK. The integration is one line: `baseURL` points at Prahari.
 - **Prahari** masks Aadhaar, PAN and other Indian PII before the LLM sees it, answers repeated questions from its cache, refuses to reuse answers when details differ (₹500 vs ₹5,000), fails over between providers and enforces the key's budget.
-- The **"What Prahari did"** panel reads Prahari's `x-prahari-*` response headers and explains each step in plain words, with a link to the request in the Prahari dashboard.
+- The **"What Prahari did"** panel reads Prahari's `x-prahari-*` response headers and explains each answer in plain words: a one-line outcome, the four pipeline stages (mask, cache, AI, restore), time and cost, and a link to the request in the Prahari dashboard. Each answer in the chat carries a `#n` chip that opens its card. Two tabs keep long chats tidy: **This answer** (one card, with Older / Newer) and **All answers** (one line per answer). The panel covers the open chat only.
 
 ## Run it locally
 
@@ -35,7 +35,7 @@ You need the Prahari backend running (see the main README) and a Prahari API key
 
 The cache works across customers on the **first message** of a conversation, which is where most repeated support questions are. Follow-up messages carry the conversation history, so they are only reused for an identical conversation.
 
-The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
+The open chat is kept in the browser's `sessionStorage` (`src/chatStorage.ts`), so it survives a page refresh. The browser clears it when the tab closes, and **New chat** clears the conversation and the panel. The chat it replaces goes to the **Chats** sidebar on the left (a drawer on smaller screens), which keeps the last 10 chats of the tab (also in `sessionStorage`); opening one brings back its panel too. The demo questions shown during a conversation open a new chat, because Prahari caches whole conversations and a repeat only matches without the earlier turns. It is never kept in `localStorage` or on a server, because the transcript holds the customer's restored personal details.
 
 ## Deploy (Vercel, free)
 

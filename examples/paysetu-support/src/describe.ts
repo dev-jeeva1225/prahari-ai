@@ -85,3 +85,75 @@ export function inr(value: number | null): string {
   if (value === 0) return '₹0'
   return value < 0.01 ? `₹${value.toFixed(5)}` : `₹${value.toFixed(3)}`
 }
+
+/** Short provider name for tight spaces (pipeline chips). */
+export function providerShort(provider: string | null): string {
+  switch (provider) {
+    case null:
+      return 'none'
+    case 'cache':
+      return 'cache'
+    case 'simulated-primary':
+      return 'Simulated AI'
+    case 'simulated-fallback':
+      return 'Backup AI'
+    case 'gemini':
+      return 'Gemini'
+    case 'groq':
+      return 'Groq'
+    default:
+      return provider
+  }
+}
+
+export type Tone = 'hit' | 'miss' | 'guard' | 'neutral' | 'error' | 'mask' | 'idle'
+
+/** One-line answer to "what happened to this message?". */
+export function headline(meta: GatewayMeta, error: string | null): { text: string; tone: Tone } {
+  if (error) return { text: 'Not answered', tone: 'error' }
+  const ai = providerLabel(meta.provider)
+  switch (meta.cache) {
+    case 'exact':
+      return { text: 'Answered from cache: no AI call', tone: 'hit' }
+    case 'semantic':
+      return { text: 'Answered from cache: same meaning', tone: 'hit' }
+    case 'guard_blocked':
+      return { text: `Cache refused a near-match, asked ${ai}`, tone: 'guard' }
+    case 'miss':
+      return { text: `New question, answered by ${ai}`, tone: 'miss' }
+    default:
+      return { text: `Answered by ${ai}`, tone: 'neutral' }
+  }
+}
+
+export interface Stage {
+  key: 'mask' | 'cache' | 'ai' | 'restore'
+  label: string
+  status: string
+  tone: Tone
+}
+
+/** The four things Prahari does to every message, in order. */
+export function pipeline(meta: GatewayMeta, error: string | null): Stage[] {
+  const masked = meta.redactions > 0
+  const fromCache = meta.cache === 'exact' || meta.cache === 'semantic'
+  const cache: Stage =
+    meta.cache === 'exact' || meta.cache === 'semantic'
+      ? { key: 'cache', label: 'Cache', status: meta.cache === 'exact' ? 'Hit' : 'Hit, same meaning', tone: 'hit' }
+      : meta.cache === 'guard_blocked'
+        ? { key: 'cache', label: 'Cache', status: 'Refused', tone: 'guard' }
+        : meta.cache === 'miss'
+          ? { key: 'cache', label: 'Cache', status: 'Miss', tone: 'miss' }
+          : { key: 'cache', label: 'Cache', status: 'Skipped', tone: 'idle' }
+  const ai: Stage = error
+    ? { key: 'ai', label: 'AI', status: 'Stopped', tone: 'error' }
+    : fromCache
+      ? { key: 'ai', label: 'AI', status: 'Not needed', tone: 'idle' }
+      : { key: 'ai', label: 'AI', status: providerShort(meta.provider), tone: meta.fallbacks > 0 ? 'guard' : 'neutral' }
+  return [
+    { key: 'mask', label: 'Mask', status: masked ? `${meta.redactions} masked` : 'Nothing', tone: masked ? 'mask' : 'idle' },
+    cache,
+    ai,
+    { key: 'restore', label: 'Restore', status: masked && !error ? 'Put back' : '—', tone: masked && !error ? 'mask' : 'idle' },
+  ]
+}
