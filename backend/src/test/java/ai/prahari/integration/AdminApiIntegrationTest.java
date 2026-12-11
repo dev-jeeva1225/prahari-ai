@@ -99,6 +99,26 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void networkCheckShowsTheAdminTheirForwardedChainAndResolvedIp() throws Exception {
+        Session admin = new Session().login(newOwner(Ids.newId(), "correct-horse-1"), "correct-horse-1");
+        admin.forwardedFor = "198.51.100.7, 10.0.0.1";
+        var r = admin.get("/api/v1/network-check");
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        assertThat(r.body())
+                .contains("\"X-Forwarded-For\":\"198.51.100.7, 10.0.0.1\"")
+                .contains("\"resolvedClientIp\":\"10.0.0.1\"") // tests run with one trusted hop
+                .contains("\"trustedProxyHops\":1");
+    }
+
+    @Test
+    void networkCheckIsForAdminsOnly() throws Exception {
+        assertThat(new Session().get("/api/v1/network-check").statusCode()).isEqualTo(401);
+        Session viewer = new Session();
+        assertThat(viewer.post("/api/v1/auth/demo", "{}", true).statusCode()).isEqualTo(200);
+        assertThat(viewer.get("/api/v1/network-check").statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void unauthenticatedAdminCallsAre401() throws Exception {
         assertThat(new Session().get("/api/v1/keys").statusCode()).isEqualTo(401);
     }

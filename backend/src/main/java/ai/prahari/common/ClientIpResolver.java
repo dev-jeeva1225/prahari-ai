@@ -29,6 +29,10 @@ public class ClientIpResolver {
         this.trustedProxyHops = trustedProxyHops;
     }
 
+    public int trustedProxyHops() {
+        return trustedProxyHops;
+    }
+
     public String resolve(HttpServletRequest request) {
         return resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }

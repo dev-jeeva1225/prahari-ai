@@ -114,7 +114,15 @@ Run the `/deploy-check` project skill (`.claude/skills/deploy-check/SKILL.md`). 
 
 If the value is too low, the resolver picks a proxy address, and every visitor shares one per-IP bucket (demo: 6 scenario runs per minute; login: 10 attempts per minute). If it is too high, a client can spoof its IP with a fake left-hand entry.
 
-Test it as `/deploy-check` describes: hit the per-IP limit from one network, then run once from another network in the same minute. If the second network is also limited, set `PRAHARI_TRUSTED_PROXY_HOPS=2` on Render and test again.
+If proxies in the chain use a pool of addresses, a value that points at a proxy changes on every request instead: each request gets a fresh bucket and the per-IP limit never triggers. On the first deploy (Dec 2026), hops `2` picked Cloudflare addresses (`172.69.x.x`, Render's edge), so a burst of 10 demo runs was never limited.
+
+Set the value from evidence:
+
+1. Sign in to the live dashboard as the admin.
+2. In the same browser, open `https://<dashboard>/api/v1/network-check` (through the Vercel rewrite, the path visitors use). It is admin-only and echoes only your own request: the `X-Forwarded-For` chain, other forwarding headers, the TCP peer, and the IP the resolver picks with the current hops.
+3. Find your own public IP in the `X-Forwarded-For` chain and count its position from the right: that number is the hops value. Set it on Render and check that `resolvedClientIp` is now your IP.
+
+Then confirm it as `/deploy-check` describes: hit the per-IP limit from one network, then run once from another network in the same minute; only the first network should be limited.
 
 ### Manual checklist
 
@@ -143,7 +151,8 @@ After the checks pass, add the live links to the README Status line.
 | Login returns 403 | CSRF token missing | The SPA handles it; scripts must call `GET /api/v1/auth/csrf` first and send `X-XSRF-TOKEN` |
 | Login works but the next call returns 401 | Cookies not sent; the dashboard is not using the same-origin rewrite | Call `/api/v1` through the Vercel domain, not the Render domain |
 | Live feed never updates | The SSE stream is buffered or cut | Check with `curl -N` through the dashboard origin (`/deploy-check` step 7) |
-| Every visitor gets 429 together | `PRAHARI_TRUSTED_PROXY_HOPS` too low | Raise it to 2 and re-test |
+| Every visitor gets 429 together | `PRAHARI_TRUSTED_PROXY_HOPS` points at a fixed proxy address | Check `/api/v1/network-check` as the admin and set the hops from it |
+| The per-IP demo limit never triggers | `PRAHARI_TRUSTED_PROXY_HOPS` points at a proxy pool (for example Cloudflare `172.64.0.0/13`) | Same: set the hops from `/api/v1/network-check` |
 | Chatbot returns an auth error | Wrong or revoked `PRAHARI_API_KEY`, or `PRAHARI_BASE_URL` without `/v1` | Create a new key and check the URL |
 | Real-provider answers never appear | `*_ENABLED` still `false`, empty key, or the playground's real-call bucket is empty | Set both variables; the bucket refills over 24 hours |
 | First request takes about a minute | Render free instance was asleep | Expected; optionally enable keepalive (step 6) |
