@@ -1608,7 +1608,7 @@ time-series queries at most every 5 s, instead of on every event.
 | `KeysPage` | `/api/v1/keys`, `/api/v1/policies` | Create, rotate, revoke, edit budget; shows the plaintext key once in a dialog with a copy button |
 | `PoliciesPage` | `/api/v1/policies`, `/api/v1/audit-events`, `/api/v1/demo/models` | Create/edit policies, purge cache, audit list |
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
-| `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces |
+| `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
 | `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
 
 ### Key takeaways
