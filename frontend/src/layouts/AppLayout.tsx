@@ -69,7 +69,7 @@ export function AppLayout() {
       <div className="flex flex-1">
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/60 px-3 py-5 backdrop-blur md:flex dark:border-zinc-800/80 dark:bg-zinc-950/60">
           <div className="px-2">
-            <Logo to="/app" />
+            <Logo />
           </div>
           <nav className="mt-8 flex flex-1 flex-col gap-0.5" aria-label="Dashboard">
             <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Gateway</p>
@@ -140,7 +140,7 @@ export function AppLayout() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="glass sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200/70 px-4 py-3 md:hidden dark:border-zinc-800/80">
-            <Logo to="/app" />
+            <Logo />
             <div className="flex items-center">
               <ThemeToggle />
               <IconButton label="Sign out" onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/') })}>
