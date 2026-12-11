@@ -69,8 +69,8 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 | `budget_reservations` | Open holds | Lets a sweeper release holds left by crashed requests |
 | `model_pricing` | List price per million tokens (USD) | Effective-dated |
 | `cache_entries` | Cached responses | `scope_hash`, `exact_hash`, `embedding vector(384)` with HNSW cosine index, `entity_fingerprint`, redacted prompt and response |
-| `request_logs` | One row per request | Status, cache outcome, similarity, tokens, cost, savings, redaction counts, attempts, stage timings, optional redacted content |
-| `audit_events` | Admin changes | Append-only |
+| `request_logs` | One row per request | Status, cache outcome, similarity, tokens, cost, savings, redaction counts, attempts, stage timings, optional redacted content (masked, then capped at 8,000 characters) |
+| `audit_events` | Admin changes | Append-only; purged after 180 days (`PRAHARI_AUDIT_RETENTION_DAYS`) |
 | `rate_limit_buckets` | Token buckets | One row per key and dimension |
 
 ## 4. Cache design

@@ -226,6 +226,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_DEMO_ENABLED` | `true` | Public demo scenarios, playground and the read-only demo viewer |
 | `PRAHARI_DEMO_REAL_CALLS_PER_DAY` | `50` | Real-provider calls from the public playground: a global token bucket of this size that refills over 24 hours (rolling, not reset at midnight) |
 | `PRAHARI_REQUEST_LOG_RETENTION_DAYS` | `30` | Request logs of every tenant older than this are deleted; demo traffic is kept for fewer days |
+| `PRAHARI_AUDIT_RETENTION_DAYS` | `180` | Admin audit events older than this are deleted |
 | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password 12 to 72 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
 
