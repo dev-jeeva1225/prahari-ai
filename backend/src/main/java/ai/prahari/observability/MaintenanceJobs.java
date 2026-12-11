@@ -31,17 +31,22 @@ public class MaintenanceJobs {
     private final Clock clock;
     /** Request logs of every tenant are kept this long; the public demo keeps fewer (prahari.demo.retention-days). */
     private final int logRetentionDays;
+    /** Admin audit events (policy and key changes) are kept longer than request logs, but not forever. */
+    private final int auditRetentionDays;
 
     public MaintenanceJobs(JdbcClient jdbc, CacheRepository cache, TenantBootstrap bootstrap, PrahariProperties props,
                            Clock clock,
                            @Value("${prahari.request-log-retention-days:${PRAHARI_REQUEST_LOG_RETENTION_DAYS:30}}")
-                           int logRetentionDays) {
+                           int logRetentionDays,
+                           @Value("${prahari.audit-retention-days:${PRAHARI_AUDIT_RETENTION_DAYS:180}}")
+                           int auditRetentionDays) {
         this.jdbc = jdbc;
         this.cache = cache;
         this.bootstrap = bootstrap;
         this.props = props;
         this.clock = clock;
         this.logRetentionDays = logRetentionDays;
+        this.auditRetentionDays = auditRetentionDays;
     }
 
     @Scheduled(fixedDelayString = "PT15M", initialDelayString = "PT2M")
@@ -55,9 +60,11 @@ public class MaintenanceJobs {
             logs += jdbc.sql("DELETE FROM request_logs WHERE tenant_id = ? AND created_at < ?")
                     .params(bootstrap.demo().tenantId(), now.minusDays(props.demo().retentionDays())).update();
         }
-        if (cacheRows + buckets + logs > 0) {
-            log.info("Maintenance removed {} cache entries, {} rate-limit buckets, {} request logs",
-                    cacheRows, buckets, logs);
+        int audits = jdbc.sql("DELETE FROM audit_events WHERE created_at < ?")
+                .param(now.minusDays(auditRetentionDays)).update();
+        if (cacheRows + buckets + logs + audits > 0) {
+            log.info("Maintenance removed {} cache entries, {} rate-limit buckets, {} request logs, {} audit events",
+                    cacheRows, buckets, logs, audits);
         }
     }
 
