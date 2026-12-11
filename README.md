@@ -4,6 +4,8 @@
 
 An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-data leaks, and survives provider outages. Teams change one line, the base URL, and every LLM call is protected.
 
+![Prahari AI landing page: the gateway masks an Aadhaar number, answers from the semantic cache and restores the value for the user](docs/images/landing.png)
+
 > **Status (Dec 2026):** feature-complete and tested locally; **not deployed yet**. The live demo, the PaySetu chatbot link and a 2-minute demo video will be added after deployment ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ---
@@ -28,6 +30,14 @@ The demo page runs three scripted scenarios. Each one sends real requests throug
 | **PII** | A message with Aadhaar, PAN, phone and UPI ID. Side by side: what the provider received (`[AADHAAR_1]`, `[PAN_1]` ...) and what the user got back (real values restored). |
 | **Outage** | The primary provider fails for this run only. The first requests fall back to the secondary provider. After 5 failures the circuit breaker opens, and the failing provider is skipped without a network call. All 6 requests succeed. |
 
+**Cache scenario.** The ₹5000 request is almost identical to the cached ₹500 one (99.6% similar), and the entity guard refuses the reuse:
+
+![Live demo, cache scenario: the cached ₹500 question and the new ₹5000 question side by side, the cache refusing the match, and a summary of the run](docs/images/demo-cache.png)
+
+**PII scenario.** What the customer typed, what the AI provider received, what it answered, and what the customer got back:
+
+![Live demo, PII scenario: Aadhaar, PAN, phone and UPI ID replaced by placeholders before the provider call and restored in the answer](docs/images/demo-pii.png)
+
 The read-only dashboard then shows those requests: cost, savings, cache outcome, redactions, and a per-stage timing breakdown for each request.
 
 ## See it in a real app
@@ -37,6 +47,8 @@ The read-only dashboard then shows those requests: cost, savings, cache outcome,
 ```
 Customer ──> PaySetu chatbot (server holds the key) ──> Prahari ──> Gemini / Groq / simulated
 ```
+
+![PaySetu chatbot: an answer from the cache with Aadhaar and PAN masked, and the side panel explaining each step Prahari took](docs/images/chatbot.png)
 
 ## One-line integration
 
@@ -95,6 +107,10 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Prometheus metrics, health and readiness probes, graceful shutdown.
 - Dashboard: overview, live request feed (SSE), request explorer with a stage waterfall, API keys and budgets, policies, playground.
 - Audit log of every admin change.
+
+![Dashboard overview: requests, cache hit rate, savings, spend, latency, PII values masked and failovers, with charts](docs/images/dashboard-overview.png)
+
+![Request detail: latency, cost, masked PII types, the time spent in each pipeline stage and the provider attempts](docs/images/request-detail.png)
 
 ## Architecture
 
