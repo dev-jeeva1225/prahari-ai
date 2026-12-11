@@ -153,9 +153,9 @@ Then click **Run again** (or **Run it again** in the summary) about 7 times with
 
 | # | Do | Expected |
 |---|---|---|
-| 1 | Open http://localhost:5173/login, click **Continue as demo viewer (read-only)** | Dashboard opens; amber "Read-only demo" banner; Overview shows the demo traffic from Test 2 |
+| 1 | Open http://localhost:5173 (the header shows **Sign in**), click **Sign in**, then **Continue as demo viewer (read-only)**. Back on a public page, the header now shows **Dashboard** | Dashboard opens; amber "Read-only demo" banner; Overview shows the demo traffic from Test 2 |
 | 2 | Visit **Keys** and **Policies** | Everything is visible, but create, edit, rotate, revoke and purge actions are hidden |
-| 3 | Sign out (icon at the bottom of the sidebar) | Back on the landing page |
+| 3 | On **Requests**, click **Sign in as admin** (sidebar card) or **Sign in** in the amber banner | The demo session ends and /login opens; after an admin sign-in you return to **Requests**. Go back to /login for the next steps (sign out from the sidebar icon if you signed in) |
 | 4 | On /login, enter the admin email with a wrong password, **six times** | Attempts 1–5: "Invalid email or password." Attempt 6: "Too many sign-in attempts. Try again in a minute." The limit is per account, so changing networks does not help an attacker |
 | 5 | Wait one minute, then sign in with the real admin email and password | You land on **Overview** with full rights (no read-only banner) |
 

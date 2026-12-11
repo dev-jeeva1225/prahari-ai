@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useMe } from '@/auth/useAuth'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { GithubIcon } from '@/components/icons'
@@ -10,7 +11,6 @@ import { cn } from '@/lib/cn'
 const links = [
   { to: '/demo', label: 'Live demo' },
   { to: '/docs', label: 'Docs' },
-  { to: '/app', label: 'Dashboard' },
 ]
 
 const REPO_URL = 'https://github.com/dev-jeeva1225/prahari-ai'
@@ -18,6 +18,10 @@ const REPO_URL = 'https://github.com/dev-jeeva1225/prahari-ai'
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false)
   const { pathname } = useLocation()
+  // Signed out, or the backend still waking up: offer sign-in. The login page itself sends a
+  // signed-in visitor on to the dashboard, so the label is never a dead end.
+  const signedIn = Boolean(useMe().data)
+  const account = signedIn ? { to: '/app', label: 'Dashboard' } : { to: '/login', label: 'Sign in' }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -42,7 +46,7 @@ export function PublicLayout() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
           <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
-            {links.map((l) => (
+            {[...links, account].map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}

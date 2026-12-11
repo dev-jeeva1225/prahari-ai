@@ -485,7 +485,10 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
    "This account is read-only."
 5. The live feed shows each finished request. Live events never carry prompt or response
    text or key identifiers.
-6. The demo policy has `store_content` off, so request details show no text either.
+6. To act as the admin, the visitor clicks **Sign in as admin** (sidebar) or **Sign in**
+   (read-only banner). The demo session ends, the login page opens, and after signing in
+   the admin returns to the page they were on.
+7. The demo policy has `store_content` off, so request details show no text either.
    Anything the PII detector misses (names, addresses) is therefore never shown to other
    anonymous visitors.
 
