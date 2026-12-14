@@ -7,7 +7,7 @@
 
 Prahari's documentation is long: the README, the architecture reference, 14 ADRs, a questionnaire and four `learnings/` chapters. A visitor with one question ("what does the request explorer show?") has to know which page to open.
 
-A docs assistant on the docs page solves that, and it is also a fair test of the product: it is an LLM app, so it should call its model through Prahari like any customer would. Three constraints shaped it:
+A docs assistant solves that, and it is also a fair test of the product: it is an LLM app, so it should call its model through Prahari like any customer would. Three constraints shaped it:
 
 - **Answers only from the docs.** Every statement must point to a section the visitor can open. When the docs do not answer, it must say so.
 - **Zero cost.** The backend runs on a 512 MB, 0.1-CPU free instance, and the model is a free-tier key with a small daily quota.
@@ -47,6 +47,10 @@ A docs assistant on the docs page solves that, and it is also a fair test of the
 - The repository holds a second copy of the docs text, about 600 KB. Updating docs needs one more command, and CI enforces it.
 - Lucene adds about 6.6 MB of jars (core and the English analyzer).
 - Measured in a 512 MB, 0.1-CPU container on an empty database (the first deploy): the background thread embedded all 675 chunks in about 11 minutes, while search worked by keywords. Peak cgroup memory was 392 MB (298 MB anonymous); no out-of-memory kill. After a restart the vectors loaded from the database in 7 s with nothing re-embedded, and the peak was 351 MB. Warm searches took about 0.7 s at 0.1 CPU. The index for the whole corpus is a few megabytes of heap.
+
+### Update (2026-12-14): Ask AI, a chat panel on every public page
+
+The first version sat at the top of the docs page, where few visitors look: most land on the home page or the demo. It is now a chat panel on the right of the public pages, labelled **Ask AI** as on most docs sites (kapa.ai, Mintlify, Algolia DocSearch): a header button with the Cmd/Ctrl+K shortcut, a floating launcher, and a card on the docs page all open it. The "written answer" and "sections only" switch is gone: the panel writes an answer when a model is configured and shows the matching sections otherwise, so visitors never pick a mode. Each question is answered on its own (the backend is single-turn), and closing the panel ends the conversation. It never opens by itself, and its code and first API call load only when it opens, so the home page stays as fast as before and a page view does not wake the backend. More visitors means more model calls; the daily cap on written answers (`prahari.ask.answers-per-day`) already bounds the cost.
 
 ## Alternatives considered
 

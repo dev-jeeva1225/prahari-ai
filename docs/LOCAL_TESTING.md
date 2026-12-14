@@ -290,11 +290,11 @@ Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:
 
    The app is served at http://localhost:3000, Prometheus at http://localhost:9090 and Grafana at http://localhost:3001. Stop the Part B processes first to free port 8080.
 
-### Test 14: Ask Prahari on the docs page
+### Test 14: Ask Prahari, the floating docs assistant
 
 1. Watch the backend log for `Ask Prahari: <n> of <n> documentation chunks searchable by meaning`. The first start embeds every chunk (about 20 s on a laptop); later starts read the vectors from the database.
-2. Open http://localhost:5173/docs. Without a model key the panel starts in **Sections only** mode. Ask "What does the request explorer show?": the sources list the request explorer sections, and each opens the file at its heading on GitHub.
-3. With `GEMINI_ENABLED=true` and a key in `.env`, restart the backend and choose **Written answer**. The answer cites `[n]` sources, and the trace line shows the provider and cache outcome. Ask the same question again: the trace says `cache exact`.
+2. Open http://localhost:5173 and click **Ask AI** in the header (or the floating button, or press Cmd/Ctrl+K). The panel opens on the right with the cursor in the question box. Without a model key (`GEMINI_ENABLED` and `GROQ_ENABLED` both false) no question reaches a model: the panel says no AI model is connected, quotes the best-matching passage and lists the matching sections. Ask "What does the request explorer show?": the sources list the request explorer sections, and each opens the file at its heading on GitHub. Close the panel and open it again: it starts a new conversation.
+3. With `GEMINI_ENABLED=true` and a key in `.env`, restart the backend and ask again. The answer cites numbered sources, and the footer pill shows the provider, the cache outcome and the time; hover it for the gateway request ID. Ask the same question again: the pill says `exact cache hit`.
 4. Ask something unrelated to Prahari, such as a cooking question. When no section is close in meaning (MiniLM similarity below 0.25) the panel says it only answers questions about Prahari and makes no model call; when a question passes that check, the model replies `NOT_IN_DOCS` and the panel says the docs do not answer it. Either way it lists the closest sections.
 5. In the dashboard, the Requests page lists the written answers under the `docs-bot` key.
 

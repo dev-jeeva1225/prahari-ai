@@ -114,7 +114,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
 **Ask Prahari (docs assistant)**
-- The docs page answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
+- **Ask AI** (the Ask Prahari docs assistant), a panel on the public pages opened from the header, a floating button or Cmd/Ctrl+K, answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
 - Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
 - Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 
@@ -186,7 +186,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 284 backend + 44 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 284 backend + 51 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -261,7 +261,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_AUDIT_RETENTION_DAYS` | `180` | Admin audit events older than this are deleted |
 | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password 12 to 72 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
-| `PRAHARI_ASK_ENABLED` | `true` | Ask Prahari on the docs page (`/api/v1/ask`) |
+| `PRAHARI_ASK_ENABLED` | `true` | Ask Prahari, the floating docs assistant on the public pages (`/api/v1/ask`) |
 | `PRAHARI_ASK_MODEL` | `prahari/smart` | Model alias for written answers. Without a real provider behind it, Ask Prahari only searches |
 | `PRAHARI_ASK_ANSWERS_PER_DAY` | `200` | Written answers per day for all visitors together (rolling); searches are not counted |
 

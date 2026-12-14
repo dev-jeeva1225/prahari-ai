@@ -559,8 +559,8 @@ the conversation history, which is part of the cache scope.
 
 ### Scenario O: a visitor asks the docs a question
 
-1. On the docs page a visitor types "What does the request explorer show?" into
-   **Ask Prahari** and presses **Ask**.
+1. On any public page a visitor clicks **Ask AI** in the header (or presses Cmd/Ctrl+K), types
+   "What does the request explorer show?" into the panel and presses Enter.
 2. The backend searches about 650 documentation chunks two ways: by keywords (BM25) and by
    meaning (the same MiniLM model the cache uses). It merges the two rankings and keeps the
    six best sections.

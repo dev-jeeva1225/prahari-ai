@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, ComponentProps } from 'react'
 import { AlertTriangle, Inbox, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from './button'
@@ -79,7 +79,7 @@ const fieldBase = [
   'dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 dark:focus:border-brand-400',
 ].join(' ')
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(fieldBase, 'h-10 w-full px-3', className)} {...props} />
 }
 

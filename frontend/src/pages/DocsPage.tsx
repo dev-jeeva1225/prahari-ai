@@ -1,6 +1,6 @@
-import { Hash } from 'lucide-react'
+import { Hash, Sparkles } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { AskPrahari } from '@/components/docs/AskPrahari'
+import { shortcutLabel, useAskAi } from '@/components/ask/askAiContext'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -98,7 +98,6 @@ const aliases: [string, string][] = [
 ]
 
 const toc = [
-  { id: 'ask', label: 'Ask Prahari' },
   { id: 'quickstart', label: 'Quickstart' },
   { id: 'aliases', label: 'Model aliases' },
   { id: 'response-headers', label: 'Response headers' },
@@ -165,9 +164,7 @@ export function DocsPage() {
 
       <article className="min-w-0 max-w-3xl">
         <p className="animate-in text-sm font-semibold text-brand-600 dark:text-brand-400">Docs</p>
-        <div id="ask" className="mt-4 scroll-mt-24">
-          <AskPrahari />
-        </div>
+        <AskCallout />
         <h1 id="quickstart" className="mt-12 scroll-mt-24 text-3xl font-semibold tracking-tight sm:text-4xl">
           Quickstart
         </h1>
@@ -214,6 +211,29 @@ export function DocsPage() {
         </Section>
       </article>
     </div>
+  )
+}
+
+/** Points docs readers at Ask AI, which answers from these docs and the design notes. */
+function AskCallout() {
+  const ask = useAskAi()
+  return (
+    <button
+      type="button"
+      onClick={ask.open}
+      className="group mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left transition-colors hover:border-brand-400 dark:border-zinc-800 dark:bg-zinc-900/60"
+    >
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-brand-500 to-accent-500 text-white">
+        <Sparkles className="size-4" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">Ask AI about Prahari</span>
+        <span className="block text-xs text-zinc-500">Answers from these docs and the design notes, with every source linked.</span>
+      </span>
+      <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1.5 py-px font-sans text-[11px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800">
+        {shortcutLabel()}
+      </kbd>
+    </button>
   )
 }
 
