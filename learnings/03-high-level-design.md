@@ -52,7 +52,7 @@ and non-goals"). Also: detecting names and addresses as PII.
 | FR-3 | Authenticate by API key; each key has a tenant and a policy | `tenancy/ApiKeyService` |
 | FR-4 | Per-key token-bucket limits (requests/min, tokens/min), `429` + `Retry-After` | `ratelimit/RateLimiter` |
 | FR-5 | Per-key daily/monthly INR budgets, `429 insufficient_quota` | `budget/BudgetService` |
-| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email; policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
+| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, and a policy's own deny-list terms; policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
 | FR-7 | Restore masked values in responses, including streams | `pii/RedactionSession`, `pii/StreamingRestorer` |
 | FR-8 | Exact cache | `cache/CacheKeys`, `cache/ResponseCache` |
 | FR-9 | Semantic cache with an entity guard | `cache/EntityFingerprint`, `cache/ContentGuard` |
@@ -649,7 +649,7 @@ flowchart LR
 
 | Decision | Alternatives | Why this choice | Cost of the choice | ADR |
 |---|---|---|---|---|
-| **A gateway, not a library** | SDK wrapper per language | One place to enforce budgets, keys and logs across all apps and languages; apps change only a URL | An extra network hop and a service to run | `docs/INTERVIEW_GUIDE.md` Q1 |
+| **A gateway, not a library** | SDK wrapper per language | One place to enforce budgets, keys and logs across all apps and languages; apps change only a URL | An extra network hop and a service to run | `docs/QUESTIONNAIRE.md` Q1 |
 | **OpenAI-compatible API** | A custom API | Every OpenAI SDK, retry and error path works unchanged; many providers already speak it | Bound to OpenAI's shape | ADR-0002 |
 | **Thin provider adapters** (raw JSON pass-through) | Spring AI `ChatModel`, LangChain4j | Unknown fields (`tools`, `response_format`, vendor extensions) pass through untouched | About 300 lines of HTTP/SSE code to own | [ADR-0002](../docs/adr/0002-thin-provider-adapters.md) |
 | **Postgres for everything** (cache vectors, buckets, budgets, logs) | Redis + a vector DB + a queue | Free tier allows one database; transactions span all data; fewer moving parts | Hot rows per key; rate limiting adds about 10 ms per request on a laptop | [ADR-0006](../docs/adr/0006-postgres-token-bucket.md) |
@@ -690,7 +690,7 @@ What limits scale first, from the load test and the docs:
 | Budget rows per key | Reserve and settle update the same `budget_periods` rows | Batch settlements or shard by key |
 | Embedding CPU | MiniLM runs on at most 2 platform threads; on a miss with 20–40 concurrent users it dominated overhead | A separate embedding service or GPU |
 | DB connection pool | Hikari pool size (10 default, 5 on Render) caps concurrent queries | Larger pool on a bigger database |
-| Request logs in Postgres | One insert per request (batched) | A queue feeding an analytics store (`docs/INTERVIEW_GUIDE.md` Q2) |
+| Request logs in Postgres | One insert per request (batched) | A queue feeding an analytics store (`docs/QUESTIONNAIRE.md` Q2) |
 | Live events | At most 20 open dashboards per tenant per instance, each with a virtual thread | Fine for dashboards; a pub/sub bus for many instances (events are per instance today) |
 
 Note: live events and the principal caches are **per instance**. With several instances, a
@@ -769,7 +769,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Semantic cache false-hit rate without the guard, threshold 0.90 | 48.1% (104 wrong answers / 216 must-miss pairs) | `evals/results/cache-eval.md` |
 | Same, with the guard | 0% on 216 negatives; 4.8% (1/21) on the held-out set | same |
 | Hit rate on true paraphrases at 0.90 | 71.4% with guard (74.6% without); 60.0% on the held-out set | same |
-| PII precision / recall | 100% / 100% on 554 synthetic entities across 7 types; 0/110 false detections on look-alikes | `evals/results/pii-eval.md` |
+| PII precision / recall | Dev set: 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes. Held-out set (accounts and addresses): 100% / 96.8%, 0/12 false detections | `evals/results/pii-eval.md` |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | `loadtest/results/local-2026-12-10.md` |
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |

@@ -8,12 +8,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import ai.prahari.pii.PiiType;
+import ai.prahari.tenancy.Policy;
 
 /**
  * Proof that personal data never leaves the gateway: the provider here is a real HTTP server, and
@@ -129,5 +135,26 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
         var r = chat(key().plaintext(), request(false));
 
         assertThat(r.headers().firstValue("x-prahari-redacted-prompt")).isEmpty();
+    }
+
+    @Test
+    void accountsAddressesAndDenyListedTermsNeverReachTheProvider() throws Exception {
+        Policy withTerms = policies.insert(new Policy(null, tenantId(), "terms-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
+                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true,
+                List.of("Project Orion")));
+        String account = "50100234567891";
+        String address = "Flat 302, Sai Residency, Madhapur, Hyderabad 500081";
+        var node = mapper.createObjectNode();
+        node.put("model", CAPTURE_ALIAS);
+        node.putArray("messages").addObject().put("role", "user").put("content",
+                "For project orion, refund a/c " + account + " and ship to " + address + ". " + uniqueText());
+
+        var r = chat(key(withTerms, null).plaintext(), mapper.writeValueAsString(node));
+
+        assertThat(r.statusCode()).isEqualTo(200);
+        String sent = onlyUpstreamBody();
+        assertThat(sent).doesNotContain(account).doesNotContain("Sai Residency").doesNotContain("500081")
+                .doesNotContainIgnoringCase("project orion")
+                .contains("[CUSTOM_1]", "[ACCOUNT_1]", "[ADDRESS_1]");
     }
 }

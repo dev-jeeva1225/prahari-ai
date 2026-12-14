@@ -498,3 +498,143 @@
 {"id": 498, "text": "Account balance is 862115 rupees", "expected": [], "kind": "negative"}
 {"id": 499, "text": "Invoice INV-2026-79343 is due", "expected": [], "kind": "negative"}
 {"id": 500, "text": "Meeting at 8:37 on 22/12/2026", "expected": [], "kind": "negative"}
+{"id": 501, "text": "bank account number - 2382962560167", "expected": [{"type": "ACCOUNT", "value": "2382962560167"}], "kind": "single"}
+{"id": 502, "text": "A/c No. 3116856796", "expected": [{"type": "ACCOUNT", "value": "3116856796"}], "kind": "single"}
+{"id": 503, "text": "A/c No. 6862160382631274", "expected": [{"type": "ACCOUNT", "value": "6862160382631274"}], "kind": "single"}
+{"id": 504, "text": "account no: 9793702691615 at the branch", "expected": [{"type": "ACCOUNT", "value": "9793702691615"}], "kind": "single"}
+{"id": 505, "text": "khata number 527570962628977 hai", "expected": [{"type": "ACCOUNT", "value": "527570962628977"}], "kind": "single"}
+{"id": 506, "text": "Refund to account 709711745678", "expected": [{"type": "ACCOUNT", "value": "709711745678"}], "kind": "single"}
+{"id": 507, "text": "Acct #: 791345260199275", "expected": [{"type": "ACCOUNT", "value": "791345260199275"}], "kind": "single"}
+{"id": 508, "text": "Please credit my account number 44358952406", "expected": [{"type": "ACCOUNT", "value": "44358952406"}], "kind": "single"}
+{"id": 509, "text": "Refund to account 7970560839", "expected": [{"type": "ACCOUNT", "value": "7970560839"}], "kind": "single"}
+{"id": 510, "text": "bank account number - 3567436385", "expected": [{"type": "ACCOUNT", "value": "3567436385"}], "kind": "single"}
+{"id": 511, "text": "A/c No. 32117476301081731", "expected": [{"type": "ACCOUNT", "value": "32117476301081731"}], "kind": "single"}
+{"id": 512, "text": "Refund to account 4973436002", "expected": [{"type": "ACCOUNT", "value": "4973436002"}], "kind": "single"}
+{"id": 513, "text": "Refund to account 58489225532", "expected": [{"type": "ACCOUNT", "value": "58489225532"}], "kind": "single"}
+{"id": 514, "text": "Acct #: 2422 2886 7286", "expected": [{"type": "ACCOUNT", "value": "2422 2886 7286"}], "kind": "single"}
+{"id": 515, "text": "account no: 1733058865 at the branch", "expected": [{"type": "ACCOUNT", "value": "1733058865"}], "kind": "single"}
+{"id": 516, "text": "Please credit my account number 44366080072", "expected": [{"type": "ACCOUNT", "value": "44366080072"}], "kind": "single"}
+{"id": 517, "text": "khata number 582242711 hai", "expected": [{"type": "ACCOUNT", "value": "582242711"}], "kind": "single"}
+{"id": 518, "text": "bank account number - 2041740483", "expected": [{"type": "ACCOUNT", "value": "2041740483"}], "kind": "single"}
+{"id": 519, "text": "khata number 3504860851812516 hai", "expected": [{"type": "ACCOUNT", "value": "3504860851812516"}], "kind": "single"}
+{"id": 520, "text": "bank account number - 7097617218", "expected": [{"type": "ACCOUNT", "value": "7097617218"}], "kind": "single"}
+{"id": 521, "text": "bank account number - 3822779206849", "expected": [{"type": "ACCOUNT", "value": "3822779206849"}], "kind": "single"}
+{"id": 522, "text": "my savings a/c is 86575122310", "expected": [{"type": "ACCOUNT", "value": "86575122310"}], "kind": "single"}
+{"id": 523, "text": "A/c No. 390271054871537", "expected": [{"type": "ACCOUNT", "value": "390271054871537"}], "kind": "single"}
+{"id": 524, "text": "khata number 407567349551811883 hai", "expected": [{"type": "ACCOUNT", "value": "407567349551811883"}], "kind": "single"}
+{"id": 525, "text": "Acct #: 7051641711586823", "expected": [{"type": "ACCOUNT", "value": "7051641711586823"}], "kind": "single"}
+{"id": 526, "text": "Acct #: 48936001774235", "expected": [{"type": "ACCOUNT", "value": "48936001774235"}], "kind": "single"}
+{"id": 527, "text": "khata number 280379826066816 hai", "expected": [{"type": "ACCOUNT", "value": "280379826066816"}], "kind": "single"}
+{"id": 528, "text": "my savings a/c is 8499756929", "expected": [{"type": "ACCOUNT", "value": "8499756929"}], "kind": "single"}
+{"id": 529, "text": "my savings a/c is 6706796387914", "expected": [{"type": "ACCOUNT", "value": "6706796387914"}], "kind": "single"}
+{"id": 530, "text": "my savings a/c is 241282655589", "expected": [{"type": "ACCOUNT", "value": "241282655589"}], "kind": "single"}
+{"id": 531, "text": "Refund to account 378427274658", "expected": [{"type": "ACCOUNT", "value": "378427274658"}], "kind": "single"}
+{"id": 532, "text": "bank account number - 671274831", "expected": [{"type": "ACCOUNT", "value": "671274831"}], "kind": "single"}
+{"id": 533, "text": "bank account number - 609139363356836615", "expected": [{"type": "ACCOUNT", "value": "609139363356836615"}], "kind": "single"}
+{"id": 534, "text": "my savings a/c is 7014884335", "expected": [{"type": "ACCOUNT", "value": "7014884335"}], "kind": "single"}
+{"id": 535, "text": "Please credit my account number 6015558338", "expected": [{"type": "ACCOUNT", "value": "6015558338"}], "kind": "single"}
+{"id": 536, "text": "Please credit my account number 33288714659", "expected": [{"type": "ACCOUNT", "value": "33288714659"}], "kind": "single"}
+{"id": 537, "text": "account no: 3609602048480308 at the branch", "expected": [{"type": "ACCOUNT", "value": "3609602048480308"}], "kind": "single"}
+{"id": 538, "text": "bank account number - 2631 1930 6627", "expected": [{"type": "ACCOUNT", "value": "2631 1930 6627"}], "kind": "single"}
+{"id": 539, "text": "A/c No. 94676600189", "expected": [{"type": "ACCOUNT", "value": "94676600189"}], "kind": "single"}
+{"id": 540, "text": "Refund to account 9125969034739", "expected": [{"type": "ACCOUNT", "value": "9125969034739"}], "kind": "single"}
+{"id": 541, "text": "Address: 77, Station Road, Anna Nagar, Chennai - 600863", "expected": [{"type": "ADDRESS", "value": "77, Station Road, Anna Nagar, Chennai - 600863"}], "kind": "single"}
+{"id": 542, "text": "Address: Door No. 154-6, Road No 13, Gomti Nagar, Kolkata 700956", "expected": [{"type": "ADDRESS", "value": "Door No. 154-6, Road No 13, Gomti Nagar, Kolkata 700956"}], "kind": "single"}
+{"id": 543, "text": "Deliver to H.No 283-8-78, Station Road, Salt Lake, Kolkata - 700542.", "expected": [{"type": "ADDRESS", "value": "H.No 283-8-78, Station Road, Salt Lake, Kolkata - 700542"}], "kind": "single"}
+{"id": 544, "text": "Send the documents to Door No. 195-6, Road No 25, Anna Nagar, Mumbai - 400826", "expected": [{"type": "ADDRESS", "value": "Door No. 195-6, Road No 25, Anna Nagar, Mumbai - 400826"}], "kind": "single"}
+{"id": 545, "text": "Deliver to Door No. 309-4, Green Park Apartments, Salt Lake, Hyderabad 500288.", "expected": [{"type": "ADDRESS", "value": "Door No. 309-4, Green Park Apartments, Salt Lake, Hyderabad 500288"}], "kind": "single"}
+{"id": 546, "text": "Deliver to House 270, Nehru Colony, Indiranagar, Chennai 600484.", "expected": [{"type": "ADDRESS", "value": "House 270, Nehru Colony, Indiranagar, Chennai 600484"}], "kind": "single"}
+{"id": 547, "text": "Deliver to 113, MG Road, Madhapur, Kolkata 700354.", "expected": [{"type": "ADDRESS", "value": "113, MG Road, Madhapur, Kolkata 700354"}], "kind": "single"}
+{"id": 548, "text": "Ship it to House 45, Station Road, Salt Lake, Bengaluru - 560574 please", "expected": [{"type": "ADDRESS", "value": "House 45, Station Road, Salt Lake, Bengaluru - 560574"}], "kind": "single"}
+{"id": 549, "text": "My address is House 125, 4th Main Road, Madhapur, Chennai - 600077", "expected": [{"type": "ADDRESS", "value": "House 125, 4th Main Road, Madhapur, Chennai - 600077"}], "kind": "single"}
+{"id": 550, "text": "My address is H.No 356-3-82, MG Road, Anna Nagar, Lucknow - 226812", "expected": [{"type": "ADDRESS", "value": "H.No 356-3-82, MG Road, Anna Nagar, Lucknow - 226812"}], "kind": "single"}
+{"id": 551, "text": "Ship it to Plot 188, Gandhi Nagar, Gomti Nagar, Noida 201717 please", "expected": [{"type": "ADDRESS", "value": "Plot 188, Gandhi Nagar, Gomti Nagar, Noida 201717"}], "kind": "single"}
+{"id": 552, "text": "Send the documents to House 44, Road No 51, Kothrud, Lucknow - 226769", "expected": [{"type": "ADDRESS", "value": "House 44, Road No 51, Kothrud, Lucknow - 226769"}], "kind": "single"}
+{"id": 553, "text": "Send the documents to Shop No 149, Near Clock Tower, Madhapur, Pune 411642", "expected": [{"type": "ADDRESS", "value": "Shop No 149, Near Clock Tower, Madhapur, Pune 411642"}], "kind": "single"}
+{"id": 554, "text": "Send the documents to B-367, MG Road, Anna Nagar, Mumbai 400039", "expected": [{"type": "ADDRESS", "value": "B-367, MG Road, Anna Nagar, Mumbai 400039"}], "kind": "single"}
+{"id": 555, "text": "Address: B-340, Sector 7, Anna Nagar, Lucknow 226103", "expected": [{"type": "ADDRESS", "value": "B-340, Sector 7, Anna Nagar, Lucknow 226103"}], "kind": "single"}
+{"id": 556, "text": "My address is House 434, 2nd Cross, Kothrud, Bengaluru 560432", "expected": [{"type": "ADDRESS", "value": "House 434, 2nd Cross, Kothrud, Bengaluru 560432"}], "kind": "single"}
+{"id": 557, "text": "Send the documents to 93, Sai Residency, Andheri East, Bengaluru - 560248", "expected": [{"type": "ADDRESS", "value": "93, Sai Residency, Andheri East, Bengaluru - 560248"}], "kind": "single"}
+{"id": 558, "text": "My address is B-55, Nehru Colony, Salt Lake, Bengaluru - 560480", "expected": [{"type": "ADDRESS", "value": "B-55, Nehru Colony, Salt Lake, Bengaluru - 560480"}], "kind": "single"}
+{"id": 559, "text": "Send the documents to Shop No 283, Nehru Colony, Gomti Nagar, Pune - 411125", "expected": [{"type": "ADDRESS", "value": "Shop No 283, Nehru Colony, Gomti Nagar, Pune - 411125"}], "kind": "single"}
+{"id": 560, "text": "Ship it to Plot 77, Near Clock Tower, Jubilee Hills, Bengaluru 560130 please", "expected": [{"type": "ADDRESS", "value": "Plot 77, Near Clock Tower, Jubilee Hills, Bengaluru 560130"}], "kind": "single"}
+{"id": 561, "text": "Deliver to H.No 374-8-80, 4th Main Road, Indiranagar, Chennai - 600640.", "expected": [{"type": "ADDRESS", "value": "H.No 374-8-80, 4th Main Road, Indiranagar, Chennai - 600640"}], "kind": "single"}
+{"id": 562, "text": "My address is 52, 2nd Cross, Kothrud, Chennai - 600927", "expected": [{"type": "ADDRESS", "value": "52, 2nd Cross, Kothrud, Chennai - 600927"}], "kind": "single"}
+{"id": 563, "text": "Ship it to 157, Station Road, Kothrud, Hyderabad 500104 please", "expected": [{"type": "ADDRESS", "value": "157, Station Road, Kothrud, Hyderabad 500104"}], "kind": "single"}
+{"id": 564, "text": "Send the documents to Plot 402, 4th Main Road, Salt Lake, Hyderabad - 500210", "expected": [{"type": "ADDRESS", "value": "Plot 402, 4th Main Road, Salt Lake, Hyderabad - 500210"}], "kind": "single"}
+{"id": 565, "text": "My address is Plot 31, Road No 36, Jubilee Hills, Bengaluru - 560238", "expected": [{"type": "ADDRESS", "value": "Plot 31, Road No 36, Jubilee Hills, Bengaluru - 560238"}], "kind": "single"}
+{"id": 566, "text": "My address is House 96, Sai Residency, Anna Nagar, Hyderabad 500936", "expected": [{"type": "ADDRESS", "value": "House 96, Sai Residency, Anna Nagar, Hyderabad 500936"}], "kind": "single"}
+{"id": 567, "text": "Address: Shop No 297, Near Clock Tower, Anna Nagar, Chennai 600899", "expected": [{"type": "ADDRESS", "value": "Shop No 297, Near Clock Tower, Anna Nagar, Chennai 600899"}], "kind": "single"}
+{"id": 568, "text": "My address is Door No. 45-1, Green Park Apartments, Andheri East, Chennai - 600408", "expected": [{"type": "ADDRESS", "value": "Door No. 45-1, Green Park Apartments, Andheri East, Chennai - 600408"}], "kind": "single"}
+{"id": 569, "text": "Address: Shop No 230, 2nd Cross, Gomti Nagar, Hyderabad 500489", "expected": [{"type": "ADDRESS", "value": "Shop No 230, 2nd Cross, Gomti Nagar, Hyderabad 500489"}], "kind": "single"}
+{"id": 570, "text": "Deliver to B-319, Road No 3, Kothrud, Pune 411276.", "expected": [{"type": "ADDRESS", "value": "B-319, Road No 3, Kothrud, Pune 411276"}], "kind": "single"}
+{"id": 571, "text": "Ship it to Flat 106, Near Clock Tower, Madhapur, Mumbai 400187 please", "expected": [{"type": "ADDRESS", "value": "Flat 106, Near Clock Tower, Madhapur, Mumbai 400187"}], "kind": "single"}
+{"id": 572, "text": "Send the documents to H.No 240-9-13, Green Park Apartments, Andheri East, Chennai - 600899", "expected": [{"type": "ADDRESS", "value": "H.No 240-9-13, Green Park Apartments, Andheri East, Chennai - 600899"}], "kind": "single"}
+{"id": 573, "text": "Ship it to Shop No 373, Near Clock Tower, Gomti Nagar, Hyderabad - 500224 please", "expected": [{"type": "ADDRESS", "value": "Shop No 373, Near Clock Tower, Gomti Nagar, Hyderabad - 500224"}], "kind": "single"}
+{"id": 574, "text": "My address is House 90, Road No 40, Andheri East, Kolkata - 700983", "expected": [{"type": "ADDRESS", "value": "House 90, Road No 40, Andheri East, Kolkata - 700983"}], "kind": "single"}
+{"id": 575, "text": "Deliver to Door No. 263-2, Green Park Apartments, Anna Nagar, Noida - 201737.", "expected": [{"type": "ADDRESS", "value": "Door No. 263-2, Green Park Apartments, Anna Nagar, Noida - 201737"}], "kind": "single"}
+{"id": 576, "text": "Deliver to B-187, Road No 4, Indiranagar, Kolkata 700813.", "expected": [{"type": "ADDRESS", "value": "B-187, Road No 4, Indiranagar, Kolkata 700813"}], "kind": "single"}
+{"id": 577, "text": "Deliver to Plot 141, MG Road, Kothrud, Kolkata 700579.", "expected": [{"type": "ADDRESS", "value": "Plot 141, MG Road, Kothrud, Kolkata 700579"}], "kind": "single"}
+{"id": 578, "text": "Deliver to 390, Near Clock Tower, Andheri East, Chennai - 600038.", "expected": [{"type": "ADDRESS", "value": "390, Near Clock Tower, Andheri East, Chennai - 600038"}], "kind": "single"}
+{"id": 579, "text": "Deliver to 345, 4th Main Road, Anna Nagar, Chennai - 600659.", "expected": [{"type": "ADDRESS", "value": "345, 4th Main Road, Anna Nagar, Chennai - 600659"}], "kind": "single"}
+{"id": 580, "text": "Ship it to House 370, Station Road, Madhapur, Noida 201979 please", "expected": [{"type": "ADDRESS", "value": "House 370, Station Road, Madhapur, Noida 201979"}], "kind": "single"}
+{"id": 581, "text": "Refund to a/c 382543066, and courier the card to Shop No 165, Near Clock Tower, Anna Nagar, Hyderabad 500309", "expected": [{"type": "ACCOUNT", "value": "382543066"}, {"type": "ADDRESS", "value": "Shop No 165, Near Clock Tower, Anna Nagar, Hyderabad 500309"}], "kind": "mixed"}
+{"id": 582, "text": "Refund to a/c 9141744878, and courier the card to B-388, MG Road, Madhapur, Hyderabad - 500808", "expected": [{"type": "ACCOUNT", "value": "9141744878"}, {"type": "ADDRESS", "value": "B-388, MG Road, Madhapur, Hyderabad - 500808"}], "kind": "mixed"}
+{"id": 583, "text": "Refund to a/c 713315225, and courier the card to H.No 233-1-67, Sector 49, Kothrud, Chennai 600264", "expected": [{"type": "ACCOUNT", "value": "713315225"}, {"type": "ADDRESS", "value": "H.No 233-1-67, Sector 49, Kothrud, Chennai 600264"}], "kind": "mixed"}
+{"id": 584, "text": "Refund to a/c 30952113314918484, and courier the card to Door No. 146-5, Near Clock Tower, Kothrud, Mumbai - 400350", "expected": [{"type": "ACCOUNT", "value": "30952113314918484"}, {"type": "ADDRESS", "value": "Door No. 146-5, Near Clock Tower, Kothrud, Mumbai - 400350"}], "kind": "mixed"}
+{"id": 585, "text": "Refund to a/c 6772202374, and courier the card to Shop No 314, Green Park Apartments, Madhapur, Chennai 600105", "expected": [{"type": "ACCOUNT", "value": "6772202374"}, {"type": "ADDRESS", "value": "Shop No 314, Green Park Apartments, Madhapur, Chennai 600105"}], "kind": "mixed"}
+{"id": 586, "text": "Refund to a/c 148869716756, and courier the card to Flat 412, Road No 14, Gomti Nagar, Mumbai 400630", "expected": [{"type": "ACCOUNT", "value": "148869716756"}, {"type": "ADDRESS", "value": "Flat 412, Road No 14, Gomti Nagar, Mumbai 400630"}], "kind": "mixed"}
+{"id": 587, "text": "Refund to a/c 57927057038, and courier the card to Door No. 259-9, 4th Main Road, Indiranagar, Hyderabad - 500922", "expected": [{"type": "ACCOUNT", "value": "57927057038"}, {"type": "ADDRESS", "value": "Door No. 259-9, 4th Main Road, Indiranagar, Hyderabad - 500922"}], "kind": "mixed"}
+{"id": 588, "text": "Refund to a/c 9323748752513, and courier the card to Shop No 295, Road No 49, Kothrud, Mumbai 400690", "expected": [{"type": "ACCOUNT", "value": "9323748752513"}, {"type": "ADDRESS", "value": "Shop No 295, Road No 49, Kothrud, Mumbai 400690"}], "kind": "mixed"}
+{"id": 589, "text": "Refund to a/c 681970788704854764, and courier the card to House 364, MG Road, Madhapur, Lucknow 226279", "expected": [{"type": "ACCOUNT", "value": "681970788704854764"}, {"type": "ADDRESS", "value": "House 364, MG Road, Madhapur, Lucknow 226279"}], "kind": "mixed"}
+{"id": 590, "text": "Refund to a/c 274193981369850, and courier the card to House 1, Sector 44, Gomti Nagar, Mumbai 400822", "expected": [{"type": "ACCOUNT", "value": "274193981369850"}, {"type": "ADDRESS", "value": "House 1, Sector 44, Gomti Nagar, Mumbai 400822"}], "kind": "mixed"}
+{"id": 591, "text": "Refund to a/c 352741434732508273, and courier the card to House 127, Near Clock Tower, Kothrud, Chennai 600450", "expected": [{"type": "ACCOUNT", "value": "352741434732508273"}, {"type": "ADDRESS", "value": "House 127, Near Clock Tower, Kothrud, Chennai 600450"}], "kind": "mixed"}
+{"id": 592, "text": "Refund to a/c 143527495456783, and courier the card to House 19, Sai Residency, Jubilee Hills, Bengaluru - 560691", "expected": [{"type": "ACCOUNT", "value": "143527495456783"}, {"type": "ADDRESS", "value": "House 19, Sai Residency, Jubilee Hills, Bengaluru - 560691"}], "kind": "mixed"}
+{"id": 593, "text": "Refund to a/c 9057524251344456, and courier the card to 443, Sai Residency, Anna Nagar, Chennai 600867", "expected": [{"type": "ACCOUNT", "value": "9057524251344456"}, {"type": "ADDRESS", "value": "443, Sai Residency, Anna Nagar, Chennai 600867"}], "kind": "mixed"}
+{"id": 594, "text": "Refund to a/c 7594976225297, and courier the card to Flat 6, Sector 35, Indiranagar, Lucknow - 226741", "expected": [{"type": "ACCOUNT", "value": "7594976225297"}, {"type": "ADDRESS", "value": "Flat 6, Sector 35, Indiranagar, Lucknow - 226741"}], "kind": "mixed"}
+{"id": 595, "text": "Refund to a/c 804044671425317, and courier the card to Flat 190, Sector 60, Anna Nagar, Chennai 600060", "expected": [{"type": "ACCOUNT", "value": "804044671425317"}, {"type": "ADDRESS", "value": "Flat 190, Sector 60, Anna Nagar, Chennai 600060"}], "kind": "mixed"}
+{"id": 596, "text": "Refund to a/c 569782919, and courier the card to Door No. 219-1, MG Road, Gomti Nagar, Chennai - 600620", "expected": [{"type": "ACCOUNT", "value": "569782919"}, {"type": "ADDRESS", "value": "Door No. 219-1, MG Road, Gomti Nagar, Chennai - 600620"}], "kind": "mixed"}
+{"id": 597, "text": "Refund to a/c 849589775122, and courier the card to H.No 420-3-32, Station Road, Madhapur, Pune - 411368", "expected": [{"type": "ACCOUNT", "value": "849589775122"}, {"type": "ADDRESS", "value": "H.No 420-3-32, Station Road, Madhapur, Pune - 411368"}], "kind": "mixed"}
+{"id": 598, "text": "Refund to a/c 86603311550308, and courier the card to Flat 17, MG Road, Madhapur, Lucknow - 226091", "expected": [{"type": "ACCOUNT", "value": "86603311550308"}, {"type": "ADDRESS", "value": "Flat 17, MG Road, Madhapur, Lucknow - 226091"}], "kind": "mixed"}
+{"id": 599, "text": "Refund to a/c 90268566929, and courier the card to H.No 248-3-24, Station Road, Indiranagar, Hyderabad - 500138", "expected": [{"type": "ACCOUNT", "value": "90268566929"}, {"type": "ADDRESS", "value": "H.No 248-3-24, Station Road, Indiranagar, Hyderabad - 500138"}], "kind": "mixed"}
+{"id": 600, "text": "Refund to a/c 8079118206649745, and courier the card to House 169, 2nd Cross, Jubilee Hills, Mumbai - 400263", "expected": [{"type": "ACCOUNT", "value": "8079118206649745"}, {"type": "ADDRESS", "value": "House 169, 2nd Cross, Jubilee Hills, Mumbai - 400263"}], "kind": "mixed"}
+{"id": 601, "text": "Road tax paid: 766180", "expected": [], "kind": "negative"}
+{"id": 602, "text": "account 71610 was closed", "expected": [], "kind": "negative"}
+{"id": 603, "text": "Ticket 54515174437 is open", "expected": [], "kind": "negative"}
+{"id": 604, "text": "Phase 4 results: 755231 records processed", "expected": [], "kind": "negative"}
+{"id": 605, "text": "Phase 1 results: 151175 records processed", "expected": [], "kind": "negative"}
+{"id": 606, "text": "Revenue near the target, grew to 248749 units", "expected": [], "kind": "negative"}
+{"id": 607, "text": "Flat rate of 22%, code 251454", "expected": [], "kind": "negative"}
+{"id": 608, "text": "account 16413 was closed", "expected": [], "kind": "negative"}
+{"id": 609, "text": "Your account was created on 8/6/2025", "expected": [], "kind": "negative"}
+{"id": 610, "text": "Accounting code 2203837258 for Q4", "expected": [], "kind": "negative"}
+{"id": 611, "text": "Account balance is 830255 rupees", "expected": [], "kind": "negative"}
+{"id": 612, "text": "Accounting code 3035405942 for Q2", "expected": [], "kind": "negative"}
+{"id": 613, "text": "account 72803 was closed", "expected": [], "kind": "negative"}
+{"id": 614, "text": "Phase 3 results: 485339 records processed", "expected": [], "kind": "negative"}
+{"id": 615, "text": "Ticket 82278524118 is open", "expected": [], "kind": "negative"}
+{"id": 616, "text": "Flat rate of 11%, code 266645", "expected": [], "kind": "negative"}
+{"id": 617, "text": "Road tax paid: 689729", "expected": [], "kind": "negative"}
+{"id": 618, "text": "Account balance is 576180 rupees", "expected": [], "kind": "negative"}
+{"id": 619, "text": "Phase 5 results: 628128 records processed", "expected": [], "kind": "negative"}
+{"id": 620, "text": "Your account was created on 11/5/2025", "expected": [], "kind": "negative"}
+{"id": 621, "text": "Flat rate of 25%, code 218459", "expected": [], "kind": "negative"}
+{"id": 622, "text": "Road tax paid: 530228", "expected": [], "kind": "negative"}
+{"id": 623, "text": "Ticket 59657052863 is open", "expected": [], "kind": "negative"}
+{"id": 624, "text": "Account balance is 711609 rupees", "expected": [], "kind": "negative"}
+{"id": 625, "text": "Your account was created on 11/12/2025", "expected": [], "kind": "negative"}
+{"id": 626, "text": "Order 844688 shipped from the warehouse near the main road", "expected": [], "kind": "negative"}
+{"id": 627, "text": "Ticket 62682388532 is open", "expected": [], "kind": "negative"}
+{"id": 628, "text": "Your account was created on 24/3/2025", "expected": [], "kind": "negative"}
+{"id": 629, "text": "Road tax paid: 218338", "expected": [], "kind": "negative"}
+{"id": 630, "text": "Revenue near the target, grew to 262704 units", "expected": [], "kind": "negative"}
+{"id": 631, "text": "Flat rate of 26%, code 498993", "expected": [], "kind": "negative"}
+{"id": 632, "text": "Flat rate of 14%, code 684748", "expected": [], "kind": "negative"}
+{"id": 633, "text": "Accounting code 3858571923 for Q1", "expected": [], "kind": "negative"}
+{"id": 634, "text": "Accounting code 2013076846 for Q1", "expected": [], "kind": "negative"}
+{"id": 635, "text": "Flat rate of 28%, code 112166", "expected": [], "kind": "negative"}
+{"id": 636, "text": "Accounting code 2290966115 for Q1", "expected": [], "kind": "negative"}
+{"id": 637, "text": "Order 506926 shipped from the warehouse near the main road", "expected": [], "kind": "negative"}
+{"id": 638, "text": "Account balance is 915873 rupees", "expected": [], "kind": "negative"}
+{"id": 639, "text": "Your account was created on 11/12/2025", "expected": [], "kind": "negative"}
+{"id": 640, "text": "Accounting code 2981582289 for Q4", "expected": [], "kind": "negative"}

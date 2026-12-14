@@ -168,18 +168,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Evals measured on 2026-12-11, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII eval on 2026-12-14, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
 | Semantic cache false-hit rate, **without** entity guard | 48.1% at 0.90 (104 wrong answers / 216 negatives) | `evals/` labelled prompt pairs |
 | Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
-| PII precision / recall (per type) | 100% / 100% on 554 synthetic entities across 7 types; 0/110 false detections on look-alikes | `evals/` synthetic PII set |
+| PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 220 backend + 39 frontend + 34 chatbot, plus 2 eval suites / 90.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 258 backend + 40 frontend + 34 chatbot, plus 2 eval suites / 91.7% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.2% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -284,7 +284,7 @@ prahari-ai/
 ├── deploy/             docker-compose, Render blueprint, nginx, Prometheus/Grafana
 ├── scripts/            helper scripts (embedding model fetch)
 ├── .github/            CI, CodeQL, Dependabot, keepalive workflows
-└── docs/               architecture, ADRs, local testing, deployment, interview guide, plan
+└── docs/               architecture, ADRs, local testing, deployment, questionnaire, plan
 ```
 
 ## Tech stack
@@ -318,7 +318,7 @@ Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes d
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr)
 - [Product and engineering plan](docs/PLAN.md)
-- [Interview guide](docs/INTERVIEW_GUIDE.md)
+- [Questionnaire](docs/QUESTIONNAIRE.md)
 - [PaySetu example chatbot](examples/paysetu-support/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 

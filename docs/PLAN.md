@@ -53,7 +53,7 @@ Each team usually solves these ad hoc inside its own service, inconsistently. A 
 - **App developer** (points their OpenAI SDK at Prahari, gets an API key).
 - **Engineering manager / finance** (watches spend, budgets, savings).
 
-### Demo narrative (used on the landing page and in interviews)
+### Demo narrative (used on the landing page and in walkthroughs)
 "A startup runs an AI support chatbot. Its bill keeps growing, an agent pasted a customer's Aadhaar into the chat, and last week the provider was down for two hours. They switch the base URL to Prahari. Repeat questions are now served from cache, the Aadhaar never leaves the company, and when the primary provider fails the fallback answers automatically."
 
 ---
@@ -301,7 +301,7 @@ All tables carry `tenant_id` (except global config) and `created_at`/`updated_at
 - **Metrics (Micrometer):** `prahari_requests_total{model,provider,status,cache}`, `prahari_stage_duration_seconds{stage}`, `prahari_tokens_total{direction}`, `prahari_cost_inr_total`, `prahari_saved_inr_total`, `prahari_redactions_total{type}`, `prahari_circuit_state{provider}`, `prahari_fallbacks_total{from,to,reason}`.
 - **Tracing:** an OpenTelemetry span per pipeline stage; exported to a local Jaeger/Tempo via the Compose `observability` profile.
 - **Dashboard:** the React app shows the business view; a Grafana dashboard JSON is committed for the ops view.
-- **Request detail page:** a waterfall of stage timings for a single request (auth → rate limit → PII → cache → provider → restore), which is the most useful screen in an interview walkthrough.
+- **Request detail page:** a waterfall of stage timings for a single request (auth → rate limit → PII → cache → provider → restore), which is the most useful screen in a walkthrough.
 
 ---
 
@@ -456,7 +456,7 @@ Priorities: P0 must ship, P1 should ship, P2 only if ahead of schedule. If behin
 | Embedding model download at startup (cold start, network dependency) | Bake the ONNX model into the Docker image at build time. |
 | LLM rewrites PII placeholders | System hint to preserve placeholders; eval measures restore success; unrestored placeholders are reported in the log. |
 | Two-day timeline slips | Strict P0/P1/P2 order; cut stretch items first; never cut tests on core modules. |
-| "Isn't this just LiteLLM?" in interviews | Differentiators are explicit and measured: entity-guarded cache with eval, Indian PII with checksums and streaming restore, reserve/settle budgets, documented ADRs. |
+| "Isn't this just LiteLLM?" from reviewers | Differentiators are explicit and measured: entity-guarded cache with eval, Indian PII with checksums and streaming restore, reserve/settle budgets, documented ADRs. |
 | Library compatibility with the newest Spring Boot line | Verify on scaffold; fall back to the latest 3.5.x if needed (ADR records the choice). |
 
 ---

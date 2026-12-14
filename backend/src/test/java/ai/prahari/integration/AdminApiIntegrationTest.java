@@ -190,7 +190,7 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         String email = newOwner(tenant, "right-password-123");
         UUID policyId = policies.insert(new ai.prahari.tenancy.Policy(null, tenant, "p", ai.prahari.tenancy.Policy.PiiMode.REDACT,
                 java.util.EnumSet.allOf(ai.prahari.pii.PiiType.class), true, true, 0.9, 3600, java.util.Set.of(), 100,
-                1_000_000, false)).id();
+                1_000_000, false, java.util.List.of())).id();
         String key = apiKeys.issue(tenant, policyId, "k").plaintext();
 
         jdbc.sql("UPDATE tenants SET status = 'SUSPENDED' WHERE id = ?").param(tenant).update();
@@ -269,6 +269,22 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         var duplicate = s.post("/api/v1/policies", policy, true);
         assertThat(duplicate.statusCode()).isEqualTo(409);
         assertThat(duplicate.body()).doesNotContain("SQL").doesNotContain("duplicate key");
+    }
+
+    @Test
+    void policyDenyListIsSavedAndValidated() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String body = """
+                {"name":"terms-%s","piiMode":"REDACT","piiTypes":["CUSTOM","ADDRESS"],"cacheEnabled":true,
+                 "semanticCacheEnabled":true,"similarityThreshold":0.9,"cacheTtlSeconds":3600,"allowedModels":[],
+                 "rpmLimit":60,"tpmLimit":100000,"storeContent":false,"customTerms":[" Project Orion ","Acme","Acme"]}"""
+                .formatted(UUID.randomUUID());
+        var created = s.post("/api/v1/policies", body, true);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(json(created).at("/customTerms").toString()).isEqualTo("[\"Project Orion\",\"Acme\"]");
+
+        String oneLetter = body.replace("terms-", "short-").replace("\" Project Orion \"", "\"x\"");
+        assertThat(s.post("/api/v1/policies", oneLetter, true).statusCode()).isEqualTo(400);
     }
 
     @Test

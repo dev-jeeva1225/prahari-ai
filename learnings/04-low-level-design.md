@@ -84,7 +84,7 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `ApiKeyService` | `issue`: builds `pk_live_` + 8 random base-62 characters (lookup id) + 32 random base-62 characters (secret) with `SecureRandom`; stores the first 16 characters as `prefix` and `HMAC-SHA-256(pepper, key)` as `key_hash`. `authenticate`: checks prefix and length (48 characters), hashes the presented key, returns a cached principal if present (Caffeine, 15 s, keyed by hash), else `findByPrefix`, `MessageDigest.isEqual` on the hashes, `usable()` (active, tenant active, not expired), loads the policy, caches, and updates `last_used_at` at most once a minute. `revoke` and `invalidateAll` evict cached principals now **and again after the transaction commits** (closes a race where a request re-caches the old state between eviction and commit). `principalFor` builds a principal without plaintext, for the demo. |
 | `ApiKeyRepository` | SQL for `api_keys` joined with `tenants` (so a suspended tenant's keys stop working). `touchLastUsed` writes at most once a minute per key. |
 | `ApiKeyPrincipal` | Record `(keyId, tenantId, keyPrefix, keyName, policy)`. |
-| `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`. |
+| `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null). |
 | `PolicyRepository` | SQL for `policies`, including PostgreSQL array literals (`toPgArray`). |
 | `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT all types, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. |
 
@@ -109,8 +109,12 @@ or the wait time. Bucket keys used in the code:
 
 | Class | Responsibility |
 |---|---|
-| `PiiType` | Enum `EMAIL, AADHAAR, PAN, CARD, UPI, IFSC, PHONE`. Order breaks ties between same-length overlapping matches. |
-| `PiiDetector` | `detect(text, enabled)` → non-overlapping `Match(type, start, end, value)` list. Nine rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN). A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
+| `PiiType` | Enum `EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`. Order breaks ties between same-length overlapping matches. Names have at most seven letters (the streaming hold-back depends on it). |
+| `PiiDetector` | `detect(text, enabled[, customTerms])` → non-overlapping `Match(type, start, end, value)` list. Runs every `Detector` in `BUILT_IN` whose type is enabled, plus a `CustomTermsDetector` for the policy's terms, then resolves overlaps. Ten regex rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN; one labelled bank account rule) and `AddressDetector`. A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
+| `Detector` | Package-private interface: `type()` and `find(folded, original, out)`. Adding a type = a `PiiType` value, a detector and a registry entry. |
+| `RegexDetector` | Record `(type, pattern, validator, group)`: a pattern for the shape plus a validator such as a checksum. |
+| `AddressDetector` | Finds addresses that end in a 6-digit PIN code by walking back over short segments to the earliest address word or numbered unit (algorithm in §4.1). |
+| `CustomTermsDetector` | Whole-word, case-insensitive match of a policy's deny-list, longest first, terms quoted; compiled patterns cached per term list (Caffeine, 256 lists). |
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
 | `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
@@ -369,18 +373,37 @@ classDiagram
   class PiiType {
     <<enumeration>>
     EMAIL
+    ACCOUNT
     AADHAAR
     PAN
     CARD
     UPI
     IFSC
     PHONE
+    ADDRESS
+    CUSTOM
   }
   class PiiDetector {
+    -BUILT_IN List~Detector~$
     +detect(text, enabled)$ List~Match~
+    +detect(text, enabled, customTerms)$ List~Match~
     ~fold(s)$ String
     ~digitsOnly(s)$ String
   }
+  class Detector {
+    <<interface>>
+    +type() PiiType
+    +find(folded, original, out)
+  }
+  class RegexDetector {
+    <<record>>
+  }
+  class AddressDetector
+  class CustomTermsDetector
+  Detector <|.. RegexDetector
+  Detector <|.. AddressDetector
+  Detector <|.. CustomTermsDetector
+  PiiDetector o-- Detector
   class Match {
     <<record>>
     type PiiType
@@ -614,7 +637,7 @@ classDiagram
 
 ### 4.1 PII: detect, resolve overlaps, number placeholders, neutralize spoofing, restore streams
 
-#### Detection rules (`PiiDetector.RULES`)
+#### Detection rules (`PiiDetector.BUILT_IN`)
 
 | Type | Pattern (simplified) | Validator |
 |---|---|---|
@@ -626,10 +649,36 @@ classDiagram
 | UPI | `handle@psp` where psp is letters only and not followed by `.letters` (that would be an email) | none |
 | IFSC | `\b[A-Z]{4}0[A-Z0-9]{6}\b` | none |
 | PHONE | optional `+91`/`91`/`0`, then `[6-9]\d{4}[ -]?\d{5}`, no digit or `+` before, no digit after | none |
+| ACCOUNT | label (`a/c`, `acct`, `acc`, `account`, `khata`) + optional `no`/`number`/`#` + optional `is`/`:`/`-`, then group 1: 9–18 digits with optional separators | not one repeated digit |
+| ADDRESS | `AddressDetector`, see below | — |
+| CUSTOM | `CustomTermsDetector`: `(?<![\p{L}\p{N}])(?:term1|term2|...)(?![\p{L}\p{N}])`, terms quoted, longest first, case-insensitive | — |
 
 A GSTIN is masked whole as `PAN`, because it embeds the holder's PAN. If the GSTIN's check
 character is wrong, the second PAN rule still finds the PAN inside it (digits may touch a PAN,
 letters may not).
+
+#### Addresses (`AddressDetector`)
+
+```text
+for each PIN code (6 digits, first 1-9, optional space after 3, no digit run around it):
+    floor = nearest clause boundary before it, at most 200 chars back
+            (':' ';' '?' '!' a blank line, or '. ' unless the word before is 1-3 letters: "No.", "Rd.")
+    segments = text between floor and the PIN code, split on ',' and '\n', walked right to left;
+               stop at a segment longer than 60 chars
+    cue segment = the leftmost segment with an address word (road, nagar, sector, colony, floor, near, ...)
+                  or a numbered unit (flat|house|h.no|plot|door|d.no|room|shop followed by a digit)
+    if none: no address
+    start = the first cue in that segment, moved back over capitalised words and words with digits
+            ("Sai Residency", "3rd Floor"); stop at lower-case prose ("deliver to")
+    if start is the segment's first word: also take a short house number (<= 12 chars, has a digit)
+            that ends the segment before ("14, 2nd Cross", "B-404, Green Park Apartments")
+    if any function word (to, the, grew, code, order, ...) lies between start (or the PIN segment)
+            and the PIN code: no address
+    match = [start, end of PIN code)
+```
+
+Every PIN code walks back at most 200 characters, so the detector is linear in the text
+length (`PiiCoverageTest.manyPinCodesStayFast`).
 
 #### Folding
 
@@ -678,7 +727,9 @@ placeholderFor(type, value):
 normalize:
     AADHAAR, CARD → digits only
     PHONE        → last 10 digits ("+91 98765 43210" == "09876543210" == "9876543210")
-    EMAIL, UPI, PAN, IFSC → folded, lowercase
+    EMAIL, UPI, PAN, IFSC, CUSTOM → folded, lowercase
+    ACCOUNT      → digits only
+    ADDRESS      → folded, lowercase, runs of whitespace collapsed
 ```
 
 One session is used for the whole request: every message's `content` (string or text parts)
@@ -694,7 +745,7 @@ number. Fix, before detection:
 
 ```text
 neutralizePlaceholders(text):
-    for every match of \[(EMAIL|AADHAAR|PAN|CARD|UPI|IFSC|PHONE)_(\d{1,6})] in text:
+    for every match of \[(<every PiiType name>)_(\d{1,6})] in text:
         insert a zero-width space (U+200B) right after "["
 ```
 
@@ -1697,6 +1748,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 |---|---|---|
 | `pii/ChecksumsTest` | unit | Verhoeff catches every single-digit change and adjacent swap; Luhn on known test cards |
 | `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not |
+| `pii/PiiCoverageTest` | unit | Labelled account numbers found, unlabelled or invalid ones not, and a labelled account wins over an Aadhaar-shaped number; addresses ending in a PIN code (multi-line too) found, PIN codes in prose not; deny-list terms whole-word, any case, quoted, only when `CUSTOM` is on; new types round-trip through redaction; every type name fits the placeholder bound; many PIN codes stay fast |
 | `pii/RedactionSessionTest` | unit | Stable numbering across messages; restore; unknown placeholders untouched; regex-special values; counts never contain values; typed placeholders never restored; phone formats share a placeholder; indexes above 4 digits |
 | `pii/StreamingRestorerPropertiesTest` | property (jqwik) | Any chunking gives identical output; split placeholder held then restored; a `[` that cannot become a placeholder is not held |
 | `cache/CacheKeysTest` | unit | Whitespace, system prompt, output params, alias, content parts, indentation, images, names and tool calls, missing temperature, eligibility reasons |
@@ -1711,7 +1763,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `tenancy/MaskEmailTest` | unit | Logged admin email keeps the first letter and the domain |
 | `observability/LiveEventsTest` | unit | Stalled subscriber does not block; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
 | `arch/ArchitectureTest` | ArchUnit | Rules in section 1 |
-| `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked |
+| `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked; a bank account, an address and a deny-listed term never reach the provider either |
 | `integration/GatewayIntegrationTest` | Testcontainers | Exact hit; `no-store`; PII restored but never stored; streaming restore and `[DONE]`; streamed answer cached and replayed; 401 before body; revoked key; OpenAI-shape 4xx; 429 + Retry-After; budget exhausted; actual-cost charge; BLOCK; client can only tighten PII mode; `/v1/models` |
 | `integration/GatewayHardeningIntegrationTest` | Testcontainers | 413 without buffering; `n` > 1 names the param; tool-call args restored and redacted in history; streamed tool args restored before finish; disconnects logged 499 and settled; cache failure falls through; ALLOW never writes raw PII to cache; partial-PII policy |
 | `integration/ConcurrencyIntegrationTest` | Testcontainers | Parallel reservations never overspend; settle/release; parallel rate limit admits only capacity |

@@ -25,7 +25,7 @@ for opening the referenced files.
 |---|---|
 | New to backend development (student, fresher) | All four, in order. In file 02, read Part A fully, then the Part B sections named in the learning path as you reach each step. Do the self-check questions before file 03. |
 | A developer who wants to call Prahari from an app | File 01 (sections 4 and 5) and the API reference in file 04 §6 |
-| Preparing to explain the design in an interview | Files 01 and 03, then file 04 §4 (algorithms) and §11 (trace exercise) |
+| Preparing to explain the design to others | Files 01 and 03, then file 04 §4 (algorithms) and §11 (trace exercise) |
 | About to change backend code | Files 03 and 04 in full, the Java backend sections of file 02 Part B (B13 to B32), then the test classes listed in file 04 §10 |
 | Working on the dashboard | File 01 scenarios L and M, file 02 Part B B41 to B51, file 03 §6.6, file 04 §6.2 and §8 |
 | Operating a deployment | File 02 Part B B7 to B12 and B16, file 03 §8, §11, §12, file 04 §7 |

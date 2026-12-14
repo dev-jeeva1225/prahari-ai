@@ -6,6 +6,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -110,7 +111,7 @@ abstract class IntegrationTestBase {
 
     Policy policy(Policy.PiiMode mode, int rpm) {
         return policies.insert(new Policy(null, tenantId(), "test-" + UUID.randomUUID(), mode,
-                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true));
+                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true, List.of()));
     }
 
     ApiKeyService.IssuedKey key(Policy policy, BigDecimal dailyLimit) {

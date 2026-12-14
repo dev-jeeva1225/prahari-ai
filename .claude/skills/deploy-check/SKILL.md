@@ -1,6 +1,6 @@
 ---
 name: deploy-check
-description: Smoke-test the deployed Prahari AI (Render backend, Vercel dashboard, Vercel PaySetu chatbot) - health, demo scenarios, headers, chatbot round trip. Use after a deploy or before an interview demo.
+description: Smoke-test the deployed Prahari AI (Render backend, Vercel dashboard, Vercel PaySetu chatbot) - health, demo scenarios, headers, chatbot round trip. Use after a deploy or before a live demo.
 ---
 
 # Check the live deployment
