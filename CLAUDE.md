@@ -57,7 +57,7 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 328 backend (+4 eval suites, skipped unless `PRAHARI_EVALS=true`), 54 frontend, 34 chatbot. Coverage 92.1% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall; it moves ~0.1–0.2 between runs.
+Current test baseline: 331 backend (+4 eval suites, skipped unless `PRAHARI_EVALS=true`), 54 frontend, 34 chatbot. Coverage 92.1% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 

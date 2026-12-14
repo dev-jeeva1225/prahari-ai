@@ -188,7 +188,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 328 backend + 54 frontend + 34 chatbot, plus 4 eval suites / 92.1% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 331 backend + 54 frontend + 34 chatbot, plus 4 eval suites / 92.1% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 

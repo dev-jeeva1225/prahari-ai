@@ -29,8 +29,9 @@ import ai.prahari.tenancy.Policy;
 class NameDetectionIntegrationTest extends IntegrationTestBase {
 
     private static final String NAME = "Kiran Deshpande";
+    private static final List<String> KNOWN_NAMES = List.of(NAME, "Ravi Kumar", "kiran deshpande", "ravi kumar");
 
-    /** Finds {@link #NAME} wherever it appears, like a model that is loaded and answering. */
+    /** Finds the {@link #KNOWN_NAMES} wherever they appear, like a model that is loaded and answering. */
     private static final NameFinder READY = new NameFinder() {
         @Override
         public Status status() {
@@ -40,9 +41,12 @@ class NameDetectionIntegrationTest extends IntegrationTestBase {
         @Override
         public List<Span> find(String text) {
             List<Span> out = new ArrayList<>();
-            for (int i = text.indexOf(NAME); i >= 0; i = text.indexOf(NAME, i + NAME.length())) {
-                out.add(new Span(i, i + NAME.length()));
+            for (String name : KNOWN_NAMES) {
+                for (int i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + name.length())) {
+                    out.add(new Span(i, i + name.length()));
+                }
             }
+            out.sort(java.util.Comparator.comparingInt(Span::start));
             return out;
         }
     };
@@ -134,5 +138,76 @@ class NameDetectionIntegrationTest extends IntegrationTestBase {
 
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(sentUpstream()).contains(NAME);
+    }
+
+    // --- the shared cache --------------------------------------------------------------------
+    // Cache entries are scoped by tenant, model and conversation, not by policy, so a policy that
+    // masks names and one that does not share entries. Their prompts must never match each other:
+    // one holds a raw name, the other a placeholder.
+
+    private String cacheable(String content) {
+        var node = mapper.createObjectNode();
+        node.put("model", CAPTURE_ALIAS);
+        node.putArray("messages").addObject().put("role", "user").put("content", content);
+        return mapper.writeValueAsString(node);
+    }
+
+    private static int upstreamCalls() {
+        return UPSTREAM.findAll(postRequestedFor(urlEqualTo("/v1/chat/completions"))).size();
+    }
+
+    @Test
+    void anEntryWithARawNameNeverAnswersAPromptWithAPlaceholder() throws Exception {
+        String rest = ", my refund for the blue jacket is late " + uniqueText();
+        String[][] pairs = new String[][] {{"Ravi Kumar", NAME}, {"ravi kumar", "kiran deshpande"}};
+        for (int n = 0; n < pairs.length; n++) {
+            String[] pair = pairs[n];
+            UPSTREAM.resetRequests();
+            // Stored by a policy without PERSON: the raw name is in the cached prompt.
+            var stored = chat(key().plaintext(), cacheable("My name is " + pair[0] + rest + n));
+            assertThat(stored.headers().firstValue("x-prahari-cache")).get().isNotIn("exact", "semantic");
+
+            var withNames = chat(keyWithNames(), cacheable("My name is " + pair[1] + rest + n));
+
+            assertThat(withNames.statusCode()).isEqualTo(200);
+            assertThat(withNames.headers().firstValue("x-prahari-cache")).as(pair[1]).get().isNotIn("exact", "semantic");
+            assertThat(upstreamCalls()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void anEntryWithAPlaceholderNeverAnswersAPromptWithARawName() throws Exception {
+        String rest = ", my refund for the red scarf is late " + uniqueText();
+        String[][] pairs = new String[][] {{NAME, "Ravi Kumar"}, {"kiran deshpande", "ravi kumar"}};
+        for (int n = 0; n < pairs.length; n++) {
+            String[] pair = pairs[n];
+            UPSTREAM.resetRequests();
+            // Stored by a policy with PERSON: the cached prompt and answer hold [PERSON_1].
+            var stored = chat(keyWithNames(), cacheable("My name is " + pair[0] + rest + n));
+            assertThat(stored.headers().firstValue("x-prahari-cache")).get().isNotIn("exact", "semantic");
+
+            var withoutNames = chat(key().plaintext(), cacheable("My name is " + pair[1] + rest + n));
+
+            assertThat(withoutNames.statusCode()).isEqualTo(200);
+            assertThat(withoutNames.headers().firstValue("x-prahari-cache")).as(pair[1]).get().isNotIn("exact", "semantic");
+            assertThat(json(withoutNames).at("/choices/0/message/content").stringValue())
+                    .doesNotContain(NAME).doesNotContain("kiran deshpande");
+            assertThat(upstreamCalls()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void twoPoliciesThatMaskNamesShareAnEntryAndEachCallerGetsTheirOwnName() throws Exception {
+        String rest = ", my refund for the green kettle is late " + uniqueText();
+        UPSTREAM.resetRequests();
+        var first = chat(keyWithNames(), cacheable("My name is " + NAME + rest));
+        var second = chat(keyWithNames(), cacheable("My name is Ravi Kumar" + rest));
+
+        assertThat(first.headers().firstValue("x-prahari-cache")).hasValue("miss");
+        assertThat(second.headers().firstValue("x-prahari-cache")).hasValue("exact");
+        assertThat(upstreamCalls()).isEqualTo(1);
+        // The cached answer holds [PERSON_1]; each caller's own session restores it.
+        assertThat(json(first).at("/choices/0/message/content").stringValue()).isEqualTo("Hello " + NAME + ", noted.");
+        assertThat(json(second).at("/choices/0/message/content").stringValue()).isEqualTo("Hello Ravi Kumar, noted.");
     }
 }
