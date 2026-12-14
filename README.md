@@ -284,7 +284,7 @@ prahari-ai/
 ├── deploy/             docker-compose, Render blueprint, nginx, Prometheus/Grafana
 ├── scripts/            helper scripts (embedding model fetch)
 ├── .github/            CI, CodeQL, Dependabot, keepalive workflows
-└── docs/               architecture, ADRs, local testing, deployment, interview guide, plan
+└── docs/               architecture, ADRs, local testing, deployment, questionnaire, plan
 ```
 
 ## Tech stack
@@ -318,7 +318,7 @@ Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes d
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture decision records](docs/adr)
 - [Product and engineering plan](docs/PLAN.md)
-- [Interview guide](docs/INTERVIEW_GUIDE.md)
+- [Questionnaire](docs/QUESTIONNAIRE.md)
 - [PaySetu example chatbot](examples/paysetu-support/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 

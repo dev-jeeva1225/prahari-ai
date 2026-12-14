@@ -649,7 +649,7 @@ flowchart LR
 
 | Decision | Alternatives | Why this choice | Cost of the choice | ADR |
 |---|---|---|---|---|
-| **A gateway, not a library** | SDK wrapper per language | One place to enforce budgets, keys and logs across all apps and languages; apps change only a URL | An extra network hop and a service to run | `docs/INTERVIEW_GUIDE.md` Q1 |
+| **A gateway, not a library** | SDK wrapper per language | One place to enforce budgets, keys and logs across all apps and languages; apps change only a URL | An extra network hop and a service to run | `docs/QUESTIONNAIRE.md` Q1 |
 | **OpenAI-compatible API** | A custom API | Every OpenAI SDK, retry and error path works unchanged; many providers already speak it | Bound to OpenAI's shape | ADR-0002 |
 | **Thin provider adapters** (raw JSON pass-through) | Spring AI `ChatModel`, LangChain4j | Unknown fields (`tools`, `response_format`, vendor extensions) pass through untouched | About 300 lines of HTTP/SSE code to own | [ADR-0002](../docs/adr/0002-thin-provider-adapters.md) |
 | **Postgres for everything** (cache vectors, buckets, budgets, logs) | Redis + a vector DB + a queue | Free tier allows one database; transactions span all data; fewer moving parts | Hot rows per key; rate limiting adds about 10 ms per request on a laptop | [ADR-0006](../docs/adr/0006-postgres-token-bucket.md) |
@@ -690,7 +690,7 @@ What limits scale first, from the load test and the docs:
 | Budget rows per key | Reserve and settle update the same `budget_periods` rows | Batch settlements or shard by key |
 | Embedding CPU | MiniLM runs on at most 2 platform threads; on a miss with 20–40 concurrent users it dominated overhead | A separate embedding service or GPU |
 | DB connection pool | Hikari pool size (10 default, 5 on Render) caps concurrent queries | Larger pool on a bigger database |
-| Request logs in Postgres | One insert per request (batched) | A queue feeding an analytics store (`docs/INTERVIEW_GUIDE.md` Q2) |
+| Request logs in Postgres | One insert per request (batched) | A queue feeding an analytics store (`docs/QUESTIONNAIRE.md` Q2) |
 | Live events | At most 20 open dashboards per tenant per instance, each with a virtual thread | Fine for dashboards; a pub/sub bus for many instances (events are per instance today) |
 
 Note: live events and the principal caches are **per instance**. With several instances, a

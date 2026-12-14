@@ -30,7 +30,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 | `frontend/` | Dashboard + public pages (landing, live demo, docs, login). React 19, Vite 8, TS 7 strict, Tailwind v4, TanStack Query, Zod, Recharts |
 | `examples/paysetu-support/` | Example customer chatbot (fictional company) calling Prahari via the OpenAI SDK; Vercel Function in `api/`, shared logic in `server/` |
 | `learnings/` | Newcomer guide: `01-functional-overview`, `02-prerequisites` (concepts + every technology), `03-high-level-design`, `04-low-level-design` |
-| `docs/` | `ARCHITECTURE.md` (reference), `adr/` (decisions with dated update notes), `INTERVIEW_GUIDE.md`, `LOCAL_TESTING.md` (step-by-step local runbook), `PLAN.md` (original plan + status note) |
+| `docs/` | `ARCHITECTURE.md` (reference), `adr/` (decisions with dated update notes), `QUESTIONNAIRE.md` (common questions and answers), `LOCAL_TESTING.md` (step-by-step local runbook), `PLAN.md` (original plan + status note) |
 | `evals/` | Cache-safety and PII datasets, generators, result reports |
 | `loadtest/` | k6 script and laptop results |
 | `deploy/` | docker-compose, Render blueprint, nginx, Prometheus/Grafana |
