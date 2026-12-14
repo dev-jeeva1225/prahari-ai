@@ -25,6 +25,10 @@ Run all-MiniLM-L6-v2 (384 dimensions) in-process on ONNX Runtime (`LocalOnnxEmbe
 - **Same vectors.** On a reference set (short, long and truncated prompts) the new vectors match the old ones with cosine similarity 1.0000000 and a largest element difference of 3e-8.
 - **Memory.** The heap limit dropped from 60% to 45%. Same container: peak about 335 MB at startup (was killed above 512 MB), about 305 MB after demo traffic.
 
+### Update (2026-12-15): shared native-call pool
+
+The platform-thread pool moved into `common/NativeCallPool`, so the opt-in name model (ADR-0015) runs its ONNX calls the same way. Behaviour is unchanged: 1–2 threads, 256 queued calls, a 10 s timeout and fail-fast when full. Errors are now `NativeCallPool.NativeCallException` instead of `IllegalStateException`; the cache still catches any runtime exception and skips the cache.
+
 ## Consequences
 
 - No quota, no network call, no extra data sharing; a few milliseconds per embedding on CPU.
