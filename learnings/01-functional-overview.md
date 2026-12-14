@@ -557,6 +557,30 @@ the conversation history, which is part of the cache scope.
 
 ---
 
+### Scenario O: a visitor asks the docs a question
+
+1. On the docs page a visitor types "What does the request explorer show?" into
+   **Ask Prahari** and presses **Ask**.
+2. The backend searches about 650 documentation chunks two ways: by keywords (BM25) and by
+   meaning (the same MiniLM model the cache uses). It merges the two rankings and keeps the
+   six best sections.
+3. It sends those sections, numbered, and the question to the model **through Prahari
+   itself**, with the `docs-bot` key. So the call is masked, cached, budgeted and logged like
+   any app's call, and it appears in the demo dashboard.
+4. The model must cite each statement, such as "it shows each stage's timing [2]". Prahari removes citation
+   numbers that name no section and refuses to show an answer with no citation.
+5. The visitor sees the answer, numbered sources that link to the section on GitHub, and a
+   trace line: provider, cache outcome, latency and request ID.
+6. Asked "What is the boiling point of water?", it does not call the model at all: no section is
+   close in meaning, so it says it only answers questions about Prahari and shows the closest
+   sections. With no model configured (locally, for example), it shows the matching sections.
+
+### Key takeaways
+
+- The docs assistant is a customer of the gateway, so it shows the product at work.
+- Every answer points to its source, and every "no answer" still gives the visitor a place
+  to read.
+
 ## 6. What Prahari does NOT do
 
 Being clear about limits is part of understanding a system. From the README roadmap, the code

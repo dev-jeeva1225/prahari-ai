@@ -7,13 +7,12 @@ import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
 import { cn } from '@/lib/cn'
+import { REPO_URL } from '@/lib/links'
 
 const links = [
   { to: '/demo', label: 'Live demo' },
   { to: '/docs', label: 'Docs' },
 ]
-
-const REPO_URL = 'https://github.com/dev-jeeva1225/prahari-ai'
 
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false)

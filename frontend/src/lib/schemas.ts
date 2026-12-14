@@ -173,3 +173,38 @@ export const DemoTraceSchema = z.object({
 export type DemoTrace = z.infer<typeof DemoTraceSchema>
 
 export const DemoModelSchema = z.object({ id: z.string(), real: z.boolean() })
+
+export const AskSourceSchema = z.object({
+  number: z.number(),
+  path: z.string(),
+  title: z.string(),
+  headings: z.array(z.string()),
+  anchor: z.string(),
+  excerpt: z.string(),
+})
+export type AskSource = z.infer<typeof AskSourceSchema>
+
+export const AskReasonSchema = z.enum(['NOT_IN_DOCS', 'OFF_TOPIC', 'ANSWERS_OFF', 'QUOTA', 'UNCITED', 'UNAVAILABLE'])
+export type AskReason = z.infer<typeof AskReasonSchema>
+
+export const AskAnswerSchema = z.object({
+  question: z.string(),
+  answer: z.string().nullable(),
+  cited: z.array(z.number()),
+  reason: AskReasonSchema.nullable(),
+  sources: z.array(AskSourceSchema),
+  trace: z
+    .object({ requestId: z.string(), cache: z.string().nullable(), provider: z.string().nullable(), latencyMs: z.number() })
+    .nullable(),
+})
+export type AskAnswer = z.infer<typeof AskAnswerSchema>
+
+export const AskSearchSchema = z.object({
+  question: z.string(),
+  sources: z.array(AskSourceSchema),
+  onTopic: z.boolean(),
+  byMeaning: z.boolean(),
+})
+export type AskSearch = z.infer<typeof AskSearchSchema>
+
+export const AskStatusSchema = z.object({ chunks: z.number(), embedded: z.number(), answers: z.boolean() })

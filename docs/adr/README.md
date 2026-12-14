@@ -15,3 +15,4 @@
 | [0011](0011-simulated-provider.md) | Simulated provider and request-scoped fault injection |
 | [0012](0012-async-batched-request-logging.md) | Asynchronous, batched request logging |
 | [0013](0013-pluggable-pii-detectors.md) | Pluggable PII detectors, bank accounts, addresses and deny-lists |
+| [0014](0014-ask-prahari-docs-assistant.md) | Ask Prahari, a documentation assistant that runs through the gateway |

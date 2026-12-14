@@ -39,7 +39,7 @@ public class SecurityConfig {
                 // sends the header on every POST. The public demo endpoints carry no session.
                 .csrf(c -> c.spa()
                         .csrfTokenRepository(csrfTokens(props))
-                        .ignoringRequestMatchers("/v1/**", "/api/v1/demo/**"))
+                        .ignoringRequestMatchers("/v1/**", "/api/v1/demo/**", "/api/v1/ask/**"))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable())
@@ -53,7 +53,7 @@ public class SecurityConfig {
                         // Only reachable on the internal management port (MANAGEMENT_PORT), never publicly.
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers("/api/v1/demo/**").permitAll()
+                        .requestMatchers("/api/v1/demo/**", "/api/v1/ask/**").permitAll()
                         .requestMatchers("/api/v1/docs/**", "/api/v1/openapi/**", "/swagger-ui/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated());

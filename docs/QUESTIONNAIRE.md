@@ -84,6 +84,10 @@ Open the files in this order.
 32. **How is a slow dashboard kept from slowing the gateway?** `LiveEvents.publish` only offers to per-subscriber bounded queues (64 events) and never touches the network. Each subscriber has its own virtual thread that writes to its SSE connection; if it stalls, only its own events are dropped and counted. A tenant can open at most 20 streams, a 25 s heartbeat detects dead connections, and all streams close before graceful shutdown so they cannot block it.
 33. **How does a Java app with an ONNX model fit in 512 MB?** The heap is only part of it: native ONNX memory, metaspace, code cache and thread stacks add up. The first deploy was killed at startup: Spring AI's wrapper read the ~90 MB model into the heap, built the ONNX graph from that copy, and pooled with DJL NDArrays, which loads the PyTorch engine. At Render's 0.1 CPU that crossed 512 MB. The fix calls ONNX Runtime directly: the session is created from the file path (the model never enters the heap), with one thread, no CPU arena and no memory-pattern cache, and mean pooling is a few lines of Java. Embeddings are identical (cosine 1.0 on a reference set). The heap then dropped from 60% to 45%, with G1 periodic collection, capped metaspace, code cache and direct memory, the C1 compiler only, two malloc arenas, and exit on OOM. Measured in a 512 MB, 0.1 CPU container: about 335 MB peak at startup and 305 MB after demo traffic. ONNX calls also run on platform threads so a pinned native call cannot stall the virtual-thread carriers.
 
+34. **How does Ask Prahari find the right section, and how good is it?** Hybrid search over about 650 documentation chunks held in memory: Lucene BM25 for exact terms such as `insufficient_quota`, MiniLM vectors for paraphrases, fused by reciprocal rank so no score calibration is needed. PostgreSQL full-text search was the first plan, but its ranking has no inverse document frequency, so words on every page count as much as rare ones. On a held-out set of 30 questions written before the search code, a section holding the answer is in the top 5 for 86.7% of questions. Meaning alone scored 90.0% there, which is one question and within noise; hybrid stays because keywords catch identifiers. Vectors are stored in `doc_embeddings` by text hash, so a restart re-embeds nothing (ADR-0014).
+35. **How do you stop the docs assistant from making things up?** It answers only from six numbered sections and must cite each statement. Citation numbers that name no source are removed, an answer without a valid citation is not shown, and the model must reply `NOT_IN_DOCS` when the sources do not answer. Questions far from every section (cosine similarity below 0.25 with MiniLM) never reach the model. Every case without an answer still shows the matching sections and says why.
+36. **Why does the assistant call its model through Prahari instead of directly?** It is an LLM app like any customer's, so it uses the `docs-bot` key: the call is masked, cached, rate limited, budgeted and logged, and it appears in the demo dashboard. The answer panel shows the gateway's request ID, cache outcome and provider.
+
 ## 4. Known limitations
 
 - Rate-limit and budget rows are hot spots for a single very busy key.
@@ -94,6 +98,7 @@ Open the files in this order.
 - Tokens-per-minute limits are charged with an estimate at admission.
 - No OpenTelemetry tracing, no row-level security, no SSO yet.
 - Load-test numbers use the simulated provider, so they measure gateway overhead, not end-to-end provider latency.
+- Ask Prahari's question sets are small (44 dev and 30 held-out questions) and written by the same author as the docs; written answers need a real model, so they are measured against the deployed backend, not in CI.
 
 ## 5. Roadmap
 
@@ -103,3 +108,4 @@ Open the files in this order.
 4. Add PostgreSQL row-level security as a second tenant-isolation layer.
 5. Add per-provider bulkheads (stream idle and total timeouts already exist).
 6. Add prompt-injection heuristics as another pipeline stage.
+7. Rerank Ask Prahari's top sections with a small cross-encoder if memory allows, and grow its held-out question set.

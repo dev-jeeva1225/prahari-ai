@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Ask Prahari docs bundle is up to date
+        run: python3 ../scripts/build-docs-bundle.py --check
       - name: Fetch embedding model
         run: ../scripts/fetch-embedding-model.sh models/all-MiniLM-L6-v2
       - name: Build and test (Testcontainers uses the runner's Docker)

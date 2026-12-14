@@ -90,6 +90,12 @@ public class ProviderRegistry {
         return Optional.ofNullable(routes.get(alias));
     }
 
+    /** True when the alias's chain has a provider other than the simulated ones: calls cost real quota. */
+    public boolean hasRealProvider(String alias) {
+        return route(alias).map(chain -> chain.stream().anyMatch(t -> !t.provider().startsWith("simulated")))
+                .orElse(false);
+    }
+
     public List<String> aliases() {
         return List.copyOf(routes.keySet());
     }

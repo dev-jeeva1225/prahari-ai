@@ -40,6 +40,7 @@ ai.prahari
 ├── observability/              request-log writer, live events, maintenance jobs
 ├── admin/                      dashboard API, audit; admin/auth: login, JWT, security
 ├── demo/                       public demo scenarios and playground
+├── ask/                        Ask Prahari: docs search and cited answers
 └── common/                     config properties, errors, IDs, JSON helpers, IP resolver, secrets check
 ```
 
@@ -50,11 +51,11 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `pii..` must not depend on `org.springframework..` or `jakarta..` | Pure logic, easy to test and reason about |
 | `cache.EntityFingerprint` and `cache.ContentGuard` must be framework-free | Same reason |
 | `gateway..` must not use classes ending in `Repository` | The public path goes through services |
-| Core packages (`gateway`, `pii`, `cache`, `provider`, `budget`, `ratelimit`) must not depend on `admin..` or `demo..` | Dependencies point inward |
+| Core packages (`gateway`, `pii`, `cache`, `provider`, `budget`, `ratelimit`) must not depend on `admin..`, `demo..` or `ask..` | Dependencies point inward |
 
 ### Key takeaways
 
-- One package per concern; dependencies point from the edges (admin, demo, web) to the core.
+- One package per concern; dependencies point from the edges (admin, demo, ask, web) to the core.
 - The two riskiest algorithms (PII, entity guard) are pure Java by rule.
 
 ---
@@ -197,11 +198,25 @@ or the wait time. Bucket keys used in the code:
 | `DemoController` | `/api/v1/demo/**`, public, enabled by `prahari.demo.enabled` (default true). Per-IP and global limits. Its own error body `{title, code}`. |
 | `DemoScenarios` | Runs real requests through `GatewayService.handle` as the demo key, always with `bypassRateLimit` and `temperature: 0`, and returns a `Trace` of `Step`s (what the provider saw, what it replied, what the user saw, outcome, similarity, attempts, cost). The cache and PII scenarios use a fresh random system prompt per run ("Demo session <uuid>"), so step 1 is a real miss and visitors never share entries. The outage scenario injects a 503 for `simulated-primary` and uses a private breaker registry. The playground shares one cache scope across visitors, so it never shows another visitor's prompt text. |
 
-### 2.12 `common`
+### 2.12 `ask`
 
 | Class | Responsibility |
 |---|---|
-| `PrahariProperties` | Typed `prahari.*` configuration (records `Security`, `Cache`, `Embedding`, `ProviderSettings`, `RouteTarget`, `Demo`, `Bootstrap`). |
+| `DocChunk`, `DocsCorpus` | One chunk (file, title, headings, GitHub anchor, Markdown) and the list read from `ask/docs-chunks.jsonl` on the classpath. `embeddingText()` is the section path followed by the plain text, so the headings are inside MiniLM's 128 tokens. |
+| `LexicalIndex` | Lucene `ByteBuffersDirectory` with `EnglishAnalyzer`; fields `section` (title and headings) and `body` (plain text). A question becomes two `QueryBuilder` boolean queries of SHOULD clauses, one per field; BM25 ranks. |
+| `VectorIndex` | `AtomicReferenceArray<float[]>`, filled in the background; exhaustive dot-product search over unit vectors. |
+| `DocsSearch` | Fuses the top 50 of each ranking by reciprocal rank (K = 60), optionally one chunk per section; reports the best cosine similarity and `onTopic` (MiniLM only, threshold 0.25). Falls back to keywords when the embedder throws. `embedAll` builds a fully embedded search for tests and the eval. |
+| `DocsIndex` | `@Component` when `prahari.ask.enabled`. Builds the indexes at construction; on `ApplicationReadyEvent` a virtual thread loads stored vectors, embeds the missing ones (three gentle retries when the embedder queue is full), stores them and deletes unused rows. `status()` = chunks and embedded count. |
+| `DocEmbeddingRepository` | `doc_embeddings` load, insert (`ON CONFLICT DO NOTHING`) and delete, with vectors as `::vector` text literals. |
+| `AskService` | `search` (8 sections) and `answer` (6 sections): off-topic check, `ProviderRegistry.hasRealProvider`, the `ask-answers` daily bucket, then `GatewayService.handle` as the `docs-bot` key with `Overrides.NONE` (normal rate limits apply). `interpret` validates citations and turns `NOT_IN_DOCS` or a missing citation into a reason. |
+| `AskController` | `/api/v1/ask/status`, `/search`, `POST /api/v1/ask`; public, per-IP and global limits, `{title, code}` errors like the demo. |
+| `Excerpts`, `Markdown` | Plain-text excerpt of about 280 characters starting near the first question word; Markdown to plain text for indexing. |
+
+### 2.13 `common`
+
+| Class | Responsibility |
+|---|---|
+| `PrahariProperties` | Typed `prahari.*` configuration (records `Security`, `Cache`, `Embedding`, `ProviderSettings`, `RouteTarget`, `Demo`, `Ask`, `Bootstrap`). |
 | `GatewayException` | `(status, type, code, message, retryAfter)` with factories `invalidRequest`, `unauthorized`, `forbidden`, `rateLimited`, `budgetExhausted`. |
 | `Ids` | UUIDv7 (`uuid-creator`), and `newRequestId()` = `req_` + 32 hex characters. |
 | `Json` | Null-safe readers for Jackson nodes. |
@@ -1244,7 +1259,7 @@ long-lived requests. Gauge `prahari_live_subscribers` counts open streams.
 ## 5. Database schema, table by table
 
 Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied file; add
-`V6__...sql`.
+`V8__...sql`.
 
 | Migration | What it does |
 |---|---|
@@ -1253,6 +1268,8 @@ Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied fi
 | `V3__budget_precision.sql` | Money columns in budgets widened to `NUMERIC(16,6)` (costs are often below ₹0.01) |
 | `V4__security_hardening.sql` | `users.token_version`; non-negative checks on budget limits; prices for `gemini-flash-latest` (0.50 / 3.00) and `openai/gpt-oss-20b` on Groq (0.10 / 0.50); forces `store_content = false` on the demo policy |
 | `V5__cache_hardening.sql` | `cache_entries.embedding_model`; nulls zero-norm vectors; deletes duplicate exact keys; replaces `idx_cache_exact` with the **unique** index `uq_cache_exact (tenant_id, exact_hash)` |
+| `V6__pii_coverage.sql` | `policies.pii_custom_terms TEXT[]`; adds `ACCOUNT`, `ADDRESS` and `CUSTOM` to policies that masked all seven older types and to the column default; deletes all cache entries |
+| `V7__ask_prahari.sql` | `doc_embeddings (model, text_hash, embedding vector(384), created_at)`, primary key `(model, text_hash)` |
 
 ### `tenants`
 
@@ -1477,6 +1494,16 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 
 All demo endpoints also share a global 120/min bucket. Errors are `{title, code}`.
 
+### 6.3a Ask Prahari (`/api/v1/ask`, public, CSRF-exempt)
+
+| Method and path | Limit per IP | Purpose |
+|---|---|---|
+| `GET /api/v1/ask/status` | none | `{chunks, embedded, answers}` |
+| `GET /api/v1/ask/search?q=` | 30/min | Up to 8 sources, one per section: `{number, path, title, headings, anchor, excerpt}` |
+| `POST /api/v1/ask` | 6/min | `{question}` (1–300 characters); returns `answer` with `[n]` citations or a `reason`, always `sources`, and `trace` when the model was called |
+
+A global 300/min bucket covers all three; written answers also use the `ask-answers` daily bucket.
+
 ### 6.4 Probes, metrics and docs
 
 | Path | Port | Notes |
@@ -1526,6 +1553,7 @@ Almost all in `backend/src/main/resources/application.yml` (the log-retention de
 | route models (`GEMINI_MODEL`, `GROQ_MODEL`) | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names |
 | `prahari.routes` | see below | Alias chains |
 | `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` (`PRAHARI_DEMO_ENABLED`, `PRAHARI_DEMO_REAL_CALLS_PER_DAY`) | true / 50 / 7 | Demo |
+| `prahari.ask.enabled` / `model` / `answers-per-day` (`PRAHARI_ASK_ENABLED`, `PRAHARI_ASK_MODEL`, `PRAHARI_ASK_ANSWERS_PER_DAY`) | true / `prahari/smart` / 200 | Ask Prahari; without a real provider behind the alias it only searches |
 | `prahari.request-log-retention-days` (`PRAHARI_REQUEST_LOG_RETENTION_DAYS`) | 30 | Log retention |
 | `prahari.audit-retention-days` (`PRAHARI_AUDIT_RETENTION_DAYS`) | 180 | Audit-event retention |
 | `prahari.bootstrap.admin-email/admin-password/print-dev-key` (`PRAHARI_ADMIN_EMAIL`, `PRAHARI_ADMIN_PASSWORD`, `PRAHARI_PRINT_DEV_KEY`) | empty / empty / false | Owner account and dev key printing |
@@ -1667,6 +1695,7 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
 | `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
+| `DocsPage` | `/api/v1/ask/status`, `/api/v1/ask/search`, `POST /api/v1/ask` | `components/docs/AskPrahari` on top: written answer or sections only, suggested questions, the answer rendered as text (never HTML) with `[n]` links to the numbered sources, each source linking to the file and heading on GitHub, and the gateway trace line |
 
 ### Key takeaways
 

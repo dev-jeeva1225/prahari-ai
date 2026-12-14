@@ -140,6 +140,11 @@ prahari:
     enabled: ${PRAHARI_DEMO_ENABLED:true}
     real-calls-per-day: ${PRAHARI_DEMO_REAL_CALLS_PER_DAY:50}
     retention-days: 7
+  ask:
+    enabled: ${PRAHARI_ASK_ENABLED:true}
+    # Written answers go through the gateway like any other app, with the docs-bot key.
+    model: ${PRAHARI_ASK_MODEL:prahari/smart}
+    answers-per-day: ${PRAHARI_ASK_ANSWERS_PER_DAY:200}
   bootstrap:
     admin-email: ${PRAHARI_ADMIN_EMAIL:}
     admin-password: ${PRAHARI_ADMIN_PASSWORD:}

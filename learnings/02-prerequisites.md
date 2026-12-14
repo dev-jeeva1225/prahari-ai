@@ -265,10 +265,27 @@ the filters.
 `embedding <=> ?::vector` plus an iterative scan when available
 (`…/prahari/cache/CacheRepository.findNearest`).
 
+### Keyword search, BM25 and hybrid search
+
+Embeddings find text with the same meaning, but they blur exact terms: an identifier such as
+`insufficient_quota` and a near miss embed close together. Keyword search does the opposite.
+**BM25** is the standard keyword ranking: a document scores higher when it contains the
+question's words often (with diminishing returns), when those words are rare across all
+documents (inverse document frequency, IDF), and when the document is short. A word found on
+every page, such as "Prahari", adds almost nothing. **Apache Lucene** is the library behind
+Elasticsearch; it implements BM25, stemming ("cached" matches "cache") and stop words.
+
+**Hybrid search** runs both and merges the rankings. **Reciprocal rank fusion (RRF)** gives each
+result `1 / (60 + rank)` from every list it appears in, so it needs no way to compare a BM25
+score with a cosine similarity. Ask Prahari uses this over its documentation chunks
+(`…/prahari/ask/DocsSearch`). It is measured with **Hit@k** (share of questions with a relevant
+result in the top k) and **MRR** (mean of 1 / rank of the first relevant result).
+
 ### Key takeaways
 
 - Similar meaning → similar vectors → high cosine similarity.
 - High similarity does not mean same details. "₹500" and "₹5000" embed almost identically.
+- Keywords (BM25) catch exact terms, embeddings catch paraphrases; hybrid search uses both.
 
 ---
 

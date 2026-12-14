@@ -99,7 +99,7 @@ class RoutingServiceTest {
                 new PrahariProperties.Cache(0.3),
                 new PrahariProperties.Embedding("hashing", "/tmp"),
                 Map.of("simulated", new PrahariProperties.ProviderSettings(false, null, null)),
-                Map.of(), new PrahariProperties.Demo(true, 10, 7), new PrahariProperties.Bootstrap(null, null, false));
+                Map.of(), new PrahariProperties.Demo(true, 10, 7), null, new PrahariProperties.Bootstrap(null, null, false));
         registry = new ProviderRegistry(props, mapper);
         primary = new FakeProvider("primary", () -> ok("primary"));
         fallback = new FakeProvider("fallback", () -> ok("fallback"));

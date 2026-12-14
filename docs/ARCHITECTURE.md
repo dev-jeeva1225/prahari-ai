@@ -17,6 +17,7 @@ This document describes the system as built. Decisions and their alternatives ar
 | Tenancy | `tenancy/*` | API keys, policies, tenant bootstrap |
 | Admin API | `admin/*` | Auth, keys, policies, request explorer, metrics, audit |
 | Demo | `demo/*` | Scripted scenarios and playground for the public demo |
+| Ask Prahari | `ask/*` | Docs assistant: `DocsIndex` (BM25 + vectors in memory), `DocsSearch` (hybrid ranking), `AskService` (cited answers through the gateway) |
 | Observability | `observability/*` | Async request log writer, live SSE events, maintenance jobs |
 | Frontend | `frontend/` | React SPA: landing, live demo, dashboard |
 
@@ -72,6 +73,7 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 | `request_logs` | One row per request | Status, cache outcome, similarity, tokens, cost, savings, redaction counts, attempts, stage timings, optional redacted content (masked, then capped at 8,000 characters) |
 | `audit_events` | Admin changes | Append-only; purged after 180 days (`PRAHARI_AUDIT_RETENTION_DAYS`) |
 | `rate_limit_buckets` | Token buckets | One row per key and dimension |
+| `doc_embeddings` | Ask Prahari vectors | `(model, text_hash)` key, `embedding vector(384)`; no index, searched in memory |
 
 ## 4. Cache design
 
@@ -190,7 +192,7 @@ WHERE LEAST(:capacity, b.tokens + elapsed_seconds * :rate) >= :cost
 RETURNING tokens
 ```
 
-No row returned means rejected; a second query computes `Retry-After`. Buckets: `rpm:<key>`, `tpm:<key>` (charged `min(estimate, limit)`), `login:<ip>` (10/min), `login-fail:<email>` (5 failures/min, checked without charging and charged only on failure), `demo-ip:<ip>`, `demo-global` (120/min), and `demo-real-calls` for the playground's daily real-provider quota.
+No row returned means rejected; a second query computes `Retry-After`. Buckets: `rpm:<key>`, `tpm:<key>` (charged `min(estimate, limit)`), `login:<ip>` (10/min), `login-fail:<email>` (5 failures/min, checked without charging and charged only on failure), `demo-ip:<ip>`, `demo-global` (120/min), `demo-real-calls` for the playground's daily real-provider quota, and for Ask Prahari `ask-search-ip:<ip>` (30/min), `ask-answer-ip:<ip>` (6/min), `ask-global` (300/min) and `ask-answers` (the daily answer quota).
 
 ## 8. Resilience (`RoutingService`)
 
@@ -250,7 +252,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 - **Gateway callers** use API keys: `pk_live_` + 8-char lookup ID + 32-char secret. Only `HMAC-SHA-256(pepper, key)` is stored. Verification is a prefix lookup plus `MessageDigest.isEqual`. The full key is shown once at creation.
 - **Gateway key cache.** Verified keys are cached for 15 s. Revoking a key or changing a policy evicts the cache at once on this instance (and again after the transaction commits); other instances catch up within 15 s.
 - **Dashboard users** get a JWT (HS256, 8 h) in an `httpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). The token carries a token version (`tv`); every request checks it against `users.token_version` and reads the user's current role and tenant from the database (cached 10 s). Logout and a password change bump the version, so every copy of the cookie stops working. Tokens without a version are rejected.
-- **CSRF.** Every state-changing call under `/api/v1`, **including login and demo sign-in**, needs a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, and `/api/v1/demo/**` is public and sessionless (no cookie authority to abuse), so CSRF is not applied there.
+- **CSRF.** Every state-changing call under `/api/v1`, **including login and demo sign-in**, needs a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, and `/api/v1/demo/**` and `/api/v1/ask/**` are public and sessionless (no cookie authority to abuse), so CSRF is not applied there.
 - **Roles.** `VIEWER` (the public demo login) can read but not write; write endpoints require `OWNER` or `ADMIN`.
 - **Tenant isolation.** Every admin query filters by the tenant ID from the session; nothing takes a tenant ID from the client.
 - **Login protection.** 10 attempts per minute per IP and 5 failed attempts per minute per account (across all IPs); constant-time path for unknown emails.
@@ -276,3 +278,25 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 | Embedding model missing at start | Falls back to hashing embeddings and logs a warning. Vectors are tagged by model, so hashing vectors are never compared with MiniLM vectors. |
 | Embedder overloaded | Inference runs on 1–2 platform threads with a bounded queue (256) and a 10 s timeout; when full, the lookup fails fast and the request skips the cache. |
 | Many dashboards open, or a stalled browser | Per-subscriber bounded queues drop that subscriber's events only; the 21st stream for a tenant gets `429`. |
+
+## 12. Ask Prahari (docs assistant)
+
+The docs page answers questions about Prahari from its own documentation (ADR-0014).
+
+**Corpus.** `scripts/build-docs-bundle.py` splits the README, `docs/` (without `PLAN.md`), the ADRs, `learnings/`, `evals/README.md` and the PaySetu README into chunks of at most 160 words that never cross a heading. Each chunk carries its file, heading path and GitHub anchor. The output, `backend/src/main/resources/ask/docs-chunks.jsonl`, ships in the jar; CI fails when it is out of date.
+
+**Index.** `DocsIndex` builds a Lucene BM25 index in memory at start-up (English analyzer; section path and body as separate fields). A background virtual thread then loads the chunk vectors from `doc_embeddings`, embeds only chunks whose text changed (MiniLM, the cache's model), stores them and deletes unused rows. Keyword search works at once; a chunk joins the vector search when its vector arrives.
+
+**Search.** `DocsSearch` takes the top 50 chunks by BM25 and the top 50 by cosine similarity (exhaustive scan) and fuses them by reciprocal rank (`1 / (60 + rank)` from each list). Results keep one chunk per section. If the embedder is busy, a search uses keywords only. When MiniLM finds no chunk with a cosine similarity of at least 0.25, the question is marked off topic.
+
+**Answers.** `AskService` sends the six best sections, numbered, and the question to `prahari.ask.model` (default `prahari/smart`) through `GatewayService.handle` with the demo tenant's `docs-bot` key (₹20 a day), at temperature 0. The instructions require a citation such as `[2]` for every statement and `NOT_IN_DOCS` when the sources do not answer. Citation numbers outside the source list are removed, an answer with no valid citation is not shown, and `NOT_IN_DOCS` in any spelling is a refusal.
+
+**No dead ends.** Without a written answer the response still lists the sources, with a reason: `NOT_IN_DOCS`, `OFF_TOPIC` (the model is not called), `ANSWERS_OFF` (no real provider behind the alias), `QUOTA` (`prahari.ask.answers-per-day`, default 200), `UNCITED` or `UNAVAILABLE` (the gateway refused or failed the call).
+
+| Endpoint | Limit | Returns |
+|---|---|---|
+| `GET /api/v1/ask/status` | none | `{chunks, embedded, answers}` |
+| `GET /api/v1/ask/search?q=` | 30/min per IP | `{question, sources, onTopic, byMeaning}`, up to 8 sources |
+| `POST /api/v1/ask` `{question}` | 6/min per IP, plus the daily quota | `{question, answer, cited, reason, sources, trace}`; `trace` holds the gateway request ID, cache outcome, provider and latency |
+
+All three are public and share a global 300/min bucket. Questions are 1 to 300 characters. Retrieval quality is measured in `evals/results/ask-eval.md`.

@@ -131,6 +131,8 @@ Then confirm it as `/deploy-check` describes: hit the per-IP limit from one netw
 - [ ] The PII scenario masks Aadhaar, PAN, phone and UPI ID; the outage scenario opens the circuit
 - [ ] Owner login works; Keys, Policies, Requests and the live feed load
 - [ ] "Try the demo" signs in as a read-only viewer; write buttons are refused
+- [ ] The Render log shows `Ask Prahari: ... documentation chunks searchable by meaning` a few minutes after the first deploy (later deploys reuse the stored vectors); the docs page's Ask Prahari panel gives a written answer with citations
+- [ ] Optional: measure written answers on the held-out questions with `python3 evals/ask/run_answers.py --set holdout --base https://<render-url>` (about 7 minutes, uses about 36 model calls)
 - [ ] `https://<backend>/actuator/prometheus` is not reachable (metrics stay on port 9091)
 - [ ] Response headers include `content-security-policy`, `strict-transport-security` and `x-content-type-options`
 - [ ] The chatbot answers, its second identical question is a cache hit, and its requests appear in the dashboard
