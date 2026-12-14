@@ -357,7 +357,8 @@ the mapping exists only in memory for that request. (The code calls it redaction
 `…/prahari/pii/Checksums.java`, the per-request placeholder map in
 `…/prahari/pii/RedactionSession.java`, and streaming restore in
 `…/prahari/pii/StreamingRestorer.java`. The PII eval (`evals/results/pii-eval.md`) measured 100%
-precision and recall on 554 synthetic entities and 0 false detections on 110 look-alikes.
+precision and recall on 674 synthetic entities and 0 false detections on 150 look-alikes, and
+100% precision and 96.8% recall on a small hand-written held-out set for accounts and addresses.
 
 ### Key takeaways
 
@@ -2098,7 +2099,7 @@ paper generator.
 **3. Core concepts.** `random` with a fixed seed (reproducible), JSON Lines files (one JSON object per line).
 
 **4. How Prahari uses it.** `evals/cache/generate.py` writes `pairs.jsonl`; `evals/pii/generate.py`
-writes `cases.jsonl`; both use only the standard library. `holdout.jsonl` is hand-written and
+writes `cases.jsonl`; both use only the standard library. the two `holdout.jsonl` files are hand-written and
 must not be used for tuning (`CLAUDE.md`). Java eval tests read these files and write
 `evals/results/*.md`.
 

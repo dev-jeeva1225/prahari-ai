@@ -1,6 +1,6 @@
 # Prahari AI
 
-OpenAI-compatible LLM gateway: Indian PII redaction, exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard. Portfolio project of Jeevan Allu, built to run at zero cost.
+OpenAI-compatible LLM gateway: PII redaction (Indian IDs, bank accounts, addresses, per-policy deny-lists), exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard. Portfolio project of Jeevan Allu, built to run at zero cost.
 
 New to the repo? Read `learnings/README.md` first: the functional overview, prerequisites, HLD and LLD written for newcomers. `docs/ARCHITECTURE.md` is the precise reference.
 
@@ -11,7 +11,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 - **PR descriptions:** never add a "Generated with Claude Code" line. Commits keep the `Co-Authored-By` trailer.
 - **Secrets:** never read, print or commit `.env`, `.env.local` or API keys. The user types keys into `.env` / Render / Vercel. Never ask for a key in chat.
 - **Data:** synthetic data only. Valid-looking Aadhaar numbers must be generated with `Checksums.verhoeffCheckDigit`; never use real personal data.
-- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`; new adversarial pairs go into the dev set only.
+- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`, and never tune PII detectors against `evals/pii/holdout.jsonl`; new adversarial cases go into the dev sets only.
 - Keep CodeQL job names `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`: branch protection requires them.
 
 ## Status (Dec 2026)
@@ -35,7 +35,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 | `loadtest/` | k6 script and laptop results |
 | `deploy/` | docker-compose, Render blueprint, nginx, Prometheus/Grafana |
 
-Backend packages (`backend/src/main/java/ai/prahari/`): `gateway` (pipeline), `provider` (adapters, routing, circuit breakers), `cache` (keys, fingerprint, ContentGuard, pgvector lookup), `pii` (detector, redaction session, streaming restorer), `embedding` (ONNX MiniLM on a platform-thread pool), `budget`, `ratelimit`, `tenancy` (keys, policies, bootstrap), `admin` (dashboard API, auth), `observability` (request log writer, live events, maintenance jobs), `demo`, `common` (properties, errors, `ClientIpResolver`, `SecretsCheck`).
+Backend packages (`backend/src/main/java/ai/prahari/`): `gateway` (pipeline), `provider` (adapters, routing, circuit breakers), `cache` (keys, fingerprint, ContentGuard, pgvector lookup), `pii` (detector registry: regex, address and deny-list detectors; redaction session, streaming restorer), `embedding` (ONNX MiniLM on a platform-thread pool), `budget`, `ratelimit`, `tenancy` (keys, policies, bootstrap), `admin` (dashboard API, auth), `observability` (request log writer, live events, maintenance jobs), `demo`, `common` (properties, errors, `ClientIpResolver`, `SecretsCheck`).
 
 Request pipeline lives in `backend/src/main/java/ai/prahari/gateway/GatewayService.java`. Order matters: auth → validate → rate limit → PII redact → cache → budget reserve → route/fallback → settle → cache store (redacted) → restore → async log.
 
@@ -57,11 +57,11 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 220 backend (+2 eval suites, skipped unless `PRAHARI_EVALS=true`), 39 frontend, 34 chatbot. Coverage 90.8% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 87.6% overall; it moves ~0.1–0.2 between runs.
+Current test baseline: 258 backend (+2 eval suites, skipped unless `PRAHARI_EVALS=true`), 40 frontend, 34 chatbot. Coverage 91.7% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.2% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 
-- Backend: Jackson 3 (`tools.jackson.*`). Explicit SQL via `JdbcClient`, no JPA. New schema = new Flyway file `V<n>__name.sql` (V1–V5 exist), never edit applied migrations. `/v1/**` errors use the OpenAI error envelope; `/api/v1/**` uses RFC 9457 ProblemDetail with fixed, safe detail strings. Admin writes need `@PreAuthorize` and CSRF (SPA cookie; login and demo sign-in need CSRF too). Never log prompt text, PII values or upstream bodies.
+- Backend: Jackson 3 (`tools.jackson.*`). Explicit SQL via `JdbcClient`, no JPA. New schema = new Flyway file `V<n>__name.sql` (V1–V6 exist), never edit applied migrations. `/v1/**` errors use the OpenAI error envelope; `/api/v1/**` uses RFC 9457 ProblemDetail with fixed, safe detail strings. Admin writes need `@PreAuthorize` and CSRF (SPA cookie; login and demo sign-in need CSRF too). Never log prompt text, PII values or upstream bodies.
 - Security model: production (`PRAHARI_SECURE_COOKIES=true`) refuses to start with default or weak `PRAHARI_SECURITY_JWT_SECRET` / `PRAHARI_SECURITY_KEY_PEPPER` (`SecretsCheck`). Client IPs come from `ClientIpResolver` (trusted hops from the right of `X-Forwarded-For`), never the leftmost value. Sessions are revocable via `users.token_version`.
 - Privacy: only redacted text is stored. ALLOW mode or partial PII policies skip the cache and mask stored log content. Live events carry no prompt/response content.
 - Frontend: Zod-parse every API response (`src/lib/schemas.ts`), call the API only through `src/lib/api.ts`, pages lazy-loaded via `src/lazyPages.ts`. Design system lives in `src/index.css` (`@theme` tokens, `animate-in`, `card-hover`, `glass`…) and `src/components/ui/`. Zero lint warnings (oxlint).

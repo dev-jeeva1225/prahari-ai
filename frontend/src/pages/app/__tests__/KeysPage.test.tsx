@@ -6,7 +6,8 @@ import { KeysPage } from '@/pages/app/KeysPage'
 
 const policy = {
   id: 'p1', tenantId: 't1', name: 'default', piiMode: 'REDACT',
-  piiTypes: ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE'],
+  piiTypes: ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE', 'ACCOUNT', 'ADDRESS', 'CUSTOM'],
+  customTerms: [],
   cacheEnabled: true, semanticCacheEnabled: true, similarityThreshold: 0.9, cacheTtlSeconds: 86400,
   allowedModels: [], rpmLimit: 60, tpmLimit: 100000, storeContent: false,
 }

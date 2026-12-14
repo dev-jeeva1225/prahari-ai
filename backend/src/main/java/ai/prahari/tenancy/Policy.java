@@ -1,5 +1,6 @@
 package ai.prahari.tenancy;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -19,7 +20,12 @@ public record Policy(
         Set<String> allowedModels,
         int rpmLimit,
         int tpmLimit,
-        boolean storeContent) {
+        boolean storeContent,
+        List<String> customTerms) {
+
+    public Policy {
+        customTerms = customTerms == null ? List.of() : List.copyOf(customTerms);
+    }
 
     public enum PiiMode {
         REDACT, BLOCK, ALLOW

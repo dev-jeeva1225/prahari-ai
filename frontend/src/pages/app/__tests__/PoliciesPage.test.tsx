@@ -6,7 +6,8 @@ import { PoliciesPage } from '@/pages/app/PoliciesPage'
 
 const policy = {
   id: 'p1', tenantId: 't1', name: 'default', piiMode: 'REDACT',
-  piiTypes: ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE'],
+  piiTypes: ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE', 'ACCOUNT', 'ADDRESS', 'CUSTOM'],
+  customTerms: [],
   cacheEnabled: true, semanticCacheEnabled: true, similarityThreshold: 0.9, cacheTtlSeconds: 86400,
   allowedModels: [], rpmLimit: 120, tpmLimit: 200000, storeContent: true,
 }
@@ -74,6 +75,23 @@ describe('PoliciesPage', () => {
     expect(body).not.toHaveProperty('id')
     expect(body).not.toHaveProperty('tenantId')
     expect(body.rpmLimit).toBe(120)
+  })
+
+  it('sends deny-list terms as a clean list and rejects one-letter terms', async () => {
+    const { calls } = setup(true)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    const terms = within(dialog).getByRole('textbox', { name: /deny-list terms/i })
+
+    await userEvent.type(terms, 'x')
+    expect(within(dialog).getByRole('button', { name: 'Save policy' })).toBeDisabled()
+
+    await userEvent.clear(terms)
+    await userEvent.type(terms, ' Project Orion , Acme{enter}Acme')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save policy' }))
+
+    const body = JSON.parse(calls.find((c) => c.method === 'PUT')!.body!)
+    expect(body.customTerms).toEqual(['Project Orion', 'Acme'])
   })
 
   it('purges the cache after confirmation', async () => {

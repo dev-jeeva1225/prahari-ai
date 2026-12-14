@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates evals/pii/cases.jsonl: synthetic texts with the personal data they contain.
 
-Each case is {"id", "text", "expected": [{"type", "value"}], "kind"}. Every value is synthetic:
+Each case is {"id", "text", "expected": [{"type", "value"}], "kind"}. Cases 501 onwards cover
+bank account numbers and postal addresses. Every value is synthetic:
 Aadhaar numbers are random digits with a correct Verhoeff check digit, cards are random digits
 with a correct Luhn check digit, and so on. Negative cases contain look-alikes that must NOT be
 flagged: 12-digit numbers with a wrong Verhoeff digit, cards with a wrong Luhn digit, PANs with
@@ -220,6 +221,75 @@ for _ in range(110):
 # Negatives: look-alikes that must not be flagged.
 for _ in range(110):
     add(random.choice(NEGATIVES)(), [], "negative")
+
+# --- Bank accounts and addresses (added with v1.1) ---------------------------------------
+# Appended after the original cases so cases 1-500 stay byte-for-byte the same. Uses its own
+# random generator for the same reason.
+rng = random.Random(20261214)
+
+
+def account():
+    digits = str(rng.randint(1, 9)) + "".join(rng.choices(string.digits, k=rng.randint(8, 17)))
+    if rng.random() < 0.3 and len(digits) == 12:
+        return group(digits, [4, 4, 4], " ")
+    return digits
+
+
+ACCOUNT_TEMPLATES = ["Please credit my account number {v}", "A/c No. {v}", "my savings a/c is {v}",
+                     "Acct #: {v}", "account no: {v} at the branch", "Refund to account {v}",
+                     "bank account number - {v}", "khata number {v} hai"]
+
+HOUSES = ["Flat {n}", "H.No {n}-{m}-{k}", "House {n}", "Plot {n}", "Door No. {n}-{m}", "Shop No {n}", "{n}", "B-{n}"]
+STREETS = ["MG Road", "Station Road", "2nd Cross", "Gandhi Nagar", "Sector {n}", "Road No {n}", "Nehru Colony",
+           "4th Main Road", "Sai Residency", "Green Park Apartments", "Near Clock Tower"]
+AREAS = ["Madhapur", "Jubilee Hills", "Indiranagar", "Andheri East", "Salt Lake", "Kothrud", "Anna Nagar", "Gomti Nagar"]
+CITIES = [("Hyderabad", "500"), ("Bengaluru", "560"), ("Mumbai", "400"), ("Kolkata", "700"), ("Pune", "411"),
+          ("Chennai", "600"), ("Lucknow", "226"), ("Noida", "201")]
+
+
+def address():
+    n, m, k = rng.randint(1, 450), rng.randint(1, 9), rng.randint(10, 99)
+    city, prefix = rng.choice(CITIES)
+    pin = prefix + "".join(rng.choices(string.digits, k=3))
+    parts = [rng.choice(HOUSES).format(n=n, m=m, k=k), rng.choice(STREETS).format(n=rng.randint(1, 60))]
+    if not any(w in parts[1] for w in ["Road", "Cross", "Nagar", "Sector", "Colony", "Residency", "Apartments", "Near"]):
+        parts[1] += " Road"
+    parts.append(rng.choice(AREAS))
+    sep = rng.choice([" ", " - "])
+    return ", ".join(parts) + ", " + city + sep + pin
+
+
+ADDRESS_TEMPLATES = ["Deliver to {v}.", "My address is {v}", "Address: {v}", "Ship it to {v} please",
+                     "Send the documents to {v}"]
+
+ACCOUNT_NEGATIVES = [
+    lambda: f"Account balance is {rng.randint(1000, 999999)} rupees",
+    # Starts with 1-4: a 10-digit number starting with 6-9 is a valid phone number shape.
+    lambda: f"Accounting code {rng.randint(10**9, 5 * 10**9 - 1)} for Q{rng.randint(1, 4)}",
+    lambda: f"account {rng.randint(1000, 99999)} was closed",
+    lambda: f"Your account was created on {rng.randint(1, 28)}/{rng.randint(1, 12)}/2025",
+    lambda: f"Ticket {rng.randint(10**10, 10**11 - 1)} is open",
+]
+ADDRESS_NEGATIVES = [
+    lambda: f"Order {rng.randint(110001, 855999)} shipped from the warehouse near the main road",
+    lambda: f"Road tax paid: {rng.randint(110001, 855999)}",
+    lambda: f"Flat rate of {rng.randint(5, 28)}%, code {rng.randint(110001, 855999)}",
+    lambda: f"Revenue near the target, grew to {rng.randint(110001, 855999)} units",
+    lambda: f"Phase {rng.randint(1, 5)} results: {rng.randint(110001, 855999)} records processed",
+]
+
+for _ in range(40):
+    v = account()
+    add(rng.choice(ACCOUNT_TEMPLATES).format(v=v), [{"type": "ACCOUNT", "value": v}], "single")
+for _ in range(40):
+    v = address()
+    add(rng.choice(ADDRESS_TEMPLATES).format(v=v), [{"type": "ADDRESS", "value": v}], "single")
+for _ in range(20):
+    a, d = account(), address()
+    add(f"Refund to a/c {a}, and courier the card to {d}",
+        [{"type": "ACCOUNT", "value": a}, {"type": "ADDRESS", "value": d}], "mixed")
+for _ in range(40):
+    add(rng.choice(ACCOUNT_NEGATIVES + ADDRESS_NEGATIVES)(), [], "negative")
 
 with OUT.open("w", encoding="utf-8") as f:
     for c in cases:

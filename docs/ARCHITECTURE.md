@@ -10,7 +10,7 @@ This document describes the system as built. Decisions and their alternatives ar
 | Pipeline | `gateway/GatewayService` | Runs every request through the ordered stages below |
 | Providers | `provider/*` | `OpenAiCompatibleProvider` (Gemini, Groq, any OpenAI-style API), `SimulatedProvider`, `ProviderRegistry`, `RoutingService` |
 | Cache | `cache/*` | `CacheKeys`, `EntityFingerprint`, `ContentGuard`, `ResponseCache`, `CacheRepository` (pgvector) |
-| PII | `pii/*` | `PiiDetector`, `Checksums`, `RedactionSession`, `StreamingRestorer` |
+| PII | `pii/*` | `PiiDetector` (registry of `Detector`s: `RegexDetector`, `AddressDetector`, `CustomTermsDetector`), `Checksums`, `RedactionSession`, `StreamingRestorer` |
 | Embeddings | `embedding/*` | `LocalOnnxEmbeddingProvider` (MiniLM, 384 dims), `HashingEmbeddingProvider` |
 | Rate limiting | `ratelimit/RateLimiter` | PostgreSQL token bucket |
 | Budgets | `budget/BudgetService`, `budget/PricingService` | Reserve/settle accounting, list-price cost |
@@ -62,7 +62,7 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 |---|---|---|
 | `tenants` | Organisations | The `demo` tenant is created at start |
 | `users` | Dashboard users | Roles `OWNER`, `ADMIN`, `VIEWER`; BCrypt hashes |
-| `policies` | Per-key behaviour | PII mode and types, cache flags, similarity threshold, TTL, allowed models, rpm/tpm limits, `store_content` |
+| `policies` | Per-key behaviour | PII mode and types, deny-list terms (`pii_custom_terms`), cache flags, similarity threshold, TTL, allowed models, rpm/tpm limits, `store_content` |
 | `api_keys` | Gateway keys | `prefix` (unique, lookup), `key_hash` (HMAC-SHA-256), status, expiry |
 | `budget_limits` | Daily/monthly INR limits per key | Absent row = unlimited |
 | `budget_periods` | Spend per key per calendar day/month (IST) | `spent_inr`, `reserved_inr`, `limit_inr`; six decimal places |
@@ -125,6 +125,8 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 
 ### Detection (`PiiDetector`)
 
+Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most are a `RegexDetector`: a pattern for the shape plus a validator. Addresses use `AddressDetector`; a policy's deny-list uses `CustomTermsDetector`, built per request from the policy's terms.
+
 | Type | Shape | Extra validation |
 |---|---|---|
 | Aadhaar | 12 digits, first digit 2–9, optional spaces or hyphens | Verhoeff checksum |
@@ -136,14 +138,17 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 | IFSC | 4 letters, `0`, 6 alphanumerics | — |
 | Phone | Optional `+91`/`91`/`0`, starts 6–9, 10 digits | No digit or `+` immediately before, no digit after |
 | Email | Standard shape | — |
+| Bank account | 9–18 digits right after a label: `a/c`, `acct`, `acc`, `account` or `khata`, optionally `no`/`number`/`#` and `is`/`:`/`-` | Not one repeated digit. Without a label a digit run is never an account |
+| Address | Text ending in a 6-digit PIN code: the earliest of the short comma- or line-separated segments before it that holds an address word (road, nagar, sector, colony, ...) or a numbered unit (Flat 302, H.No 8-2-293), plus a short house number just before | No function words (to, the, grew, code, ...) between the start and the PIN code; stops at `:`, `;`, `?`, `!`, a blank line or a sentence end |
+| Custom | The policy's deny-list terms, whole words, any case, longest first | Terms are quoted, never read as regular expressions |
 
 Matching runs on a **folded** copy of the text of the same length: Unicode digits (for example Devanagari) become ASCII digits, non-breaking and other special spaces become spaces, Unicode dashes become `-`, and fullwidth characters become ASCII. Positions therefore stay valid in the original, and the original value is what gets masked.
 
-Matches that overlap are resolved by length (longest wins), then by type order, then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input).
+Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input).
 
 ### Redaction and restore (`RedactionSession`)
 
-- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
+- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`, `[ADDRESS_1]`. The placeholder pattern is built from `PiiType`, and type names have at most seven letters. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
 - **Spoofing guard.** Before detection, any text that already looks like a placeholder (`[PHONE_1]` typed by the caller) gets a zero-width space after `[`, so it can never be restored into someone else's real value.
 - The placeholder-to-value map lives only in memory for the request. It is never logged or stored.
 - `restore` replaces known placeholders; unknown ones are left alone.

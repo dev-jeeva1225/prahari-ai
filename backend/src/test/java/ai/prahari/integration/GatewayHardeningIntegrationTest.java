@@ -388,7 +388,7 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
     @Test
     void partialPiiPolicyCachesOnlyRequestsWithoutUnredactedPii() throws Exception {
         Policy panOnly = policies.insert(new Policy(null, tenantId(), "pan-only-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
-                EnumSet.of(PiiType.PAN), true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true));
+                EnumSet.of(PiiType.PAN), true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of()));
         String key = key(panOnly, null).plaintext();
 
         String withAadhaar = userMessage("Aadhaar " + AADHAAR + " check " + uniqueText(), false);

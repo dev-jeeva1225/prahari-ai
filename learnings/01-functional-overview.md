@@ -175,7 +175,7 @@ The scenarios below use the default setup: the model alias `prahari/fast`, whose
 
 | Policy field | Default value |
 |---|---|
-| PII mode | `REDACT`, all 7 types |
+| PII mode | `REDACT`, all 10 types |
 | Exact cache / semantic cache | on / on |
 | Similarity threshold | 0.90 |
 | Cache time-to-live | 86,400 s (24 h) |

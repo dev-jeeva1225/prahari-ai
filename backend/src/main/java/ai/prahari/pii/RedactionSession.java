@@ -21,10 +21,13 @@ import java.util.regex.Pattern;
 public final class RedactionSession {
 
     /** Matches any placeholder this class can produce. */
-    public static final Pattern PLACEHOLDER = Pattern.compile("\\[(EMAIL|AADHAAR|PAN|CARD|UPI|IFSC|PHONE)_(\\d{1,6})]");
+    public static final Pattern PLACEHOLDER = Pattern.compile("\\[("
+            + java.util.Arrays.stream(PiiType.values()).map(Enum::name).collect(java.util.stream.Collectors.joining("|"))
+            + ")_(\\d{1,6})]");
 
     /**
-     * Longest possible placeholder, e.g. "[AADHAAR_999999]". Bounds the streaming hold-back.
+     * Longest possible placeholder, e.g. "[AADHAAR_999999]" (type names have at most seven letters).
+     * Bounds the streaming hold-back.
      * Six digits are enough: a request body is capped at a few MiB and every value is several characters.
      */
     public static final int MAX_PLACEHOLDER_LENGTH = "[AADHAAR_999999]".length();
@@ -33,12 +36,19 @@ public final class RedactionSession {
     private static final String NEUTRAL_OPEN = "[​";
 
     private final Set<PiiType> enabled;
+    private final List<String> customTerms;
     private final Map<String, String> valueToPlaceholder = new HashMap<>();
     private final Map<String, String> placeholderToValue = new LinkedHashMap<>();
     private final Map<PiiType, Integer> counters = new EnumMap<>(PiiType.class);
 
     public RedactionSession(Set<PiiType> enabled) {
+        this(enabled, List.of());
+    }
+
+    /** {@code customTerms} is the policy's deny-list, masked as {@link PiiType#CUSTOM} when that type is enabled. */
+    public RedactionSession(Set<PiiType> enabled, List<String> customTerms) {
         this.enabled = enabled;
+        this.customTerms = customTerms == null ? List.of() : List.copyOf(customTerms);
     }
 
     /** Replaces every detected value in {@code text} with its placeholder. */
@@ -47,7 +57,7 @@ public final class RedactionSession {
             return text;
         }
         String safe = neutralizePlaceholders(text);
-        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled);
+        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled, customTerms);
         if (matches.isEmpty()) {
             return safe;
         }
@@ -99,13 +109,15 @@ public final class RedactionSession {
 
     private static String normalize(PiiType type, String value) {
         return switch (type) {
-            case AADHAAR, CARD -> PiiDetector.digitsOnly(value);
+            case AADHAAR, CARD, ACCOUNT -> PiiDetector.digitsOnly(value);
             // "+91 98765 43210", "09876543210" and "9876543210" are the same number.
             case PHONE -> {
                 String d = PiiDetector.digitsOnly(value);
                 yield d.length() > 10 ? d.substring(d.length() - 10) : d;
             }
-            case EMAIL, UPI, PAN, IFSC -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
+            case EMAIL, UPI, PAN, IFSC, CUSTOM -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
+            // "Flat 3,  MG Road" and "flat 3, mg road" are the same address.
+            case ADDRESS -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
         };
     }
 
