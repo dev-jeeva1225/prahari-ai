@@ -3,7 +3,6 @@ package ai.prahari.pii;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.TreeSet;
 
@@ -30,7 +29,7 @@ class StreamingRestorerPropertiesTest {
     @Property(tries = 500)
     void chunkingNeverChangesTheRestoredText(@ForAll("filler") String prefix, @ForAll("filler") String suffix,
                                              @ForAll @Size(max = 12) List<@IntRange(min = 0, max = 400) Integer> cuts) {
-        RedactionSession session = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession session = new RedactionSession(PiiType.RULE_BASED);
         String modelOutput = prefix + session.redact(ORIGINAL) + suffix + " [PAN_1][UPI_1]";
 
         StreamingRestorer restorer = session.streamingRestorer();
@@ -45,7 +44,7 @@ class StreamingRestorerPropertiesTest {
 
     @Example
     void placeholderSplitAcrossChunksIsHeldBackThenRestored() {
-        RedactionSession session = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession session = new RedactionSession(PiiType.RULE_BASED);
         session.redact("Aadhaar 2345 6789 0124");
         StreamingRestorer r = session.streamingRestorer();
         assertThat(r.push("Your ID [AAD")).isEqualTo("Your ID ");
@@ -56,7 +55,7 @@ class StreamingRestorerPropertiesTest {
 
     @Example
     void bracketThatCannotBePlaceholderIsNotHeld() {
-        RedactionSession session = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession session = new RedactionSession(PiiType.RULE_BASED);
         StreamingRestorer r = session.streamingRestorer();
         assertThat(r.push("array[i")).isEqualTo("array[i");
     }

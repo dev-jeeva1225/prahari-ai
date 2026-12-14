@@ -9,11 +9,13 @@ import java.util.regex.Pattern;
 
 /**
  * Finds personal data in free text: Indian identifiers (Aadhaar, PAN, UPI, IFSC, bank accounts),
- * cards, phones, emails, postal addresses and a policy's own deny-listed terms.
+ * cards, phones, emails, postal addresses, a policy's own deny-listed terms and, when a policy
+ * asks for them, person names.
  *
  * <p>Each type is one or more {@link Detector}s in {@link #BUILT_IN}. Most are a regular expression
  * for the shape plus, where one exists, a checksum or structural rule that rejects look-alikes;
- * addresses use {@link AddressDetector} and deny-lists {@link CustomTermsDetector}. To add a type,
+ * addresses use {@link AddressDetector}, deny-lists {@link CustomTermsDetector} and names a
+ * {@link NameFinder} model through {@link NameDetector}. To add a type,
  * add a {@link PiiType}, a detector and its registry entry; overlap resolution, redaction and
  * restore need no change.
  *
@@ -33,7 +35,10 @@ public final class PiiDetector {
     /** PAN 4th character: the holder type (P person, C company, H HUF, F firm, ...). */
     private static final Set<Character> PAN_HOLDER_TYPES = Set.of('A', 'B', 'C', 'F', 'G', 'H', 'L', 'J', 'P', 'T');
 
-    /** Built-in detectors. {@link PiiType#CUSTOM} is added per call from the policy's terms. */
+    /**
+     * Built-in rule-based detectors. {@link PiiType#CUSTOM} and {@link PiiType#PERSON} are added
+     * per call: one from the policy's terms, the other from the caller's {@link NameFinder}.
+     */
     private static final List<Detector> BUILT_IN = List.of(
             new RegexDetector(PiiType.EMAIL,
                     Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63})*\\.[A-Za-z]{2,24}\\b"),
@@ -87,18 +92,28 @@ public final class PiiDetector {
     private PiiDetector() {
     }
 
-    /** Same as {@link #detect(String, Set, List)} without deny-listed terms. */
+    /** Same as {@link #detect(String, Set, List, NameFinder)} without deny-listed terms or names. */
     public static List<Match> detect(String text, Set<PiiType> enabled) {
-        return detect(text, enabled, List.of());
+        return detect(text, enabled, List.of(), NameFinder.OFF);
+    }
+
+    /** Same as {@link #detect(String, Set, List, NameFinder)} without names. */
+    public static List<Match> detect(String text, Set<PiiType> enabled, List<String> customTerms) {
+        return detect(text, enabled, customTerms, NameFinder.OFF);
     }
 
     /**
      * Returns non-overlapping matches ordered by position. When matches overlap the longest
      * wins; on equal length the type declared first in {@link PiiType} wins. Runs in
      * O(n log n) in the number of candidates, so dense input cannot make it quadratic.
-     * {@code customTerms} are matched only when {@link PiiType#CUSTOM} is enabled.
+     * {@code customTerms} are matched only when {@link PiiType#CUSTOM} is enabled, and
+     * {@code nameFinder} is called only when {@link PiiType#PERSON} is. Names are settled after
+     * every rule-based type: a rule match wins any overlap, and the rest of the name is still masked.
+     *
+     * @throws NameDetectionUnavailableException when {@link PiiType#PERSON} is enabled and
+     *                                           {@code nameFinder} cannot answer
      */
-    public static List<Match> detect(String text, Set<PiiType> enabled, List<String> customTerms) {
+    public static List<Match> detect(String text, Set<PiiType> enabled, List<String> customTerms, NameFinder nameFinder) {
         if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return List.of();
         }
@@ -138,7 +153,59 @@ public final class PiiDetector {
             }
             accepted.put(c.start(), c);
         }
+        if (enabled.contains(PiiType.PERSON)) {
+            List<Match> names = new ArrayList<>();
+            new NameDetector(nameFinder).find(folded, text, names);
+            addNames(text, names, accepted);
+        }
         return List.copyOf(accepted.values());
+    }
+
+    /**
+     * Adds model-found names after every rule-based match is settled. A rule match always wins,
+     * but a name span is fuzzy and often only partly overlaps one ("Ravi Kumar" against the
+     * deny-listed "Kumar Industries"), so the part of the name outside every accepted match is
+     * still masked instead of being dropped with the overlap ("Ravi").
+     */
+    private static void addNames(String text, List<Match> names, TreeMap<Integer, Match> accepted) {
+        for (Match name : names) {
+            int cursor = name.start();
+            Map.Entry<Integer, Match> before = accepted.floorEntry(name.start());
+            if (before != null && before.getValue().end() > cursor) {
+                cursor = before.getValue().end();
+            }
+            if (cursor >= name.end()) {
+                continue; // wholly inside a rule match, such as a name inside an email address
+            }
+            // Accepted spans inside the name, in order; the name's pieces are the gaps between them.
+            List<Match> inside = new ArrayList<>(accepted.subMap(cursor, true, name.end(), false).values());
+            for (Match m : inside) {
+                addNamePiece(text, cursor, m.start(), accepted);
+                cursor = Math.max(cursor, m.end());
+            }
+            addNamePiece(text, cursor, name.end(), accepted);
+        }
+    }
+
+    /** Masks {@code [from, to)} as a name, trimmed of spaces and punctuation, if two letters remain. */
+    private static void addNamePiece(String text, int from, int to, TreeMap<Integer, Match> accepted) {
+        int a = from;
+        int b = to;
+        while (a < b && !Character.isLetterOrDigit(text.charAt(a))) {
+            a++;
+        }
+        while (b > a && !Character.isLetterOrDigit(text.charAt(b - 1)) && text.charAt(b - 1) != '.') {
+            b--;
+        }
+        int letters = 0;
+        for (int i = a; i < b; i++) {
+            if (Character.isLetter(text.charAt(i))) {
+                letters++;
+            }
+        }
+        if (letters >= 2) {
+            accepted.put(a, new Match(PiiType.PERSON, a, b, text.substring(a, b)));
+        }
     }
 
     /** ASCII digits of {@code s}, after folding Unicode digits. */

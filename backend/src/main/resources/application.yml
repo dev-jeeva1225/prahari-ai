@@ -109,6 +109,13 @@ prahari:
     provider: ${PRAHARI_EMBEDDING_PROVIDER:local}
     # Directory with model.onnx + tokenizer.json (see scripts/fetch-embedding-model.sh).
     model-dir: ${PRAHARI_EMBEDDING_MODEL_DIR:models/all-MiniLM-L6-v2}
+  pii:
+    names:
+      # Person-name detection with a local NER model (ADR-0015). Off by default: about 110 MB more
+      # memory and about 0.4 s per short message on a 0.1 CPU host. When on, policies can turn on PERSON.
+      enabled: ${PRAHARI_PII_NAMES_ENABLED:false}
+      # Directory with model_int8.onnx, tokenizer.json and config.json (see scripts/fetch-name-model.sh).
+      model-dir: ${PRAHARI_PII_NAMES_MODEL_DIR:models/distilbert-NER}
   providers:
     simulated:
       enabled: true

@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +38,8 @@ import ai.prahari.common.PrahariProperties;
 import ai.prahari.observability.LiveEvents;
 import ai.prahari.observability.RequestLogEntry;
 import ai.prahari.observability.RequestLogWriter;
+import ai.prahari.pii.NameDetectionUnavailableException;
+import ai.prahari.pii.NameFinder;
 import ai.prahari.pii.PiiDetector;
 import ai.prahari.pii.PiiType;
 import ai.prahari.pii.RedactionSession;
@@ -70,6 +71,8 @@ public class GatewayService {
 
     private static final Logger log = LoggerFactory.getLogger(GatewayService.class);
     private static final int DEFAULT_COMPLETION_ESTIMATE = 512;
+    /** The name model loads in about 40 s after a restart; a retry after this long usually succeeds. */
+    private static final Duration NAMES_RETRY_AFTER = Duration.ofSeconds(15);
 
     private final ApiKeyService apiKeys;
     private final RateLimiter rateLimiter;
@@ -82,6 +85,7 @@ public class GatewayService {
     private final MeterRegistry meters;
     private final ObjectMapper mapper;
     private final PrahariProperties props;
+    private final NameFinder names;
     private final Clock clock;
     private final Duration providerTimeout;
     private final Duration streamIdleTimeout;
@@ -90,7 +94,7 @@ public class GatewayService {
     public GatewayService(ApiKeyService apiKeys, RateLimiter rateLimiter, ResponseCache cache, BudgetService budgets,
                           PricingService pricing, RoutingService routing, RequestLogWriter logWriter,
                           LiveEvents liveEvents, MeterRegistry meters, ObjectMapper mapper, PrahariProperties props,
-                          Clock clock,
+                          NameFinder names, Clock clock,
                           @Value("${prahari.timeouts.provider:60s}") Duration providerTimeout,
                           @Value("${prahari.timeouts.stream-idle:30s}") Duration streamIdleTimeout,
                           @Value("${prahari.timeouts.stream-max:5m}") Duration maxStreamDuration) {
@@ -108,6 +112,7 @@ public class GatewayService {
         this.meters = meters;
         this.mapper = mapper;
         this.props = props;
+        this.names = names;
         this.clock = clock;
     }
 
@@ -239,11 +244,35 @@ public class GatewayService {
         Policy.PiiMode mode = stricter(policy.piiMode(), client.piiMode());
         ctx.piiMode = mode;
         Set<PiiType> types = mode == Policy.PiiMode.ALLOW ? Set.of() : policy.piiTypes();
-        ctx.redaction = new RedactionSession(types, policy.customTerms());
+        ctx.redaction = new RedactionSession(types, policy.customTerms(), names);
         if (types.isEmpty()) {
             ctx.promptRedacted = lastUserText(ctx.request);
             return;
         }
+        try {
+            redactMessages(ctx);
+        } catch (NameDetectionUnavailableException e) {
+            // The policy asks for names to be masked and the model cannot answer: fail closed. The
+            // partial counts of a refused request are not logged.
+            ctx.redaction = null;
+            meters.counter("prahari_pii_names_unavailable_total", "status", e.status().name()).increment();
+            log.warn("Name detection unavailable for {} ({})", ctx.requestId, e.status());
+            throw GatewayException.serviceUnavailable("pii_detector_unavailable",
+                    "Name detection is not available right now and this key's policy requires it. Retry shortly.",
+                    NAMES_RETRY_AFTER);
+        }
+        ctx.promptRedacted = lastUserText(ctx.request);
+        if (mode == Policy.PiiMode.BLOCK && ctx.redaction.hasRedactions()) {
+            throw GatewayException.forbidden("pii_blocked",
+                    "Request blocked: it contains personal data (" + ctx.redaction.counts().keySet()
+                            + ") and this key's policy is BLOCK.");
+        }
+        ctx.redaction.counts().forEach((type, n) ->
+                meters.counter("prahari_redactions_total", "type", type.name()).increment(n));
+    }
+
+    /** Redacts every message's text and the tool-call arguments of earlier assistant turns. */
+    private static void redactMessages(GatewayContext ctx) {
         for (JsonNode message : ctx.request.get("messages")) {
             ObjectNode m = (ObjectNode) message;
             JsonNode content = m.get("content");
@@ -259,14 +288,6 @@ public class GatewayService {
             // Earlier assistant turns carry tool-call arguments, which hold user data too.
             forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redact(args)));
         }
-        ctx.promptRedacted = lastUserText(ctx.request);
-        if (mode == Policy.PiiMode.BLOCK && ctx.redaction.hasRedactions()) {
-            throw GatewayException.forbidden("pii_blocked",
-                    "Request blocked: it contains personal data (" + ctx.redaction.counts().keySet()
-                            + ") and this key's policy is BLOCK.");
-        }
-        ctx.redaction.counts().forEach((type, n) ->
-                meters.counter("prahari_redactions_total", "type", type.name()).increment(n));
     }
 
     private void lookupCache(GatewayContext ctx, ClientOptions client) {
@@ -302,7 +323,6 @@ public class GatewayService {
         }
     }
 
-    /** True unless every known PII type was already redacted from the request. */
     /** Stored prompt and response text is capped so one large request cannot fill the database. */
     static final int MAX_STORED_CHARS = 8_000;
     static final String TRUNCATION_MARKER = "\n[truncated]";
@@ -319,12 +339,15 @@ public class GatewayService {
         return text.substring(0, end) + TRUNCATION_MARKER;
     }
 
-    /** Replaces every detectable PII value with a non-restorable {@code [TYPE]} mask before storage. */
+    /**
+     * Replaces every rule-based PII value with a non-restorable {@code [TYPE]} mask before storage.
+     * Names are not scrubbed here: the name model is opt-in and too slow to run on every stored text.
+     */
     static String maskForStorage(String text) {
         if (text == null) {
             return null;
         }
-        List<PiiDetector.Match> matches = PiiDetector.detect(text, EnumSet.allOf(PiiType.class));
+        List<PiiDetector.Match> matches = PiiDetector.detect(text, PiiType.RULE_BASED);
         if (matches.isEmpty()) {
             return text;
         }
@@ -337,12 +360,17 @@ public class GatewayService {
         return out.append(text, cursor, text.length()).toString();
     }
 
+    /**
+     * True when the redacted request may still hold rule-based PII: ALLOW mode, or a policy that
+     * skips some rule-based type. Names are not counted, as before name detection existed: they
+     * are masked only by policies that turn {@link PiiType#PERSON} on.
+     */
     private static boolean mayHoldRawPii(GatewayContext ctx, Policy policy) {
-        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(EnumSet.allOf(PiiType.class));
+        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(PiiType.RULE_BASED);
     }
 
     private static boolean containsDetectablePii(ObjectNode request) {
-        RedactionSession probe = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession probe = new RedactionSession(PiiType.RULE_BASED);
         for (JsonNode message : request.get("messages")) {
             probe.redact(CacheKeysAccess.content(message));
             forEachToolArguments(message, (fn, args) -> probe.redact(args));

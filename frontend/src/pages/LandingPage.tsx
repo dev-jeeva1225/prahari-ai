@@ -251,7 +251,7 @@ export function LandingPage() {
           </Bento>
           <Bento icon={ScanSearch} title="Indian PII with checksums" i={1}>
             Aadhaar is validated with Verhoeff and cards with Luhn, so random numbers are not flagged. Values are restored even
-            mid-stream.
+            mid-stream. Person names are opt-in, found by a small local model.
           </Bento>
           <Bento icon={Wallet} title="Budgets that cannot overspend" i={2}>
             Cost is reserved before each call and settled after, with one atomic SQL update, like a card authorization hold.

@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
-import { AuditEventSchema, DemoModelSchema, PiiTypes, PolicySchema, type Policy } from '@/lib/schemas'
+import { AuditEventSchema, DemoModelSchema, PiiStatusSchema, PiiTypes, PolicySchema, RuleBasedPiiTypes, type PiiStatus, type Policy } from '@/lib/schemas'
 
 type PolicyInput = Omit<Policy, 'id' | 'tenantId'>
 type PiiMode = Policy['piiMode']
@@ -33,6 +33,29 @@ const piiLabels: Record<PiiType, string> = {
   ACCOUNT: 'Bank account',
   ADDRESS: 'Postal address',
   CUSTOM: 'Deny-list terms',
+  PERSON: 'Person names',
+}
+
+/** Why PERSON can or cannot be chosen, by the server's name-model status. */
+const namesHint: Record<PiiStatus['names'], string> = {
+  OFF: 'Person names are off on this server. The operator turns them on with PRAHARI_PII_NAMES_ENABLED=true.',
+  LOADING: 'The name model is still loading. Until it is ready, requests that need names get a 503.',
+  READY: 'Names are found by a small AI model on this server. On a small server it adds about 0.4 s to each new message.',
+  FAILED: 'The name model failed to load on this server. Check the server log.',
+}
+
+/** "All", "All except names" or the chosen types, for a policy card. */
+function piiSummary(types: readonly PiiType[]): ReactNode {
+  if (types.length === PiiTypes.length) return 'All'
+  if (types.length === 0) return 'None'
+  if (!types.includes('PERSON') && RuleBasedPiiTypes.every((t) => types.includes(t))) return 'All except names'
+  return (
+    <span className="flex flex-wrap gap-1">
+      {types.map((t) => (
+        <Badge key={t} tone="violet">{piiLabels[t]}</Badge>
+      ))}
+    </span>
+  )
 }
 
 /** One term per line or comma; blanks and repeats dropped. */
@@ -43,7 +66,7 @@ function parseTerms(text: string): string[] {
 const defaults: PolicyInput = {
   name: '',
   piiMode: 'REDACT',
-  piiTypes: [...PiiTypes],
+  piiTypes: [...RuleBasedPiiTypes],
   cacheEnabled: true,
   semanticCacheEnabled: true,
   similarityThreshold: 0.9,
@@ -135,19 +158,7 @@ export function PoliciesPage() {
                   )}
                 </div>
                 <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-zinc-100 pt-4 text-sm sm:grid-cols-3 dark:border-zinc-800">
-                  <Fact label="PII types">
-                    {p.piiTypes.length === PiiTypes.length ? (
-                      'All'
-                    ) : p.piiTypes.length === 0 ? (
-                      'None'
-                    ) : (
-                      <span className="flex flex-wrap gap-1">
-                        {p.piiTypes.map((t) => (
-                          <Badge key={t} tone="violet">{piiLabels[t]}</Badge>
-                        ))}
-                      </span>
-                    )}
-                  </Fact>
+                  <Fact label="PII types">{piiSummary(p.piiTypes)}</Fact>
                   <Fact label="Cache">{p.cacheEnabled ? (p.semanticCacheEnabled ? 'Exact + semantic' : 'Exact only') : 'Off'}</Fact>
                   <Fact label="Similarity threshold">{p.similarityThreshold.toFixed(2)}</Fact>
                   <Fact label="Cache TTL">{formatTtl(p.cacheTtlSeconds)}</Fact>
@@ -244,6 +255,12 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
   const [form, setForm] = useState<PolicyInput>(initial)
   const [termsText, setTermsText] = useState(initial.customTerms.join('\n'))
   const models = useQuery({ queryKey: ['demo-models'], queryFn: () => api.get('/api/v1/demo/models', z.array(DemoModelSchema)) })
+  const piiStatus = useQuery({ queryKey: ['pii-status'], queryFn: () => api.get('/api/v1/pii/status', PiiStatusSchema) })
+  const namesStatus = piiStatus.data?.names
+  // A policy that already has PERSON can always drop it; adding it needs a model that is (or will be) ready.
+  const namesSelectable = namesStatus === 'READY' || namesStatus === 'LOADING'
+  // The server refuses PERSON when its model is off or broken; say so before the user saves.
+  const namesBlocked = form.piiTypes.includes('PERSON') && namesStatus !== undefined && !namesSelectable
   const set = <K extends keyof PolicyInput>(key: K, value: PolicyInput[K]) => setForm((f) => ({ ...f, [key]: value }))
 
   const save = useMutation({
@@ -257,7 +274,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
   })
 
   const termsValid = form.customTerms.length <= 100 && form.customTerms.every((t) => t.length >= 2 && t.length <= 64)
-  const valid = form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60 && termsValid
+  const valid = form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60 && termsValid && !namesBlocked
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -309,27 +326,40 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
             ))}
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
-            {PiiTypes.map((t) => (
-              <label
-                key={t}
-                className={cn(
-                  'flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
-                  form.piiTypes.includes(t)
-                    ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200'
-                    : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600',
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={form.piiTypes.includes(t)}
-                  onChange={(e) => set('piiTypes', e.target.checked ? [...form.piiTypes, t] : form.piiTypes.filter((x) => x !== t))}
-                />
-                {form.piiTypes.includes(t) && <CheckCircle2 className="size-3.5" aria-hidden />}
-                {piiLabels[t]}
-              </label>
-            ))}
+            {PiiTypes.map((t) => {
+              const checked = form.piiTypes.includes(t)
+              const disabled = t === 'PERSON' && !checked && !namesSelectable
+              return (
+                <label
+                  key={t}
+                  className={cn(
+                    'flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500',
+                    disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                    checked
+                      ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/40 dark:bg-violet-500/10 dark:text-violet-200'
+                      : 'border-zinc-200 text-zinc-500 hover:border-zinc-300 dark:border-zinc-700 dark:hover:border-zinc-600',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={checked}
+                    disabled={disabled}
+                    aria-describedby={t === 'PERSON' && namesStatus ? 'policy-names-hint' : undefined}
+                    onChange={(e) => set('piiTypes', e.target.checked ? [...form.piiTypes, t] : form.piiTypes.filter((x) => x !== t))}
+                  />
+                  {checked && <CheckCircle2 className="size-3.5" aria-hidden />}
+                  {piiLabels[t]}
+                </label>
+              )
+            })}
           </div>
+          {namesStatus && (
+            <p id="policy-names-hint" className={cn('text-xs', namesBlocked || namesStatus === 'FAILED' ? 'text-amber-700 dark:text-amber-400' : 'text-zinc-500')}>
+              {namesHint[namesStatus]}
+              {namesBlocked && ' Remove Person names to save this policy.'}
+            </p>
+          )}
           {form.piiTypes.includes('CUSTOM') && (
             <div className="space-y-1.5 pt-2">
               <Label

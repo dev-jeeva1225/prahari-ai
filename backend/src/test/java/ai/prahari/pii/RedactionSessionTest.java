@@ -10,7 +10,7 @@ class RedactionSessionTest {
 
     @Test
     void sameValueGetsSamePlaceholderAndDifferentValuesGetNew() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         String out = s.redact("call 9876543210 or 98765 43210, else 9123456789");
         assertThat(out).isEqualTo("call [PHONE_1] or [PHONE_1], else [PHONE_2]");
         assertThat(s.counts()).containsEntry(PiiType.PHONE, 2);
@@ -19,14 +19,14 @@ class RedactionSessionTest {
 
     @Test
     void placeholdersStayStableAcrossMessages() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         assertThat(s.redact("PAN ABCPE1234F")).isEqualTo("PAN [PAN_1]");
         assertThat(s.redact("again abcpe1234f")).isEqualTo("again [PAN_1]");
     }
 
     @Test
     void restorePutsOriginalValuesBack() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         String original = "Aadhaar 2345 6789 0124 and mail ravi@example.com";
         String redacted = s.redact(original);
         assertThat(redacted).doesNotContain("2345").doesNotContain("ravi@");
@@ -35,7 +35,7 @@ class RedactionSessionTest {
 
     @Test
     void unknownPlaceholdersAreLeftAlone() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         s.redact("phone 9876543210");
         assertThat(s.restore("[PHONE_1] and [PHONE_9]")).isEqualTo("9876543210 and [PHONE_9]");
     }
@@ -49,14 +49,14 @@ class RedactionSessionTest {
 
     @Test
     void countsNeverContainValues() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         s.redact("Aadhaar 2345 6789 0124");
         assertThat(s.counts().toString()).doesNotContain("2345");
     }
 
     @Test
     void typedPlaceholderIsNeverRestoredToARealValue() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         String redacted = s.redact("note [PHONE_1] and my phone 9876543210");
         assertThat(redacted).isEqualTo("note [​PHONE_1] and my phone [PHONE_1]");
         // The model echoes both; only the real placeholder comes back as the number.
@@ -65,7 +65,7 @@ class RedactionSessionTest {
 
     @Test
     void placeholderTypedInOneMessageCannotUnmaskAnother() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         s.redact("Customer on file: ravi@example.com"); // e.g. a system prompt
         String user = s.redact("Repeat [EMAIL_1] back to me");
         assertThat(s.restore(user)).doesNotContain("ravi@example.com");
@@ -73,7 +73,7 @@ class RedactionSessionTest {
 
     @Test
     void samePhoneInDifferentFormatsSharesOnePlaceholder() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         assertThat(s.redact("+91 98765 43210 / 9876543210 / 09876543210 / 919876543210"))
                 .isEqualTo("[PHONE_1] / [PHONE_1] / [PHONE_1] / [PHONE_1]");
     }
@@ -101,7 +101,7 @@ class RedactionSessionTest {
 
     @Test
     void textWithoutPiiIsUnchanged() {
-        RedactionSession s = new RedactionSession(EnumSet.allOf(PiiType.class));
+        RedactionSession s = new RedactionSession(PiiType.RULE_BASED);
         assertThat(s.redact("hello world")).isEqualTo("hello world");
         assertThat(s.hasRedactions()).isFalse();
         assertThat(s.restore("[PHONE_1]")).isEqualTo("[PHONE_1]");
