@@ -70,7 +70,7 @@ client = OpenAI(
 )
 
 reply = client.chat.completions.create(
-    model="prahari/fast",
+    model="prahari/smart",
     messages=[{"role": "user", "content": "How do I reset my password?"}],
 )
 ```

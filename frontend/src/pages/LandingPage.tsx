@@ -64,7 +64,7 @@ client = OpenAI(
 )
 
 reply = client.chat.completions.create(
-    model="prahari/fast",
+    model="prahari/smart",
     messages=[{"role": "user", "content": "How do I reset my UPI PIN?"}],
 )`,
   },
@@ -79,7 +79,7 @@ const client = new OpenAI({
 });
 
 const reply = await client.chat.completions.create({
-  model: "prahari/fast",
+  model: "prahari/smart",
   messages: [{ role: "user", content: "How do I reset my UPI PIN?" }],
 });`,
   },
@@ -89,7 +89,7 @@ const reply = await client.chat.completions.create({
     code: `curl https://<your-prahari-host>/v1/chat/completions \\
   -H "Authorization: Bearer $PRAHARI_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "prahari/fast",
+  -d '{"model": "prahari/smart",
        "messages": [{"role": "user", "content": "How do I reset my UPI PIN?"}]}'`,
   },
 ]
