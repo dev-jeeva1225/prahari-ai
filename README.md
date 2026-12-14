@@ -265,7 +265,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_ASK_MODEL` | `prahari/smart` | Model alias for written answers. Without a real provider behind it, Ask Prahari only searches |
 | `PRAHARI_ASK_ANSWERS_PER_DAY` | `200` | Written answers per day for all visitors together (rolling); searches are not counted |
 
-Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Gemini, then Groq, then `simulated-primary`. A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
+Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Groq, then Gemini, then `simulated-primary` (Groq first because it answered in about 1 s on the free tiers, Gemini in 11 to 47 s; ADR-0007). A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
 
 ## Project structure
 

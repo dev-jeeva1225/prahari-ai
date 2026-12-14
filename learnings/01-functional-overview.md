@@ -100,7 +100,7 @@ If your feature depends on one provider, it goes down with it.
 **What Prahari does:**
 
 - A **model alias** such as `prahari/smart` maps to an ordered list of providers
-  (Gemini, then Groq, then `simulated-primary` when no real provider is configured, in `application.yml`).
+  (Groq, then Gemini, then `simulated-primary` when no real provider is configured, in `application.yml`).
 - If the first provider fails with a retryable error (timeout, 408, 429, 5xx, connection failure,
   or 401/402/403/404, which mean Prahari's own provider key or model name is wrong),
   Prahari tries the next one. The app sees one successful answer.

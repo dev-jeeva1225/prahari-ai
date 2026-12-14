@@ -129,11 +129,13 @@ prahari:
     # Real providers first when configured; providers without a key are dropped from the chain at
     # startup, so locally and in the public demo this alias falls through to the simulated provider.
     # Model ids change often: check them in each provider's console and override via env.
+    # Groq first: on the free tiers it answered in about 1 s, while Gemini took 11 to 47 s and often
+    # failed with a 503 after 7 to 10 s (measured on the deployed demo, Dec 2026; see ADR-0007).
     "[prahari/smart]":
-      - provider: gemini
-        model: ${GEMINI_MODEL:gemini-flash-latest}
       - provider: groq
         model: ${GROQ_MODEL:openai/gpt-oss-20b}
+      - provider: gemini
+        model: ${GEMINI_MODEL:gemini-flash-latest}
       - provider: simulated-primary
         model: sim-primary
   demo:

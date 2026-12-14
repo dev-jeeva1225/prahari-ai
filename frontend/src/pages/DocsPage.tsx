@@ -93,7 +93,7 @@ const errors: [string, string, string][] = [
 ]
 
 const aliases: [string, string][] = [
-  ['prahari/smart', 'Real models: Gemini, then Groq if Gemini fails. Use this in your app.'],
+  ['prahari/smart', 'Real models: Groq, then Gemini if Groq fails. Use this in your app.'],
   ['prahari/fast', 'Simulated providers only, for the live demo: free and predictable, never a real model.'],
 ]
 

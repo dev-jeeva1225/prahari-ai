@@ -1567,8 +1567,8 @@ prahari:
       - { provider: simulated-primary, model: sim-primary }
       - { provider: simulated-fallback, model: sim-fallback }
     "[prahari/smart]":
-      - { provider: gemini, model: ${GEMINI_MODEL:gemini-flash-latest} }
       - { provider: groq,   model: ${GROQ_MODEL:openai/gpt-oss-20b} }
+      - { provider: gemini, model: ${GEMINI_MODEL:gemini-flash-latest} }
       - { provider: simulated-primary, model: sim-primary }
 ```
 
