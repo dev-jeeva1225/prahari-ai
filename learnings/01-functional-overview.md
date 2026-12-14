@@ -128,7 +128,7 @@ client = OpenAI(
     api_key="pk_live_...",                      # a Prahari key
 )
 reply = client.chat.completions.create(
-    model="prahari/fast",
+    model="prahari/smart",
     messages=[{"role": "user", "content": "How do I reset my password?"}],
 )
 ```

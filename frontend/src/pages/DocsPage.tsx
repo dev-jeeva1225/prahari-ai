@@ -13,7 +13,7 @@ function snippets(base: string): Record<Lang, string> {
   -H "Authorization: Bearer $PRAHARI_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "prahari/fast",
+    "model": "prahari/smart",
     "messages": [{"role": "user", "content": "How do I reset my password?"}]
   }' -i`,
     python: `from openai import OpenAI
@@ -21,14 +21,14 @@ function snippets(base: string): Record<Lang, string> {
 client = OpenAI(base_url="${base}", api_key="pk_live_...")
 
 response = client.chat.completions.create(
-    model="prahari/fast",
+    model="prahari/smart",
     messages=[{"role": "user", "content": "How do I reset my password?"}],
 )
 print(response.choices[0].message.content)
 
 # Streaming works the same way
 for chunk in client.chat.completions.create(
-    model="prahari/fast", stream=True,
+    model="prahari/smart", stream=True,
     messages=[{"role": "user", "content": "Explain UPI in one line"}],
 ):
     print(chunk.choices[0].delta.content or "", end="") if chunk.choices else None`,
@@ -38,7 +38,7 @@ const client = new OpenAI({ baseURL: "${base}", apiKey: process.env.PRAHARI_API_
 
 const { data, response } = await client.chat.completions
   .create({
-    model: "prahari/fast",
+    model: "prahari/smart",
     messages: [{ role: "user", content: "How do I reset my password?" }],
   })
   .withResponse();
@@ -49,7 +49,7 @@ console.log("cache:", response.headers.get("x-prahari-cache"));`,
 import java.net.http.*;
 
 var body = """
-    {"model": "prahari/fast",
+    {"model": "prahari/smart",
      "messages": [{"role": "user", "content": "How do I reset my password?"}]}
     """;
 var request = HttpRequest.newBuilder(URI.create("${base}/chat/completions"))
@@ -93,8 +93,8 @@ const errors: [string, string, string][] = [
 ]
 
 const aliases: [string, string][] = [
-  ['prahari/fast', 'Low-latency chain: primary provider, then fallback.'],
-  ['prahari/smart', 'Higher-quality chain with the same fallback behaviour.'],
+  ['prahari/smart', 'Real models: Gemini, then Groq if Gemini fails. Use this in your app.'],
+  ['prahari/fast', 'Simulated providers only, for the live demo: free and predictable, never a real model.'],
 ]
 
 const toc = [
