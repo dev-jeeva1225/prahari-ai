@@ -63,6 +63,11 @@ PRAHARI_ADMIN_PASSWORD=Admin-Pass-2026
 ./scripts/fetch-embedding-model.sh
 ```
 
+Optional, only to try person-name masking: run `./scripts/fetch-name-model.sh` (about 66 MB,
+three checksums) and add `PRAHARI_PII_NAMES_ENABLED=true` to `.env`. A few seconds after
+start-up the backend logs `Name detection: distilbert-NER ready`, and the Policies page lets
+you tick **Person names**.
+
 **A5. Install the frontend packages** (once, and again after `package.json` changes):
 
 ```bash

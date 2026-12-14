@@ -110,12 +110,18 @@ or the wait time. Bucket keys used in the code:
 
 | Class | Responsibility |
 |---|---|
-| `PiiType` | Enum `EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`. Order breaks ties between same-length overlapping matches. Names have at most seven letters (the streaming hold-back depends on it). |
-| `PiiDetector` | `detect(text, enabled[, customTerms])` → non-overlapping `Match(type, start, end, value)` list. Runs every `Detector` in `BUILT_IN` whose type is enabled, plus a `CustomTermsDetector` for the policy's terms, then resolves overlaps. Ten regex rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN; one labelled bank account rule) and `AddressDetector`. A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
+| `PiiType` | Enum `EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, PERSON`. Order breaks ties between same-length overlapping matches. Names have at most seven letters (the streaming hold-back depends on it). `RULE_BASED` = every type except `PERSON`: the types that need no model, used to decide whether a policy is full and what stored text is scrubbed of. |
+| `PiiDetector` | `detect(text, enabled[, customTerms[, names]])` → non-overlapping `Match(type, start, end, value)` list. Runs every `Detector` in `BUILT_IN` whose type is enabled, plus a `CustomTermsDetector` for the policy's terms, then resolves overlaps; when `PERSON` is enabled, `NameDetector`'s names are added last, keeping only the parts outside every rule match. Ten regex rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN; one labelled bank account rule) and `AddressDetector`. A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
 | `Detector` | Package-private interface: `type()` and `find(folded, original, out)`. Adding a type = a `PiiType` value, a detector and a registry entry. |
 | `RegexDetector` | Record `(type, pattern, validator, group)`: a pattern for the shape plus a validator such as a checksum. |
 | `AddressDetector` | Finds addresses that end in a 6-digit PIN code by walking back over short segments to the earliest address word or numbered unit (algorithm in §4.1). |
 | `CustomTermsDetector` | Whole-word, case-insensitive match of a policy's deny-list, longest first, terms quoted; compiled patterns cached per term list (Caffeine, 256 lists). |
+| `NameFinder` | Interface: `status()` (`OFF`, `LOADING`, `READY`, `FAILED`) and `find(text)` → `Span(start, end)` list. `NameFinder.OFF` always throws. ADR-0015. |
+| `NameDetector` | Record wrapping a `NameFinder`; reports its spans as `PERSON` matches. Reads the folded text, reports the original value. |
+| `OnnxNameModel` | distilbert-NER int8 on ONNX Runtime. `open(dir)` loads `model_int8.onnx`, `tokenizer.json` and `config.json` (person classes read from `id2label`). `find` truecases all-lowercase text, cuts it into pieces of ≤ 1,000 characters at whitespace (`NameSpans.chunks`), splits any piece over 512 tokens again, labels each word by its first sub-token, converts code-point offsets to UTF-16 (`codePointToUtf16`). Inference on a `NativeCallPool` (1 thread, 64 queued, 10 s per piece); 20 s deadline per `find`. |
+| `NameSpans` | Plain-Java helpers, unit-tested without a model: `truecase`, `chunks`, and `spans`, which joins name words separated by spaces, tabs or dots (not line breaks) and trims honorifics, greetings, Hinglish particles, punctuation, `'s` and a final full stop (unless it ends an initial). Tuned on the dev set only. |
+| `LoadingNameFinder` | The server's finder. `load(opener)` opens the model, runs one warm-up call, then `READY`, or `FAILED` on any exception or error (closing what it opened). `find` throws `NameDetectionUnavailableException` until ready and turns any failure into one (fail closed); caches results by SHA-256 of the text (Caffeine, 4,096 entries, 30 min), running the model outside the cache's lock so a virtual thread never pins its carrier. |
+| `NameDetectionUnavailableException` | Carries the finder's status; the gateway maps it to `503 pii_detector_unavailable`. |
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
 | `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
@@ -136,7 +142,7 @@ or the wait time. Bucket keys used in the code:
 | Class | Responsibility |
 |---|---|
 | `EmbeddingProvider` | Interface: `DIMENSIONS = 384`, `name()`, `embed(text)`, `truncates(text)` (default false). |
-| `LocalOnnxEmbeddingProvider` | all-MiniLM-L6-v2 on ONNX Runtime directly. `name()` = `local-minilm`. Loads `model.onnx` and `tokenizer.json` from `PRAHARI_EMBEDDING_MODEL_DIR` (fails if missing, so `EmbeddingConfig` falls back to hashing). Session created from the file path with one intra-op thread, no CPU arena and no memory-pattern cache; mean pooling over the attention mask in plain Java (`meanPool`). Runs inference on a pool of 1–2 **platform** threads with a bounded queue of 256 (`AbortPolicy`: fail fast when full) and a 10 s timeout, because native calls would pin virtual threads. `truncates` counts tokens with an untruncated tokenizer (`MAX_TOKENS = 128`). Output is normalised to unit length. |
+| `LocalOnnxEmbeddingProvider` | all-MiniLM-L6-v2 on ONNX Runtime directly. `name()` = `local-minilm`. Loads `model.onnx` and `tokenizer.json` from `PRAHARI_EMBEDDING_MODEL_DIR` (fails if missing, so `EmbeddingConfig` falls back to hashing). Session created from the file path with one intra-op thread, no CPU arena and no memory-pattern cache; mean pooling over the attention mask in plain Java (`meanPool`). Runs inference on a `NativeCallPool` of 1–2 **platform** threads with a bounded queue of 256 (fail fast when full) and a 10 s timeout, because native calls would pin virtual threads. `truncates` counts tokens with an untruncated tokenizer (`MAX_TOKENS = 128`). Output is normalised to unit length. |
 | `HashingEmbeddingProvider` | Lexical fallback and test embedder: CRC32 feature hashing of words and word pairs into 384 buckets, then normalised. `name()` = `hashing`. |
 | `EmbeddingConfig` | Picks `local` (with a warm-up call) or falls back to `hashing` if loading fails. |
 
@@ -185,7 +191,7 @@ or the wait time. Bucket keys used in the code:
 | `auth/AuthController` | `login` (per-IP and per-account limits, constant-time BCrypt check with a dummy hash for unknown emails, `$2` prefix check so the viewer's `!disabled` hash can never match), `demo` (viewer session, no password), `logout` (revokes all sessions except for the shared demo viewer), `me`, `csrf`. |
 | `auth/AdminPrincipal` | `(userId, tenantId, email, role)`; `canWrite()` = role ≠ VIEWER. |
 | `KeysController` | List, create, rotate, revoke, set budget, assign policy (section 6). |
-| `PoliciesController` | List, create, update policies (update clears cached principals); purge cache; list audit events (latest 100). |
+| `PoliciesController` | List, create, update policies (update clears cached principals); refuses `PERSON` with 400 while name detection is `OFF` or `FAILED`; `GET /api/v1/pii/status`; purge cache; list audit events (latest 100). |
 | `RequestsController` | Request list with keyset pagination, request detail, summary metrics, time series, live-event stream. |
 | `NetworkCheckController` | `GET /api/v1/network-check` (OWNER or ADMIN). Echoes the caller's own forwarding headers (`X-Forwarded-For`, `CF-Connecting-IP`, ...; each capped at 300 characters), `remoteAddr`, `trustedProxyHops` and the `resolvedClientIp`. Used to pick `PRAHARI_TRUSTED_PROXY_HOPS` after deploying. |
 | `AuditService` | Append-only `audit_events` writes and reads. |
@@ -216,8 +222,10 @@ or the wait time. Bucket keys used in the code:
 
 | Class | Responsibility |
 |---|---|
-| `PrahariProperties` | Typed `prahari.*` configuration (records `Security`, `Cache`, `Embedding`, `ProviderSettings`, `RouteTarget`, `Demo`, `Ask`, `Bootstrap`). |
-| `GatewayException` | `(status, type, code, message, retryAfter)` with factories `invalidRequest`, `unauthorized`, `forbidden`, `rateLimited`, `budgetExhausted`. |
+| `PrahariProperties` | Typed `prahari.*` configuration (records `Security`, `Cache`, `Embedding`, `Pii`/`Names`, `ProviderSettings`, `RouteTarget`, `Demo`, `Ask`, `Bootstrap`). |
+| `GatewayException` | `(status, type, code, message, retryAfter)` with factories `invalidRequest`, `unauthorized`, `forbidden`, `rateLimited`, `budgetExhausted`, `serviceUnavailable`. |
+| `NativeCallPool` | Plain Java. Runs native (ONNX, tokenizer) work on a few platform threads with a bounded queue and a timeout, so virtual threads never pin a carrier; fails fast with `NativeCallException` when busy, timed out or interrupted. Used by both ONNX models. |
+| `NameDetectionConfig` | `NameFinder` bean: `NameFinder.OFF` unless `prahari.pii.names.enabled`, else a `LoadingNameFinder` that a platform thread loads on `ApplicationReadyEvent`. |
 | `Ids` | UUIDv7 (`uuid-creator`), and `newRequestId()` = `req_` + 32 hex characters. |
 | `Json` | Null-safe readers for Jackson nodes. |
 | `ClientIpResolver` | The n-th `X-Forwarded-For` entry from the right (n = `trustedProxyHops()`, default 1, 4 in production: client, Vercel, Cloudflare, Render), validated; else the TCP peer. Spring's forwarded-header support is disabled (`server.forward-headers-strategy: none`) because it trusts the leftmost, client-controlled entry. |
@@ -397,11 +405,14 @@ classDiagram
     PHONE
     ADDRESS
     CUSTOM
+    PERSON
+    +RULE_BASED$ Set
   }
   class PiiDetector {
     -BUILT_IN List~Detector~$
     +detect(text, enabled)$ List~Match~
     +detect(text, enabled, customTerms)$ List~Match~
+    +detect(text, enabled, customTerms, names)$ List~Match~
     ~fold(s)$ String
     ~digitsOnly(s)$ String
   }
@@ -418,6 +429,21 @@ classDiagram
   Detector <|.. RegexDetector
   Detector <|.. AddressDetector
   Detector <|.. CustomTermsDetector
+  class NameFinder {
+    <<interface>>
+    +status() Status
+    +find(text) List~Span~
+  }
+  class NameDetector {
+    <<record>>
+  }
+  class OnnxNameModel
+  class LoadingNameFinder
+  Detector <|.. NameDetector
+  NameDetector --> NameFinder
+  NameFinder <|.. OnnxNameModel
+  NameFinder <|.. LoadingNameFinder
+  LoadingNameFinder o-- OnnxNameModel
   PiiDetector o-- Detector
   class Match {
     <<record>>
@@ -667,6 +693,7 @@ classDiagram
 | ACCOUNT | label (`a/c`, `acct`, `acc`, `account`, `khata`) + optional `no`/`number`/`#` + optional `is`/`:`/`-`, then group 1: 9–18 digits with optional separators | not one repeated digit |
 | ADDRESS | `AddressDetector`, see below | — |
 | CUSTOM | `CustomTermsDetector`: `(?<![\p{L}\p{N}])(?:term1|term2|...)(?![\p{L}\p{N}])`, terms quoted, longest first, case-insensitive | — |
+| PERSON | Not a rule: `NameDetector` asks the opt-in NER model (`OnnxNameModel`, ADR-0015); only when the policy includes `PERSON` | clean-up in `NameSpans` |
 
 A GSTIN is masked whole as `PAN`, because it embeds the holder's PAN. If the GSTIN's check
 character is wrong, the second PAN rule still finds the PAN inside it (digits may touch a PAN,
@@ -1779,6 +1806,9 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `pii/ChecksumsTest` | unit | Verhoeff catches every single-digit change and adjacent swap; Luhn on known test cards |
 | `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not |
 | `pii/PiiCoverageTest` | unit | Labelled account numbers found, unlabelled or invalid ones not, and a labelled account wins over an Aadhaar-shaped number; addresses ending in a PIN code (multi-line too) found, PIN codes in prose not; deny-list terms whole-word, any case, quoted, only when `CUSTOM` is on; new types round-trip through redaction; every type name fits the placeholder bound; many PIN codes stay fast |
+| `pii/NameSpansTest`, `pii/LoadingNameFinderTest`, `pii/NameRedactionTest` | unit (fake model) | Truecasing keeps length; chunks cover the text, cut at whitespace, never split a surrogate pair; name words joined across dots; honorifics, Hinglish particles, `'s` and full stops trimmed, initials kept; fail closed while loading, after a failed load and when one call fails; results cached; `[PERSON_n]` placeholders restore; an email or deny-listed term wins over a name; the model is never called unless `PERSON` is on |
+| `pii/OnnxNameModelTest` | unit + real model (skipped without `scripts/fetch-name-model.sh`) | Person labels read from `config.json`; code-point to UTF-16 mapping; with the model: a name found and ordinary words not, an emoji before a name, all-lowercase chat, a name past the 512-token window, a piece over 512 tokens split |
+| `common/NativeCallPoolTest` | unit | Runs on a platform thread; runtime exceptions pass through, checked ones are wrapped; timeout; fails fast when thread and queue are full |
 | `pii/RedactionSessionTest` | unit | Stable numbering across messages; restore; unknown placeholders untouched; regex-special values; counts never contain values; typed placeholders never restored; phone formats share a placeholder; indexes above 4 digits |
 | `pii/StreamingRestorerPropertiesTest` | property (jqwik) | Any chunking gives identical output; split placeholder held then restored; a `[` that cannot become a placeholder is not held |
 | `cache/CacheKeysTest` | unit | Whitespace, system prompt, output params, alias, content parts, indentation, images, names and tool calls, missing temperature, eligibility reasons |
@@ -1793,12 +1823,12 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `tenancy/MaskEmailTest` | unit | Logged admin email keeps the first letter and the domain |
 | `observability/LiveEventsTest` | unit | Stalled subscriber does not block; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
 | `arch/ArchitectureTest` | ArchUnit | Rules in section 1 |
-| `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked; a bank account, an address and a deny-listed term never reach the provider either |
+| `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked; a bank account, an address and a deny-listed term never reach the provider either; a policy with `PERSON` while name detection is off gets `503 pii_detector_unavailable` and the provider receives nothing |
 | `integration/GatewayIntegrationTest` | Testcontainers | Exact hit; `no-store`; PII restored but never stored; streaming restore and `[DONE]`; streamed answer cached and replayed; 401 before body; revoked key; OpenAI-shape 4xx; 429 + Retry-After; budget exhausted; actual-cost charge; BLOCK; client can only tighten PII mode; `/v1/models` |
 | `integration/GatewayHardeningIntegrationTest` | Testcontainers | 413 without buffering; `n` > 1 names the param; tool-call args restored and redacted in history; streamed tool args restored before finish; disconnects logged 499 and settled; cache failure falls through; ALLOW never writes raw PII to cache; partial-PII policy |
 | `integration/ConcurrencyIntegrationTest` | Testcontainers | Parallel reservations never overspend; settle/release; parallel rate limit admits only capacity |
 | `integration/BudgetHardeningIntegrationTest` | Testcontainers | Settle after sweep still records spend; sweeper spares live holds; remove/re-add limit keeps spend; real models priced, unpriced never free |
-| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only |
+| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only; `PERSON` refused while name detection is off, and `/api/v1/pii/status` says `OFF` |
 | `integration/LiveEventsIntegrationTest` | Testcontainers | Dashboards get content-free summaries; extra streams get 429 |
 | `integration/MaintenanceJobsIntegrationTest` | Testcontainers | Purges audit events past their retention |
 | `integration/RequestLogWriterIntegrationTest` | Testcontainers | Bad row does not drop the batch; NUL stripped; stop writes everything accepted; stops after the web server |

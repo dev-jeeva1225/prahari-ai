@@ -1,6 +1,6 @@
 # Prahari AI
 
-OpenAI-compatible LLM gateway: PII redaction (Indian IDs, bank accounts, addresses, per-policy deny-lists), exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard, and Ask Prahari (a docs assistant that calls its model through the gateway). Portfolio project of Jeevan Allu, built to run at zero cost.
+OpenAI-compatible LLM gateway: PII redaction (Indian IDs, bank accounts, addresses, per-policy deny-lists, opt-in person names), exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard, and Ask Prahari (a docs assistant that calls its model through the gateway). Portfolio project of Jeevan Allu, built to run at zero cost.
 
 New to the repo? Read `learnings/README.md` first: the functional overview, prerequisites, HLD and LLD written for newcomers. `docs/ARCHITECTURE.md` is the precise reference.
 
@@ -11,7 +11,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 - **PR descriptions:** never add a "Generated with Claude Code" line. Commits keep the `Co-Authored-By` trailer.
 - **Secrets:** never read, print or commit `.env`, `.env.local` or API keys. The user types keys into `.env` / Render / Vercel. Never ask for a key in chat.
 - **Data:** synthetic data only. Valid-looking Aadhaar numbers must be generated with `Checksums.verhoeffCheckDigit`; never use real personal data.
-- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`, PII detectors against `evals/pii/holdout.jsonl`, or Ask Prahari's search, prompt or threshold against `evals/ask/holdout.jsonl`; new adversarial cases go into the dev sets only.
+- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`, PII detectors against `evals/pii/holdout.jsonl` or `evals/pii/names/holdout.jsonl`, or Ask Prahari's search, prompt or threshold against `evals/ask/holdout.jsonl`; new adversarial cases go into the dev sets only.
 - Keep CodeQL job names `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`: branch protection requires them.
 
 ## Status (Dec 2026)
@@ -35,7 +35,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 | `loadtest/` | k6 script and laptop results |
 | `deploy/` | docker-compose, Render blueprint, nginx, Prometheus/Grafana |
 
-Backend packages (`backend/src/main/java/ai/prahari/`): `gateway` (pipeline), `provider` (adapters, routing, circuit breakers), `cache` (keys, fingerprint, ContentGuard, pgvector lookup), `pii` (detector registry: regex, address and deny-list detectors; redaction session, streaming restorer), `embedding` (ONNX MiniLM on a platform-thread pool), `budget`, `ratelimit`, `tenancy` (keys, policies, bootstrap), `admin` (dashboard API, auth), `observability` (request log writer, live events, maintenance jobs), `demo`, `ask` (Ask Prahari: Lucene BM25 + MiniLM hybrid docs search, cited answers through the gateway as the `docs-bot` key), `common` (properties, errors, `ClientIpResolver`, `SecretsCheck`).
+Backend packages (`backend/src/main/java/ai/prahari/`): `gateway` (pipeline), `provider` (adapters, routing, circuit breakers), `cache` (keys, fingerprint, ContentGuard, pgvector lookup), `pii` (detector registry: regex, address, deny-list and opt-in name detectors; distilbert-NER model behind `LoadingNameFinder`, fail closed with 503; redaction session, streaming restorer), `embedding` (ONNX MiniLM on a platform-thread pool), `budget`, `ratelimit`, `tenancy` (keys, policies, bootstrap), `admin` (dashboard API, auth), `observability` (request log writer, live events, maintenance jobs), `demo`, `ask` (Ask Prahari: Lucene BM25 + MiniLM hybrid docs search, cited answers through the gateway as the `docs-bot` key), `common` (properties, errors, `ClientIpResolver`, `SecretsCheck`, `NativeCallPool` for ONNX calls, `NameDetectionConfig`).
 
 Request pipeline lives in `backend/src/main/java/ai/prahari/gateway/GatewayService.java`. Order matters: auth → validate → rate limit → PII redact → cache → budget reserve → route/fallback → settle → cache store (redacted) → restore → async log.
 
@@ -44,7 +44,7 @@ Request pipeline lives in `backend/src/main/java/ai/prahari/gateway/GatewayServi
 ```bash
 # database
 docker compose -f deploy/docker-compose.yml up -d postgres
-# backend (needs scripts/fetch-embedding-model.sh once)
+# backend (needs scripts/fetch-embedding-model.sh once; scripts/fetch-name-model.sh for names and OnnxNameModelTest)
 cd backend && set -a && source ../.env && set +a && ./mvnw spring-boot:run
 cd backend && ./mvnw -B verify                    # all tests + JaCoCo (Docker must run: Testcontainers)
 cd backend && ./mvnw -B -Dtest='GatewayIntegrationTest' test
@@ -57,7 +57,7 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 284 backend (+3 eval suites, skipped unless `PRAHARI_EVALS=true`), 51 frontend, 34 chatbot. Coverage 91.8% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall; it moves ~0.1–0.2 between runs.
+Current test baseline: 328 backend (+4 eval suites, skipped unless `PRAHARI_EVALS=true`), 54 frontend, 34 chatbot. Coverage 92.1% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 
