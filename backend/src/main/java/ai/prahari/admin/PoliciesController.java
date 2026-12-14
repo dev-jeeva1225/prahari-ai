@@ -50,11 +50,13 @@ public class PoliciesController {
             @NotNull @Size(max = 50) Set<@NotBlank @Size(max = 100) String> allowedModels,
             @Min(1) @Max(100_000) int rpmLimit,
             @Min(100) @Max(100_000_000) int tpmLimit,
-            boolean storeContent) {
+            boolean storeContent,
+            @Size(max = 100) List<@NotBlank @Size(min = 2, max = 64) String> customTerms) {
 
         Policy toPolicy(UUID id, UUID tenantId) {
             return new Policy(id, tenantId, name, piiMode, piiTypes, cacheEnabled, semanticCacheEnabled,
-                    similarityThreshold, cacheTtlSeconds, allowedModels, rpmLimit, tpmLimit, storeContent);
+                    similarityThreshold, cacheTtlSeconds, allowedModels, rpmLimit, tpmLimit, storeContent,
+                    customTerms == null ? List.of() : customTerms.stream().map(String::strip).distinct().toList());
         }
     }
 

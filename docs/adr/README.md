@@ -14,3 +14,4 @@
 | [0010](0010-single-origin-cookie-auth.md) | Single origin via Vercel rewrites, cookie JWT and SPA CSRF |
 | [0011](0011-simulated-provider.md) | Simulated provider and request-scoped fault injection |
 | [0012](0012-async-batched-request-logging.md) | Asynchronous, batched request logging |
+| [0013](0013-pluggable-pii-detectors.md) | Pluggable PII detectors, bank accounts, addresses and deny-lists |

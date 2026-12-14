@@ -1,0 +1,40 @@
+{"id": 1, "text": "Please credit the refund to my account number 50100234567891.", "expected": [{"type": "ACCOUNT", "value": "50100234567891"}], "kind": "account"}
+{"id": 2, "text": "A/c No. 123456789012 at HDFC Bank, Koramangala branch", "expected": [{"type": "ACCOUNT", "value": "123456789012"}], "kind": "account"}
+{"id": 3, "text": "my savings a/c is 3201 4567 8901", "expected": [{"type": "ACCOUNT", "value": "3201 4567 8901"}], "kind": "account"}
+{"id": 4, "text": "Acct #: 001234567890", "expected": [{"type": "ACCOUNT", "value": "001234567890"}], "kind": "account"}
+{"id": 5, "text": "account no:  918020045678123", "expected": [{"type": "ACCOUNT", "value": "918020045678123"}], "kind": "account"}
+{"id": 6, "text": "Transfer 5000 to account 60234517892 IFSC SBIN0001234", "expected": [{"type": "ACCOUNT", "value": "60234517892"}, {"type": "IFSC", "value": "SBIN0001234"}], "kind": "account"}
+{"id": 7, "text": "A/C 34567812345, name Priya", "expected": [{"type": "ACCOUNT", "value": "34567812345"}], "kind": "account"}
+{"id": 8, "text": "Bank account number - 7781 2300 4512", "expected": [{"type": "ACCOUNT", "value": "7781 2300 4512"}], "kind": "account"}
+{"id": 9, "text": "mera khata number 4022113456 hai", "expected": [{"type": "ACCOUNT", "value": "4022113456"}], "kind": "account"}
+{"id": 10, "text": "The account number is 98765432101", "expected": [{"type": "ACCOUNT", "value": "98765432101"}], "kind": "account"}
+{"id": 11, "text": "acc no 112233445566 please verify", "expected": [{"type": "ACCOUNT", "value": "112233445566"}], "kind": "account"}
+{"id": 12, "text": "Please update a/c 50200012345678 for salary", "expected": [{"type": "ACCOUNT", "value": "50200012345678"}], "kind": "account"}
+{"id": 13, "text": "Your account was created on 12/03/2024", "expected": [], "kind": "negative"}
+{"id": 14, "text": "Account ID ORD-55421 is locked", "expected": [], "kind": "negative"}
+{"id": 15, "text": "My account has 3 cards linked", "expected": [], "kind": "negative"}
+{"id": 16, "text": "Accounting code 4500123456 for Q3", "expected": [], "kind": "negative"}
+{"id": 17, "text": "account 12345 was closed", "expected": [], "kind": "negative"}
+{"id": 18, "text": "Account balance is 450000 rupees", "expected": [], "kind": "negative"}
+{"id": 19, "text": "Deliver to Flat 302, Sai Residency, Madhapur, Hyderabad 500081.", "expected": [{"type": "ADDRESS", "value": "Flat 302, Sai Residency, Madhapur, Hyderabad 500081"}], "kind": "address"}
+{"id": 20, "text": "My address: H.No 8-2-293/82/A, Road No 5, Jubilee Hills, Hyderabad - 500033", "expected": [{"type": "ADDRESS", "value": "H.No 8-2-293/82/A, Road No 5, Jubilee Hills, Hyderabad - 500033"}], "kind": "address"}
+{"id": 21, "text": "Ship it to 14, 2nd Cross, Indiranagar, Bengaluru 560038 please", "expected": [{"type": "ADDRESS", "value": "14, 2nd Cross, Indiranagar, Bengaluru 560038"}], "kind": "address"}
+{"id": 22, "text": "Address: Plot 21, Sector 15, Gurugram, Haryana 122001", "expected": [{"type": "ADDRESS", "value": "Plot 21, Sector 15, Gurugram, Haryana 122001"}], "kind": "address"}
+{"id": 23, "text": "Send the papers to B-404, Green Park Apartments, Andheri East, Mumbai 400069.", "expected": [{"type": "ADDRESS", "value": "B-404, Green Park Apartments, Andheri East, Mumbai 400069"}], "kind": "address"}
+{"id": 24, "text": "House 7, MG Road, Kochi, Kerala - 682016", "expected": [{"type": "ADDRESS", "value": "House 7, MG Road, Kochi, Kerala - 682016"}], "kind": "address"}
+{"id": 25, "text": "Village Rampur, Post Bhadohi, District Sant Ravidas Nagar, UP 221401", "expected": [{"type": "ADDRESS", "value": "Village Rampur, Post Bhadohi, District Sant Ravidas Nagar, UP 221401"}], "kind": "address"}
+{"id": 26, "text": "Door No. 12-3-45, Near Clock Tower, Secunderabad, Telangana 500003", "expected": [{"type": "ADDRESS", "value": "Door No. 12-3-45, Near Clock Tower, Secunderabad, Telangana 500003"}], "kind": "address"}
+{"id": 27, "text": "3rd Floor, Tower B, Cyber Towers, HITEC City, Hyderabad 500081", "expected": [{"type": "ADDRESS", "value": "3rd Floor, Tower B, Cyber Towers, HITEC City, Hyderabad 500081"}], "kind": "address"}
+{"id": 28, "text": "Plot 9 Madhapur Hyderabad 500081", "expected": [{"type": "ADDRESS", "value": "Plot 9 Madhapur Hyderabad 500081"}], "kind": "address"}
+{"id": 29, "text": "Address:\nFlat 5A, Lake View Enclave\nSalt Lake, Kolkata 700091", "expected": [{"type": "ADDRESS", "value": "Flat 5A, Lake View Enclave\nSalt Lake, Kolkata 700091"}], "kind": "address"}
+{"id": 30, "text": "Pls courier to: 22/7, Gandhi Nagar, Vellore 632006", "expected": [{"type": "ADDRESS", "value": "22/7, Gandhi Nagar, Vellore 632006"}], "kind": "address"}
+{"id": 31, "text": "Pin code 560038", "expected": [], "kind": "negative"}
+{"id": 32, "text": "Order 450021 shipped from the warehouse near the main road", "expected": [], "kind": "negative"}
+{"id": 33, "text": "Road tax paid: 560038", "expected": [], "kind": "negative"}
+{"id": 34, "text": "Batch 2, Phase 3 results: 500081 records processed", "expected": [], "kind": "negative"}
+{"id": 35, "text": "Flat rate of 18%, valid till 31/12, code 400069", "expected": [], "kind": "negative"}
+{"id": 36, "text": "We are near the end of Q3, revenue grew to 122001 units", "expected": [], "kind": "negative"}
+{"id": 37, "text": "Refund to a/c 50100234567891, and courier the card to Flat 12, Rose Villa, Banjara Hills, Hyderabad 500034", "expected": [{"type": "ACCOUNT", "value": "50100234567891"}, {"type": "ADDRESS", "value": "Flat 12, Rose Villa, Banjara Hills, Hyderabad 500034"}], "kind": "mixed"}
+{"id": 38, "text": "Call me on 9876543210 or visit 45, Anna Salai, Chennai 600002", "expected": [{"type": "PHONE", "value": "9876543210"}, {"type": "ADDRESS", "value": "45, Anna Salai, Chennai 600002"}], "kind": "mixed"}
+{"id": 39, "text": "Our new office is at Sector 62, Noida 201309", "expected": [{"type": "ADDRESS", "value": "Sector 62, Noida 201309"}], "kind": "address"}
+{"id": 40, "text": "Shop No 4, Laxmi Complex, Station Road, Nashik 422001", "expected": [{"type": "ADDRESS", "value": "Shop No 4, Laxmi Complex, Station Road, Nashik 422001"}], "kind": "address"}

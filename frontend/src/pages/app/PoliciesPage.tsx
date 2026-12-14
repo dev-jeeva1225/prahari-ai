@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { useMe } from '@/auth/useAuth'
 import { Dialog } from '@/components/Dialog'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, CardHeader, EmptyState, ErrorState, Input, Label, PageHeader, Skeleton, Toggle } from '@/components/ui/primitives'
+import { Badge, Card, CardHeader, EmptyState, ErrorState, Input, Label, PageHeader, Skeleton, Textarea, Toggle } from '@/components/ui/primitives'
 import { useToast } from '@/components/ui/use-toast'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -30,6 +30,14 @@ const piiLabels: Record<PiiType, string> = {
   UPI: 'UPI ID',
   IFSC: 'IFSC',
   PHONE: 'Phone',
+  ACCOUNT: 'Bank account',
+  ADDRESS: 'Postal address',
+  CUSTOM: 'Deny-list terms',
+}
+
+/** One term per line or comma; blanks and repeats dropped. */
+function parseTerms(text: string): string[] {
+  return [...new Set(text.split(/[\n,]/).map((t) => t.trim()).filter(Boolean))]
 }
 
 const defaults: PolicyInput = {
@@ -44,6 +52,7 @@ const defaults: PolicyInput = {
   rpmLimit: 60,
   tpmLimit: 100_000,
   storeContent: false,
+  customTerms: [],
 }
 
 export function PoliciesPage() {
@@ -233,6 +242,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
   const qc = useQueryClient()
   const { toast } = useToast()
   const [form, setForm] = useState<PolicyInput>(initial)
+  const [termsText, setTermsText] = useState(initial.customTerms.join('\n'))
   const models = useQuery({ queryKey: ['demo-models'], queryFn: () => api.get('/api/v1/demo/models', z.array(DemoModelSchema)) })
   const set = <K extends keyof PolicyInput>(key: K, value: PolicyInput[K]) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -246,7 +256,8 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
     },
   })
 
-  const valid = form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60
+  const termsValid = form.customTerms.length <= 100 && form.customTerms.every((t) => t.length >= 2 && t.length <= 64)
+  const valid = form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60 && termsValid
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -319,6 +330,28 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
               </label>
             ))}
           </div>
+          {form.piiTypes.includes('CUSTOM') && (
+            <div className="space-y-1.5 pt-2">
+              <Label
+                htmlFor="policy-terms"
+                hint="Words this policy always masks, such as a client or project name. One per line or comma; whole words, any case."
+              >
+                Deny-list terms
+              </Label>
+              <Textarea
+                id="policy-terms"
+                rows={3}
+                value={termsText}
+                onChange={(e) => {
+                  setTermsText(e.target.value)
+                  set('customTerms', parseTerms(e.target.value))
+                }}
+                aria-invalid={!termsValid}
+                placeholder={'Project Orion\nAcme Corp'}
+              />
+              {!termsValid && <p className="text-xs text-rose-600">Each term needs 2 to 64 characters, and a policy can have at most 100.</p>}
+            </div>
+          )}
         </fieldset>
 
         <fieldset className="space-y-3">

@@ -239,7 +239,7 @@ public class GatewayService {
         Policy.PiiMode mode = stricter(policy.piiMode(), client.piiMode());
         ctx.piiMode = mode;
         Set<PiiType> types = mode == Policy.PiiMode.ALLOW ? Set.of() : policy.piiTypes();
-        ctx.redaction = new RedactionSession(types);
+        ctx.redaction = new RedactionSession(types, policy.customTerms());
         if (types.isEmpty()) {
             ctx.promptRedacted = lastUserText(ctx.request);
             return;

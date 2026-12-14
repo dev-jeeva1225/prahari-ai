@@ -114,7 +114,7 @@ export type ApiKey = z.infer<typeof KeySchema>
 
 export const CreatedKeySchema = z.object({ key: KeySchema, plaintext: z.string() })
 
-export const PiiTypes = ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE'] as const
+export const PiiTypes = ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE', 'ACCOUNT', 'ADDRESS', 'CUSTOM'] as const
 
 export const PolicySchema = z.object({
   id: z.string(),
@@ -130,6 +130,8 @@ export const PolicySchema = z.object({
   rpmLimit: z.number(),
   tpmLimit: z.number(),
   storeContent: z.boolean(),
+  /** Terms this policy always masks (type CUSTOM), such as a client or project name. */
+  customTerms: z.array(z.string()).default([]),
 })
 export type Policy = z.infer<typeof PolicySchema>
 

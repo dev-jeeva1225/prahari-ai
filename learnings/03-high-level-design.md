@@ -52,7 +52,7 @@ and non-goals"). Also: detecting names and addresses as PII.
 | FR-3 | Authenticate by API key; each key has a tenant and a policy | `tenancy/ApiKeyService` |
 | FR-4 | Per-key token-bucket limits (requests/min, tokens/min), `429` + `Retry-After` | `ratelimit/RateLimiter` |
 | FR-5 | Per-key daily/monthly INR budgets, `429 insufficient_quota` | `budget/BudgetService` |
-| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email; policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
+| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, and a policy's own deny-list terms; policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
 | FR-7 | Restore masked values in responses, including streams | `pii/RedactionSession`, `pii/StreamingRestorer` |
 | FR-8 | Exact cache | `cache/CacheKeys`, `cache/ResponseCache` |
 | FR-9 | Semantic cache with an entity guard | `cache/EntityFingerprint`, `cache/ContentGuard` |
@@ -769,7 +769,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Semantic cache false-hit rate without the guard, threshold 0.90 | 48.1% (104 wrong answers / 216 must-miss pairs) | `evals/results/cache-eval.md` |
 | Same, with the guard | 0% on 216 negatives; 4.8% (1/21) on the held-out set | same |
 | Hit rate on true paraphrases at 0.90 | 71.4% with guard (74.6% without); 60.0% on the held-out set | same |
-| PII precision / recall | 100% / 100% on 554 synthetic entities across 7 types; 0/110 false detections on look-alikes | `evals/results/pii-eval.md` |
+| PII precision / recall | Dev set: 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes. Held-out set (accounts and addresses): 100% / 96.8%, 0/12 false detections | `evals/results/pii-eval.md` |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | `loadtest/results/local-2026-12-10.md` |
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |

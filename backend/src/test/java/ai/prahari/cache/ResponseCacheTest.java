@@ -33,7 +33,7 @@ class ResponseCacheTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private final UUID tenant = UUID.randomUUID();
     private final Policy policy = new Policy(UUID.randomUUID(), tenant, "p", Policy.PiiMode.REDACT,
-            EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), 60, 1000, true);
+            EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), 60, 1000, true, List.of());
 
     private static CacheKeys.Keys keys(String prompt) {
         return new CacheKeys.Keys("scope", "exact-" + prompt, prompt);

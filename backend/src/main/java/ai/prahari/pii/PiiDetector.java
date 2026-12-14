@@ -5,13 +5,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Predicate;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Finds Indian personal data in free text. Each type is a regular expression for the shape
- * plus, where one exists, a checksum or structural rule that rejects look-alikes.
+ * Finds personal data in free text: Indian identifiers (Aadhaar, PAN, UPI, IFSC, bank accounts),
+ * cards, phones, emails, postal addresses and a policy's own deny-listed terms.
+ *
+ * <p>Each type is one or more {@link Detector}s in {@link #BUILT_IN}. Most are a regular expression
+ * for the shape plus, where one exists, a checksum or structural rule that rejects look-alikes;
+ * addresses use {@link AddressDetector} and deny-lists {@link CustomTermsDetector}. To add a type,
+ * add a {@link PiiType}, a detector and its registry entry; overlap resolution, redaction and
+ * restore need no change.
  *
  * <p>Matching runs on a folded copy of the text with the same length: Unicode decimal digits
  * (Devanagari, fullwidth, ...) become ASCII digits, non-breaking and other fixed-width spaces
@@ -26,78 +30,89 @@ public final class PiiDetector {
         }
     }
 
-    /** {@code group} is the regex group holding the value: 0 for the whole match. */
-    private record Rule(PiiType type, Pattern pattern, Predicate<String> validator, int group) {
-        Rule(PiiType type, Pattern pattern, Predicate<String> validator) {
-            this(type, pattern, validator, 0);
-        }
-    }
-
     /** PAN 4th character: the holder type (P person, C company, H HUF, F firm, ...). */
     private static final Set<Character> PAN_HOLDER_TYPES = Set.of('A', 'B', 'C', 'F', 'G', 'H', 'L', 'J', 'P', 'T');
 
-    private static final List<Rule> RULES = List.of(
-            new Rule(PiiType.EMAIL,
+    /** Built-in detectors. {@link PiiType#CUSTOM} is added per call from the policy's terms. */
+    private static final List<Detector> BUILT_IN = List.of(
+            new RegexDetector(PiiType.EMAIL,
                     Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63})*\\.[A-Za-z]{2,24}\\b"),
                     v -> true),
-            new Rule(PiiType.AADHAAR,
+            // A bank account number is only a run of digits, so it needs a label right before it:
+            // "a/c no. 1234...", "account number is ...", "acct #: ...", "khata number ...".
+            // Indian account numbers have 9 to 18 digits.
+            new RegexDetector(PiiType.ACCOUNT,
+                    Pattern.compile("(?i)(?<![A-Za-z])(?:a/c|a\\.c\\.|acct|acc|account|khata)(?![A-Za-z])"
+                            + "(?:\\s*(?:no|num|number|#)\\.?)?(?:\\s*(?:is|:|-|#|=))?[\\s:.#-]{0,4}"
+                            + "(\\d(?:[ -]?\\d){8,17})(?![ -]?\\d)"),
+                    v -> {
+                        String d = digitsOnly(v);
+                        return d.length() >= 9 && d.length() <= 18 && !d.chars().allMatch(c -> c == d.charAt(0));
+                    }, 1),
+            new RegexDetector(PiiType.AADHAAR,
                     Pattern.compile("(?<!\\d[ -]?)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![ -]?\\d)"),
                     v -> Checksums.verhoeffValid(digitsOnly(v))),
             // A 12-digit number (or a 16-digit Aadhaar Virtual ID) that the text itself calls an
             // Aadhaar is masked even when its check digit is wrong: a mistyped or made-up number is
             // still meant as one, and the label makes a false match unlikely.
-            new Rule(PiiType.AADHAAR,
+            new RegexDetector(PiiType.AADHAAR,
                     Pattern.compile("(?i)(?<![A-Za-z])(?:a{1,2}dh{1,2}a{1,2}r|uidai)(?![A-Za-z])[^\\d\\n]{0,25}?"
                             + "(?<![\\d])(\\d{4}[ -]?\\d{4}[ -]?\\d{4}(?:[ -]?\\d{4})?)(?![ -]?\\d)"),
                     v -> true, 1),
             // A GSTIN embeds the holder's PAN (characters 3 to 12), so it is masked as PAN data.
-            new Rule(PiiType.PAN,
+            new RegexDetector(PiiType.PAN,
                     Pattern.compile("(?<![A-Za-z0-9])\\d{2}[A-Za-z]{5}\\d{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z](?![A-Za-z0-9])"),
                     v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(5))) && Checksums.gstinValid(v)),
             // Letters may not touch the PAN, digits may: a PAN inside an invalid GSTIN is still found.
-            new Rule(PiiType.PAN,
+            new RegexDetector(PiiType.PAN,
                     Pattern.compile("(?<![A-Za-z])[A-Za-z]{5}\\d{4}[A-Za-z](?![A-Za-z])"),
                     v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(3)))),
-            new Rule(PiiType.CARD,
+            new RegexDetector(PiiType.CARD,
                     Pattern.compile("(?<![\\d])\\d(?:[ -]?\\d){12,18}(?![\\d])"),
                     v -> {
                         String d = digitsOnly(v);
                         return d.length() >= 13 && d.length() <= 19 && Checksums.luhnValid(d);
                     }),
-            new Rule(PiiType.UPI,
+            new RegexDetector(PiiType.UPI,
                     Pattern.compile("(?<![\\w.@-])[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}(?![\\w@]|\\.[A-Za-z])"),
                     v -> true),
-            new Rule(PiiType.IFSC,
+            new RegexDetector(PiiType.IFSC,
                     Pattern.compile("\\b[A-Z]{4}0[A-Z0-9]{6}\\b"),
                     v -> true),
-            new Rule(PiiType.PHONE,
+            new RegexDetector(PiiType.PHONE,
                     Pattern.compile("(?<![\\d+])(?:\\+?91[ -]?|0)?[6-9]\\d{4}[ -]?\\d{5}(?![\\d])"),
-                    v -> true));
+                    v -> true),
+            new AddressDetector());
 
     private PiiDetector() {
+    }
+
+    /** Same as {@link #detect(String, Set, List)} without deny-listed terms. */
+    public static List<Match> detect(String text, Set<PiiType> enabled) {
+        return detect(text, enabled, List.of());
     }
 
     /**
      * Returns non-overlapping matches ordered by position. When matches overlap the longest
      * wins; on equal length the type declared first in {@link PiiType} wins. Runs in
      * O(n log n) in the number of candidates, so dense input cannot make it quadratic.
+     * {@code customTerms} are matched only when {@link PiiType#CUSTOM} is enabled.
      */
-    public static List<Match> detect(String text, Set<PiiType> enabled) {
+    public static List<Match> detect(String text, Set<PiiType> enabled, List<String> customTerms) {
         if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return List.of();
         }
         String folded = fold(text);
         List<Match> candidates = new ArrayList<>();
-        for (Rule rule : RULES) {
-            if (!enabled.contains(rule.type())) {
-                continue;
+        for (Detector detector : BUILT_IN) {
+            if (enabled.contains(detector.type())) {
+                detector.find(folded, text, candidates);
             }
-            Matcher m = rule.pattern().matcher(folded);
-            while (m.find()) {
-                int g = rule.group();
-                if (rule.validator().test(m.group(g))) {
-                    candidates.add(new Match(rule.type(), m.start(g), m.end(g), text.substring(m.start(g), m.end(g))));
-                }
+        }
+        if (enabled.contains(PiiType.CUSTOM)) {
+            CustomTermsDetector custom = CustomTermsDetector.of(customTerms);
+            if (custom != null) {
+                custom.find(folded, text, candidates);
             }
         }
         candidates.sort((a, b) -> {

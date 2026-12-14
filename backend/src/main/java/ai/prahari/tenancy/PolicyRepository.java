@@ -23,7 +23,7 @@ public class PolicyRepository {
 
     private static final String COLUMNS = """
             id, tenant_id, name, pii_mode, pii_types, cache_enabled, semantic_cache_enabled,
-            similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content""";
+            similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content, pii_custom_terms""";
 
     private final JdbcClient jdbc;
 
@@ -49,11 +49,13 @@ public class PolicyRepository {
         UUID id = p.id() != null ? p.id() : Ids.newId();
         jdbc.sql("""
                 INSERT INTO policies (id, tenant_id, name, pii_mode, pii_types, cache_enabled, semantic_cache_enabled,
-                    similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content)
-                VALUES (?, ?, ?, ?, ?::text[], ?, ?, ?, ?, ?::text[], ?, ?, ?)""")
+                    similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content,
+                    pii_custom_terms)
+                VALUES (?, ?, ?, ?, ?::text[], ?, ?, ?, ?, ?::text[], ?, ?, ?, ?::text[])""")
                 .params(id, p.tenantId(), p.name(), p.piiMode().name(), toPgArray(p.piiTypes().stream().map(Enum::name).toList()),
                         p.cacheEnabled(), p.semanticCacheEnabled(), p.similarityThreshold(), p.cacheTtlSeconds(),
-                        toPgArray(List.copyOf(p.allowedModels())), p.rpmLimit(), p.tpmLimit(), p.storeContent())
+                        toPgArray(List.copyOf(p.allowedModels())), p.rpmLimit(), p.tpmLimit(), p.storeContent(),
+                        toPgArray(p.customTerms()))
                 .update();
         return findById(p.tenantId(), id).orElseThrow();
     }
@@ -62,12 +64,13 @@ public class PolicyRepository {
         return jdbc.sql("""
                 UPDATE policies SET name = ?, pii_mode = ?, pii_types = ?::text[], cache_enabled = ?,
                     semantic_cache_enabled = ?, similarity_threshold = ?, cache_ttl_seconds = ?,
-                    allowed_models = ?::text[], rpm_limit = ?, tpm_limit = ?, store_content = ?, updated_at = now()
+                    allowed_models = ?::text[], rpm_limit = ?, tpm_limit = ?, store_content = ?,
+                    pii_custom_terms = ?::text[], updated_at = now()
                 WHERE tenant_id = ? AND id = ?""")
                 .params(p.name(), p.piiMode().name(), toPgArray(p.piiTypes().stream().map(Enum::name).toList()),
                         p.cacheEnabled(), p.semanticCacheEnabled(), p.similarityThreshold(), p.cacheTtlSeconds(),
                         toPgArray(List.copyOf(p.allowedModels())), p.rpmLimit(), p.tpmLimit(), p.storeContent(),
-                        p.tenantId(), p.id())
+                        toPgArray(p.customTerms()), p.tenantId(), p.id())
                 .update() == 1;
     }
 
@@ -89,7 +92,8 @@ public class PolicyRepository {
                 new LinkedHashSet<>(Arrays.asList(stringArray(rs.getArray("allowed_models")))),
                 rs.getInt("rpm_limit"),
                 rs.getInt("tpm_limit"),
-                rs.getBoolean("store_content"));
+                rs.getBoolean("store_content"),
+                List.of(stringArray(rs.getArray("pii_custom_terms"))));
     }
 
     private static String[] stringArray(Array array) throws SQLException {
