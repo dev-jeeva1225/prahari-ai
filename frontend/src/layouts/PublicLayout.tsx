@@ -6,6 +6,7 @@ import { GithubIcon } from '@/components/icons'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
+import { AskAiButton, AskAiProvider } from '@/components/ask/AskAi'
 import { cn } from '@/lib/cn'
 import { REPO_URL } from '@/lib/links'
 
@@ -34,6 +35,8 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
+    // Ask AI is on the public pages, but not on sign-in, where it would only distract.
+    <AskAiProvider showLauncher={pathname !== '/login'}>
     <div className="flex min-h-screen flex-col">
       <WakeUpBanner />
       <header
@@ -44,6 +47,7 @@ export function PublicLayout() {
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
+          {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden md:inline-flex" />}
           <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
             {[...links, account].map((l) => (
               <NavLink
@@ -94,5 +98,6 @@ export function PublicLayout() {
         </div>
       </footer>
     </div>
+    </AskAiProvider>
   )
 }

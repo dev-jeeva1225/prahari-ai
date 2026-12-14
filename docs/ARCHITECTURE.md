@@ -281,7 +281,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 
 ## 12. Ask Prahari (docs assistant)
 
-The docs page answers questions about Prahari from its own documentation (ADR-0014).
+Ask Prahari answers questions about Prahari from its own documentation (ADR-0014). On the site it is labelled **Ask AI**, the name visitors know from other docs sites. It opens as a panel on the right of the public pages (landing, demo, docs), full screen on phones, from an **Ask AI** button in the header, a floating launcher in the bottom-right corner, a card on the docs page, or Cmd/Ctrl+K. It never opens by itself, and its code and first API call load only when a visitor opens it. The panel is a short chat: each question is answered on its own, as a written answer with numbered citations when a model is configured, or as the matching sections when it is not (the panel picks this from `/api/v1/ask/status`; visitors never choose a mode). Closing the panel (Escape, the close button or Cmd/Ctrl+K) ends the conversation, and **New chat** clears it while open. The sign-in page and the dashboard do not show it.
 
 **Corpus.** `scripts/build-docs-bundle.py` splits the README, `docs/` (without `PLAN.md`), the ADRs, `learnings/`, `evals/README.md` and the PaySetu README into chunks of at most 160 words that never cross a heading. Each chunk carries its file, heading path and GitHub anchor. The output, `backend/src/main/resources/ask/docs-chunks.jsonl`, ships in the jar; CI fails when it is out of date.
 

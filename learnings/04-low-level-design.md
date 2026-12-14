@@ -1613,7 +1613,8 @@ once the backend answers after a slow start. A VIEWER sees a "Sign in as admin" 
 logs out and navigates to `/login?next=<current path>`.
 
 `PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
-and to `/app` ("Dashboard") when signed in.
+and to `/app` ("Dashboard") when signed in. It also wraps every public page in `AskAiProvider`,
+which adds the Ask AI header button, floating launcher and Cmd/Ctrl+K shortcut (all hidden on `/login`).
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
 
@@ -1695,7 +1696,7 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
 | `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
-| `DocsPage` | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/docs/AskPrahari` on top: written answer or sections only, suggested questions, the answer rendered as text (never HTML) with `[n]` links to the numbered sources, each source linking to the file and heading on GitHub, and the gateway trace line |
+| `AskAiProvider` (in `PublicLayout`) | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/ask/AskAi`: header button (`AskAiButton`), floating launcher and Cmd/Ctrl+K open a right-side panel (full screen on phones, page scroll locked there). `AskChat`, its content, is a lazy chunk mounted only while open, so closing ends the conversation; Escape or the close button returns focus. `useAskAi().open` lets `DocsPage` open it from a card. The chat: suggested questions, a thread of turns each answered on its own, client-timed "searching / writing" steps, the answer rendered as text (never HTML) with numbered citation buttons that scroll to their source, cited sources first and the rest behind "more related sections", a copy button and the gateway trace pill. When `/status` says written answers are off it calls `/search` instead and says so. Without a written answer (no model, quota, unavailable, uncited) it quotes the top source's excerpt as the best match; not for off-topic or not-in-docs replies, where the closest passage would mislead |
 
 ### Key takeaways
 
