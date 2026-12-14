@@ -40,7 +40,9 @@ import ai.prahari.tenancy.TenantBootstrap;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "prahari.embedding.provider=hashing",
         "prahari.bootstrap.admin-email=admin@test.local",
-        "prahari.bootstrap.admin-password=test-admin-password-1"})
+        "prahari.bootstrap.admin-password=test-admin-password-1",
+        // Ask Prahari answers through the recording provider, so tests see what it sends.
+        "prahari.ask.model=" + IntegrationTestBase.CAPTURE_ALIAS})
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTestBase {
 

@@ -1,5 +1,6 @@
 import { Hash } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { AskPrahari } from '@/components/docs/AskPrahari'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -97,6 +98,7 @@ const aliases: [string, string][] = [
 ]
 
 const toc = [
+  { id: 'ask', label: 'Ask Prahari' },
   { id: 'quickstart', label: 'Quickstart' },
   { id: 'aliases', label: 'Model aliases' },
   { id: 'response-headers', label: 'Response headers' },
@@ -163,7 +165,10 @@ export function DocsPage() {
 
       <article className="min-w-0 max-w-3xl">
         <p className="animate-in text-sm font-semibold text-brand-600 dark:text-brand-400">Docs</p>
-        <h1 id="quickstart" className="mt-2 scroll-mt-24 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <div id="ask" className="mt-4 scroll-mt-24">
+          <AskPrahari />
+        </div>
+        <h1 id="quickstart" className="mt-12 scroll-mt-24 text-3xl font-semibold tracking-tight sm:text-4xl">
           Quickstart
         </h1>
         <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">

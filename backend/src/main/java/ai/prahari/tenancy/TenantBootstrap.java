@@ -32,6 +32,8 @@ public class TenantBootstrap implements ApplicationRunner {
 
     public static final String DEMO_SLUG = "demo";
     public static final String DEMO_KEY_NAME = "demo-support-bot";
+    /** The key Ask Prahari uses to call the gateway, so its answers show up in the demo dashboard. */
+    public static final String DOCS_KEY_NAME = "docs-bot";
     public static final String DEMO_VIEWER_EMAIL = "viewer@demo.prahari";
 
     private final JdbcClient jdbc;
@@ -44,7 +46,7 @@ public class TenantBootstrap implements ApplicationRunner {
 
     private volatile DemoTenant demo;
 
-    public record DemoTenant(UUID tenantId, UUID policyId, UUID keyId, UUID viewerUserId) {
+    public record DemoTenant(UUID tenantId, UUID policyId, UUID keyId, UUID docsKeyId, UUID viewerUserId) {
     }
 
     public TenantBootstrap(JdbcClient jdbc, PolicyRepository policies, ApiKeyService apiKeys, BudgetService budgets,
@@ -66,6 +68,12 @@ public class TenantBootstrap implements ApplicationRunner {
 
     public DemoTenant demo() {
         return demo;
+    }
+
+    /** The demo tenant's active key with this name, if any: finds a key again after it was rotated. */
+    public java.util.Optional<UUID> activeDemoKey(String name) {
+        return jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1")
+                .params(demo.tenantId(), name).query(UUID.class).optional();
     }
 
     private DemoTenant ensureDemoTenant() {
@@ -93,6 +101,14 @@ public class TenantBootstrap implements ApplicationRunner {
                     return issued.id();
                 });
 
+        UUID docsKeyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
+                .params(tenantId, DOCS_KEY_NAME).query(UUID.class).optional()
+                .orElseGet(() -> {
+                    var issued = apiKeys.issue(tenantId, policy.id(), DOCS_KEY_NAME);
+                    budgets.setLimits(tenantId, issued.id(), new BigDecimal("20"), new BigDecimal("200"));
+                    return issued.id();
+                });
+
         UUID viewerId = jdbc.sql("SELECT id FROM users WHERE email = ?").param(DEMO_VIEWER_EMAIL).query(UUID.class).optional()
                 .orElseGet(() -> {
                     UUID id = Ids.newId();
@@ -101,7 +117,7 @@ public class TenantBootstrap implements ApplicationRunner {
                             .params(id, tenantId, DEMO_VIEWER_EMAIL, "!disabled").update();
                     return id;
                 });
-        return new DemoTenant(tenantId, policy.id(), keyId, viewerId);
+        return new DemoTenant(tenantId, policy.id(), keyId, docsKeyId, viewerId);
     }
 
     private void ensureAdmin(UUID tenantId) {

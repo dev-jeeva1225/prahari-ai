@@ -202,7 +202,6 @@ public class DemoScenarios {
     }
 
     private boolean isReal(String alias) {
-        return registry.route(alias).map(chain -> chain.stream().anyMatch(t -> !t.provider().startsWith("simulated")))
-                .orElse(false);
+        return registry.hasRealProvider(alias);
     }
 }

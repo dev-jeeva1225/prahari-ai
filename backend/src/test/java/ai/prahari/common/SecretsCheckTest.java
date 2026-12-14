@@ -16,7 +16,7 @@ class SecretsCheckTest {
 
     private static PrahariProperties props(String pepper, String jwt, boolean production) {
         return new PrahariProperties(1, 1, 88.0, new PrahariProperties.Security(pepper, jwt, Duration.ofHours(1), production),
-                null, null, Map.of(), Map.of(), null, null);
+                null, null, Map.of(), Map.of(), null, null, null);
     }
 
     @Test

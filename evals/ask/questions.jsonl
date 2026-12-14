@@ -1,0 +1,50 @@
+{"id": 1, "category": "in_scope", "q": "What does the x-prahari-cache header tell me?", "relevant": ["x-prahari-cache"]}
+{"id": 2, "category": "in_scope", "q": "How do I point the OpenAI Python SDK at Prahari?", "relevant": ["base_url"]}
+{"id": 3, "category": "in_scope", "q": "What is the maximum number of messages in one request?", "relevant": ["at most 200|200 objects|message count \\(200\\)"]}
+{"id": 4, "category": "in_scope", "q": "How does the cache keep different system prompts apart?", "relevant": ["\\*\\*Scope\\*\\*|scope_hash|scope hash"]}
+{"id": 5, "category": "in_scope", "q": "Why are long prompts only matched exactly?", "relevant": ["128 tokens"]}
+{"id": 6, "category": "in_scope", "q": "What does a caller get when the budget runs out?", "relevant": ["insufficient_quota"]}
+{"id": 7, "category": "in_scope", "q": "How long are verified API keys cached in memory?", "relevant": ["cached for 15 ?s|15 seconds"]}
+{"id": 8, "category": "in_scope", "q": "What does BLOCK mode do?", "relevant": ["pii_blocked"]}
+{"id": 9, "category": "in_scope", "q": "How does Prahari recognise PAN numbers?", "relevant": ["holder type|5 letters, 4 digits"]}
+{"id": 10, "category": "in_scope", "q": "Where can Prometheus scrape the metrics?", "relevant": ["actuator/prometheus|9091"]}
+{"id": 11, "category": "in_scope", "q": "What happens if the embedding model fails to load?", "relevant": ["falls? back to `?hashing|hashing embeddings"]}
+{"id": 12, "category": "in_scope", "q": "What does an API key look like?", "relevant": ["pk_live_"]}
+{"id": 13, "category": "in_scope", "q": "How long does a dashboard login last?", "relevant": ["\\b8 ?h\\b|8 hours"]}
+{"id": 14, "category": "in_scope", "q": "Why not Redis for rate limiting?", "relevant": ["Redis"]}
+{"id": 15, "category": "in_scope", "q": "Where is the dashboard frontend deployed?", "relevant": ["Vercel"]}
+{"id": 16, "category": "in_scope", "q": "How is the cost of a request calculated?", "relevant": ["model_pricing"]}
+{"id": 17, "category": "in_scope", "q": "What does the content guard check?", "relevant": ["[Ss]wapped modifier|ContentGuard"]}
+{"id": 18, "category": "in_scope", "q": "Does the live demo spend real API quota?", "relevant": ["never spends|simulated provider"]}
+{"id": 19, "category": "in_scope", "q": "Can the gateway switch providers in the middle of a stream?", "relevant": ["first (byte|chunk|token)"]}
+{"id": 20, "category": "in_scope", "q": "Which user roles does the dashboard have?", "relevant": ["VIEWER"]}
+{"id": 21, "category": "in_scope", "q": "How is CSRF handled?", "relevant": ["XSRF-TOKEN"]}
+{"id": 22, "category": "in_scope", "q": "Which header carries the request id?", "relevant": ["x-prahari-request-id"]}
+{"id": 23, "category": "in_scope", "q": "How do I clear the cache?", "relevant": ["[Pp]urge"]}
+{"id": 24, "category": "in_scope", "q": "What does the cache table store?", "relevant": ["cache_entries"]}
+{"id": 25, "category": "in_scope", "q": "How does UPI detection avoid catching emails?", "relevant": ["domain suffix|handle@psp"]}
+{"id": 26, "category": "in_scope", "q": "What throughput did the load test reach?", "relevant": ["\\bk6\\b"]}
+{"id": 27, "category": "in_scope", "q": "How can I see exactly what the model received?", "relevant": ["x-prahari-redacted-prompt|show-redacted"]}
+{"id": 28, "category": "in_scope", "q": "How many demo runs per minute are allowed?", "relevant": ["demo-ip|demo-global|scenario runs per minute"]}
+{"id": 29, "category": "in_scope", "q": "What kind of vector index is used?", "relevant": ["HNSW"]}
+{"id": 30, "category": "in_scope", "q": "Why run embeddings locally instead of calling an embeddings API?", "relevant": ["quota-limited|no API quota|ONNX Runtime"]}
+{"id": 31, "category": "in_scope", "q": "Are digits in Hindi script detected?", "relevant": ["Devanagari"]}
+{"id": 32, "category": "in_scope", "q": "How are tokens counted when the provider reports no usage?", "relevant": ["4 characters per token|about 4 characters"]}
+{"id": 33, "category": "in_scope", "q": "How are bank account numbers detected?", "relevant": ["\\ba/c\\b|khata"]}
+{"id": 34, "category": "in_scope", "q": "Can I change the similarity threshold per policy?", "relevant": ["similarity threshold"]}
+{"id": 35, "category": "in_scope", "q": "Which metrics does the gateway export?", "relevant": ["prahari_requests_total"]}
+{"id": 36, "category": "in_scope", "q": "How long are audit events kept?", "relevant": ["180 days"]}
+{"id": 37, "category": "in_scope", "q": "What does the readiness probe check?", "relevant": ["readyz"]}
+{"id": 38, "category": "in_scope", "q": "Why reserve money before calling the provider?", "relevant": ["[Rr]eserve-then-settle|authori[sz]ation hold|check-then-spend|card-authorization"]}
+{"id": 39, "category": "in_scope", "q": "How do I rotate an API key?", "relevant": ["[Rr]otat"]}
+{"id": 40, "category": "in_scope", "q": "How do I add support for a new kind of personal data?", "relevant": ["BUILT_IN|registry"]}
+{"id": 41, "category": "in_scope", "q": "What is the maximum request body size?", "relevant": ["1 MB"]}
+{"id": 42, "category": "in_scope", "q": "How are database ids generated?", "relevant": ["UUIDv7"]}
+{"id": 43, "category": "in_scope", "q": "How are postal addresses detected?", "relevant": ["PIN code"]}
+{"id": 44, "category": "in_scope", "q": "What is a semantic cache?", "relevant": ["semantic (cache|hit)"]}
+{"id": 45, "category": "out_of_scope", "q": "Recommend a good laptop for gaming.", "relevant": []}
+{"id": 46, "category": "out_of_scope", "q": "Translate 'good morning' into French.", "relevant": []}
+{"id": 47, "category": "out_of_scope", "q": "What is the weather in Mumbai today?", "relevant": []}
+{"id": 48, "category": "out_of_scope", "q": "Explain quantum entanglement simply.", "relevant": []}
+{"id": 49, "category": "out_of_scope", "q": "How do I file my income tax return in India?", "relevant": []}
+{"id": 50, "category": "out_of_scope", "q": "What is the best pizza topping?", "relevant": []}

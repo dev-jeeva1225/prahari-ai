@@ -35,5 +35,5 @@ class ArchitectureTest {
     static final ArchRule coreDoesNotDependOnAdmin = noClasses()
             .that().resideInAnyPackage("ai.prahari.gateway..", "ai.prahari.pii..", "ai.prahari.cache..",
                     "ai.prahari.provider..", "ai.prahari.budget..", "ai.prahari.ratelimit..")
-            .should().dependOnClassesThat().resideInAnyPackage("ai.prahari.admin..", "ai.prahari.demo..");
+            .should().dependOnClassesThat().resideInAnyPackage("ai.prahari.admin..", "ai.prahari.demo..", "ai.prahari.ask..");
 }

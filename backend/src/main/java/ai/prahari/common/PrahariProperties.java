@@ -21,11 +21,13 @@ public record PrahariProperties(
         Map<String, ProviderSettings> providers,
         Map<String, List<RouteTarget>> routes,
         Demo demo,
+        Ask ask,
         Bootstrap bootstrap) {
 
     public PrahariProperties {
         providers = providers == null ? Map.of() : providers;
         routes = routes == null ? Map.of() : new LinkedHashMap<>(routes);
+        ask = ask == null ? new Ask(false, null, 0) : ask;
     }
 
     public record Security(String keyPepper, String jwtSecret, Duration jwtTtl, boolean secureCookies) {
@@ -45,6 +47,16 @@ public record PrahariProperties(
     }
 
     public record Demo(boolean enabled, int realCallsPerDay, int retentionDays) {
+    }
+
+    /**
+     * Ask Prahari, the documentation assistant.
+     *
+     * @param model         model alias for written answers; without a real provider behind it the
+     *                      assistant only searches
+     * @param answersPerDay written answers per day across all visitors; searches are not counted
+     */
+    public record Ask(boolean enabled, String model, int answersPerDay) {
     }
 
     public record Bootstrap(String adminEmail, String adminPassword, boolean printDevKey) {

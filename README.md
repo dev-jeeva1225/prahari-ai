@@ -102,6 +102,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 
 **Privacy**
 - Detects Aadhaar (Verhoeff checksum), PAN (holder-type check, including the PAN inside a GSTIN), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails, also when written with Devanagari or fullwidth digits.
+- Detects labelled bank account numbers, postal addresses that end in a PIN code, and each policy's own deny-list of terms (client or project names).
 - Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
 - Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
 - The cache and the logs store only redacted text, and prompt/response text only when the policy allows it.
@@ -111,6 +112,11 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Fallback on retryable errors only (timeouts, 408, 429, 5xx, connection failures, and 401/402/403/404, which point to the gateway's own provider key or model name); other 4xx errors (the request itself is wrong) return at once.
 - One circuit breaker per provider (Resilience4j).
 - Streaming fallback before the first token; after that, errors are reported in-stream.
+
+**Ask Prahari (docs assistant)**
+- The docs page answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
+- Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
+- Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 
 **Observability and operations**
 - Request log with stage timings, attempts, tokens, cost, cache outcome and redaction counts.
@@ -168,7 +174,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Cache eval measured on 2026-12-11, PII eval on 2026-12-14, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII and docs-search evals on 2026-12-14, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
@@ -176,10 +182,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
+| Ask Prahari search: a section holding the answer in the top 5 | 86.7% (26 of 30) on a held-out set written before the search code, MRR@10 0.658; 90.9% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 258 backend + 40 frontend + 34 chatbot, plus 2 eval suites / 91.7% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.2% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 284 backend + 44 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -254,6 +261,9 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_AUDIT_RETENTION_DAYS` | `180` | Admin audit events older than this are deleted |
 | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password 12 to 72 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
+| `PRAHARI_ASK_ENABLED` | `true` | Ask Prahari on the docs page (`/api/v1/ask`) |
+| `PRAHARI_ASK_MODEL` | `prahari/smart` | Model alias for written answers. Without a real provider behind it, Ask Prahari only searches |
+| `PRAHARI_ASK_ANSWERS_PER_DAY` | `200` | Written answers per day for all visitors together (rolling); searches are not counted |
 
 Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Gemini, then Groq, then `simulated-primary`. A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
 
@@ -273,23 +283,24 @@ prahari-ai/
 │       ├── tenancy/        tenants, API keys, policies, bootstrap
 │       ├── admin/          dashboard API, auth, audit
 │       ├── demo/           live demo scenarios and playground
+│       ├── ask/            Ask Prahari: docs search (Lucene + MiniLM) and cited answers
 │       ├── observability/  request log writer, live events, maintenance jobs
 │       └── common/         properties, errors, ClientIpResolver, SecretsCheck
 ├── frontend/           React 19 + TypeScript + Vite + Tailwind (dashboard and public pages)
 ├── examples/
 │   └── paysetu-support/  example customer chatbot (OpenAI SDK, Vercel Function)
-├── evals/              cache-safety and PII datasets, generators, results
+├── evals/              cache-safety, PII and docs-search datasets, generators, results
 ├── loadtest/           k6 script and laptop results
 ├── learnings/          newcomer guide: functional overview, prerequisites, HLD, LLD
 ├── deploy/             docker-compose, Render blueprint, nginx, Prometheus/Grafana
-├── scripts/            helper scripts (embedding model fetch)
+├── scripts/            helper scripts (embedding model fetch, docs bundle for Ask Prahari)
 ├── .github/            CI, CodeQL, Dependabot, keepalive workflows
 └── docs/               architecture, ADRs, local testing, deployment, questionnaire, plan
 ```
 
 ## Tech stack
 
-- **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, ONNX Runtime + DJL tokenizer (local embeddings), Micrometer + Prometheus, springdoc-openapi.
+- **Backend:** Java 21, Spring Boot 4.2 (MVC on virtual threads), Spring Security, JDBC (`JdbcClient`), Flyway, Resilience4j, Caffeine, ONNX Runtime + DJL tokenizer (local embeddings), Apache Lucene (docs search), Micrometer + Prometheus, springdoc-openapi.
 - **Data:** PostgreSQL 16 + pgvector (HNSW index).
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Zod, Recharts.
 - **Testing:** JUnit Jupiter 6, AssertJ, Testcontainers, WireMock, jqwik, ArchUnit, Vitest, Testing Library.
