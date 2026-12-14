@@ -1,0 +1,40 @@
+{"id": 1, "text": "My name is Ananya Iyer and my refund has not arrived.", "expected": [{"type": "PERSON", "value": "Ananya Iyer"}], "kind": "intro"}
+{"id": 2, "text": "Hi, this is Rohit Malhotra, I cannot log in since yesterday.", "expected": [{"type": "PERSON", "value": "Rohit Malhotra"}], "kind": "intro"}
+{"id": 3, "text": "Please send the invoice to Mr. Venkatesh Raghavan at the head office.", "expected": [{"type": "PERSON", "value": "Venkatesh Raghavan"}], "kind": "honorific"}
+{"id": 4, "text": "Smt. Kamala Devi visited the branch for the pension form.", "expected": [{"type": "PERSON", "value": "Kamala Devi"}], "kind": "honorific"}
+{"id": 5, "text": "The account holder is K. Srinivasan, joint with his wife.", "expected": [{"type": "PERSON", "value": "K. Srinivasan"}], "kind": "initials"}
+{"id": 6, "text": "Transfer was made by S. P. Balasubramaniam on Monday.", "expected": [{"type": "PERSON", "value": "S. P. Balasubramaniam"}], "kind": "initials"}
+{"id": 7, "text": "I am Gurpreet Kaur from Ludhiana, my card is blocked.", "expected": [{"type": "PERSON", "value": "Gurpreet Kaur"}], "kind": "regional"}
+{"id": 8, "text": "Mohammed Irfan Shaikh raised the complaint last week.", "expected": [{"type": "PERSON", "value": "Mohammed Irfan Shaikh"}], "kind": "regional"}
+{"id": 9, "text": "Can you check the order placed by Sourav Chatterjee?", "expected": [{"type": "PERSON", "value": "Sourav Chatterjee"}], "kind": "regional"}
+{"id": 10, "text": "Lalremruati Pachuau called about the loan EMI.", "expected": [{"type": "PERSON", "value": "Lalremruati Pachuau"}], "kind": "regional"}
+{"id": 11, "text": "Nominee name: Prakash Dattatray Kulkarni", "expected": [{"type": "PERSON", "value": "Prakash Dattatray Kulkarni"}], "kind": "form"}
+{"id": 12, "text": "Beneficiary: Meenakshi Sundaram, relation: mother", "expected": [{"type": "PERSON", "value": "Meenakshi Sundaram"}], "kind": "form"}
+{"id": 13, "text": "my name is deepak yadav pls help", "expected": [{"type": "PERSON", "value": "deepak yadav"}], "kind": "lowercase"}
+{"id": 14, "text": "this is from priya nair regarding the duplicate charge", "expected": [{"type": "PERSON", "value": "priya nair"}], "kind": "lowercase"}
+{"id": 15, "text": "Mera naam Sunita Verma hai, mujhe refund chahiye.", "expected": [{"type": "PERSON", "value": "Sunita Verma"}], "kind": "hinglish"}
+{"id": 16, "text": "Mere bhai Arjun ka account band ho gaya hai.", "expected": [{"type": "PERSON", "value": "Arjun"}], "kind": "hinglish"}
+{"id": 17, "text": "Neha Joshi and Vikram Rathore both got the wrong statement.", "expected": [{"type": "PERSON", "value": "Neha Joshi"}, {"type": "PERSON", "value": "Vikram Rathore"}], "kind": "multi"}
+{"id": 18, "text": "Forwarding the case from Fatima Begum to Harish Menon in accounts.", "expected": [{"type": "PERSON", "value": "Fatima Begum"}, {"type": "PERSON", "value": "Harish Menon"}], "kind": "multi"}
+{"id": 19, "text": "Ask Ramesh to call me back before 6 pm.", "expected": [{"type": "PERSON", "value": "Ramesh"}], "kind": "single"}
+{"id": 20, "text": "I spoke to an agent called Pooja yesterday and she promised a callback.", "expected": [{"type": "PERSON", "value": "Pooja"}], "kind": "single"}
+{"id": 21, "text": "Dear Aditya, your KYC is pending.", "expected": [{"type": "PERSON", "value": "Aditya"}], "kind": "single"}
+{"id": 22, "text": "The parcel was signed for by Thomas Fernandes.", "expected": [{"type": "PERSON", "value": "Thomas Fernandes"}], "kind": "christian"}
+{"id": 23, "text": "Customer Jessica Brown from London wants an international transfer.", "expected": [{"type": "PERSON", "value": "Jessica Brown"}], "kind": "western"}
+{"id": 24, "text": "Dr. Shalini Bhattacharya prescribed the medicine on the claim form.", "expected": [{"type": "PERSON", "value": "Shalini Bhattacharya"}], "kind": "honorific"}
+{"id": 25, "text": "Please change the account name from Anil Kumar to Anil Kumar Gupta.", "expected": [{"type": "PERSON", "value": "Anil Kumar"}, {"type": "PERSON", "value": "Anil Kumar Gupta"}], "kind": "multi"}
+{"id": 26, "text": "Sanjay's wallet shows a negative balance.", "expected": [{"type": "PERSON", "value": "Sanjay"}], "kind": "possessive"}
+{"id": 27, "text": "WhatsApp msg from Kavya: where is my cashback?", "expected": [{"type": "PERSON", "value": "Kavya"}], "kind": "chat"}
+{"id": 28, "text": "CC: Rajeshwari Pillai (branch manager)", "expected": [{"type": "PERSON", "value": "Rajeshwari Pillai"}], "kind": "form"}
+{"id": 29, "text": "I want to visit Lakshmi Road branch in Pune.", "expected": [], "kind": "negative_place"}
+{"id": 30, "text": "The refund went to my Gandhi Nagar address.", "expected": [], "kind": "negative_place"}
+{"id": 31, "text": "Is the Krishna river bridge route open for delivery?", "expected": [], "kind": "negative_place"}
+{"id": 32, "text": "I bought a Tata Nexon and the EMI was charged twice.", "expected": [], "kind": "negative_brand"}
+{"id": 33, "text": "My Reliance Jio recharge failed but money was debited.", "expected": [], "kind": "negative_brand"}
+{"id": 34, "text": "Mahindra Finance sent me a notice.", "expected": [], "kind": "negative_brand"}
+{"id": 35, "text": "We are closed on Diwali and Holi.", "expected": [], "kind": "negative_festival"}
+{"id": 36, "text": "There is no hope (asha) left with your support team.", "expected": [], "kind": "negative_word"}
+{"id": 37, "text": "Please process the puja booking payment.", "expected": [], "kind": "negative_word"}
+{"id": 38, "text": "The sunny weather delayed nothing, the app crashed anyway.", "expected": [], "kind": "negative_word"}
+{"id": 39, "text": "Your UPI ID is wrong, please check the VPA.", "expected": [], "kind": "negative_acronym"}
+{"id": 40, "text": "Customer Care Executive will call within 24 hours.", "expected": [], "kind": "negative_title"}

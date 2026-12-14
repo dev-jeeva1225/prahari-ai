@@ -37,6 +37,10 @@ Names are the remaining gap. They need a statistical model and are a separate de
 - Masking a whole address hides its city too, so the model cannot use the city in its answer. A caller who needs that can list fewer types in the policy.
 - The held-out set is small and written by the same author as the detectors, so it is a sanity check, not a benchmark.
 
+### Update (2026-12-15): names
+
+Names are now a `PERSON` type, found by a local NER model through one more `Detector` (`NameDetector`), as this ADR expected. The model is opt-in per server and per policy, so `PiiType.RULE_BASED` (every type except `PERSON`) replaced "all types" wherever the gateway decides whether a policy is full, and no migration adds `PERSON` to existing policies. See ADR-0015.
+
 ## Alternatives considered
 
 - **An NER model for addresses.** Better recall on unusual formats, but it adds memory on a 512 MB instance and needs labelled Indian data. Rules anchored on the PIN code are cheap and predictable; a model can be added later as another `Detector`.

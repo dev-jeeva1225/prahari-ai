@@ -1,7 +1,6 @@
 package ai.prahari.tenancy;
 
 import java.math.BigDecimal;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -88,7 +87,7 @@ public class TenantBootstrap implements ApplicationRunner {
                 .orElseGet(() -> policies.insert(new Policy(null, tenantId, "default", Policy.PiiMode.REDACT,
                         // storeContent=false: visitors type into the public demo, and anything the
                         // detector misses must not be stored or shown to other anonymous viewers.
-                        EnumSet.allOf(PiiType.class), true, true, 0.90, 86_400, Set.of(), 120, 200_000, false, List.of())));
+                        PiiType.RULE_BASED, true, true, 0.90, 86_400, Set.of(), 120, 200_000, false, List.of())));
 
         UUID keyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
                 .params(tenantId, DEMO_KEY_NAME).query(UUID.class).optional()

@@ -61,9 +61,10 @@ Rules:
    The blueprint already sets `PRAHARI_SECURE_COOKIES=true`, `LOG_FORMAT=ecs` and `DB_POOL_SIZE=5`. The two `*_ENABLED` switches are `sync: false`, so they live only in the Render dashboard and a later Blueprint sync never turns a provider off.
 
    With both keys, `prahari/smart` (used by PaySetu and the playground) tries Groq, then Gemini, then the simulated provider. When a free tier hits its rate limit (429), the next provider answers in the same request, and the circuit breaker skips a provider that keeps failing. The public demo scenarios always use the simulated providers, so free-tier limits never affect them.
-3. Decide on the two settings the blueprint does not set:
+3. Decide on the settings the blueprint does not set:
    - **`SPRINGDOC_ENABLED`** (default `true`). When on, Swagger UI (`/api/v1/docs`) and the OpenAPI spec (`/api/v1/openapi`) are public. That is useful for a portfolio demo: reviewers can browse the API. It also describes every endpoint to anyone. Every endpoint still needs its own authentication, so this is not a hole, but set `false` if you prefer a smaller surface.
    - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and set it from evidence in step 7. The live deployment uses `4`.
+   - **`PRAHARI_PII_NAMES_ENABLED`** (default `false`). `true` loads the person-name model so policies can mask names ([ADR-0015](adr/0015-opt-in-person-name-detection.md)). On the free plan it raises peak memory from about 366 MB to about 479 MB of the 512 MB limit and adds about 0.4 s per short message (up to 0.9 s measured) to requests whose policy masks names. The model loads in about 40 s after each start; until then those requests get `503 pii_detector_unavailable`. The live deployment leaves it off.
 4. Wait for the first build. The Docker build downloads the embedding model and verifies its SHA-256, so it takes several minutes.
 5. Check the logs for:
    - Flyway applying migrations V1 to V5.

@@ -10,7 +10,7 @@ This document describes the system as built. Decisions and their alternatives ar
 | Pipeline | `gateway/GatewayService` | Runs every request through the ordered stages below |
 | Providers | `provider/*` | `OpenAiCompatibleProvider` (Gemini, Groq, any OpenAI-style API), `SimulatedProvider`, `ProviderRegistry`, `RoutingService` |
 | Cache | `cache/*` | `CacheKeys`, `EntityFingerprint`, `ContentGuard`, `ResponseCache`, `CacheRepository` (pgvector) |
-| PII | `pii/*` | `PiiDetector` (registry of `Detector`s: `RegexDetector`, `AddressDetector`, `CustomTermsDetector`), `Checksums`, `RedactionSession`, `StreamingRestorer` |
+| PII | `pii/*` | `PiiDetector` (registry of `Detector`s: `RegexDetector`, `AddressDetector`, `CustomTermsDetector`, `NameDetector`), `Checksums`, `RedactionSession`, `StreamingRestorer`; opt-in name model `OnnxNameModel` behind `LoadingNameFinder` (wired by `common/NameDetectionConfig`) |
 | Embeddings | `embedding/*` | `LocalOnnxEmbeddingProvider` (MiniLM, 384 dims), `HashingEmbeddingProvider` |
 | Rate limiting | `ratelimit/RateLimiter` | PostgreSQL token bucket |
 | Budgets | `budget/BudgetService`, `budget/PricingService` | Reserve/settle accounting, list-price cost |
@@ -32,7 +32,7 @@ One deployable backend, one PostgreSQL database, one static frontend. No Redis, 
 | 1 | **auth** | `ApiKeyService.authenticate`: hash the bearer key, check a short-lived in-memory cache, else look up by prefix and compare in constant time | Before reading the body: unauthenticated callers learn nothing else |
 | 2 | **validate** | Model alias exists and is allowed by the policy; `messages` is a non-empty array of at most 200 objects with a `role`; `n` must be 1 | Cheap rejection of malformed requests |
 | 3 | **rate_limit** | Two token buckets per key: requests/min (cost 1) and tokens/min (estimated prompt + completion tokens) | Abuse is stopped before any expensive work |
-| 4 | **pii** | Redact every message's text and every tool-call `arguments` string; `BLOCK` mode rejects with `403 pii_blocked` | Must run before the cache, so the cache never sees raw PII |
+| 4 | **pii** | Redact every message's text and every tool-call `arguments` string; `BLOCK` mode rejects with `403 pii_blocked`. A policy with `PERSON` whose name model is not ready gets `503 pii_detector_unavailable` | Must run before the cache, so the cache never sees raw PII |
 | 5 | **cache** | Exact lookup, then semantic lookup with the entity guard | A hit costs nothing, so it is checked before the budget |
 | 6 | **budget** | Reserve the estimated cost against daily and monthly limits | Only requests that will reach a provider spend money |
 | 7 | **provider** | Route through the alias's provider chain with circuit breakers and fallback | — |
@@ -85,7 +85,7 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 
 ### Eligibility
 
-Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools, functions or `tool_choice`, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, the `no-store` header, or a policy with caching off. The cache is also bypassed when the PII mode is `ALLOW` or the policy masks only some types **and** a probe with all types still finds PII, so raw PII is never written to the cache. The reason is kept on the request context (`GatewayContext.cacheBypassReason`) for debugging; it is not written to the request log or headers, which show only the outcome `bypass`.
+Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools, functions or `tool_choice`, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, the `no-store` header, or a policy with caching off. The cache is also bypassed when the PII mode is `ALLOW` or the policy masks only some rule-based types **and** a probe with all rule-based types (`PiiType.RULE_BASED`) still finds PII, so raw PII is never written to the cache. Names (`PERSON`) are opt-in and not part of this check (ADR-0015). The reason is kept on the request context (`GatewayContext.cacheBypassReason`) for debugging; it is not written to the request log or headers, which show only the outcome `bypass`.
 
 ### Lookup (`ResponseCache.lookup`)
 
@@ -127,7 +127,7 @@ The cache stores a neutral `CachedCompletion` (redacted text, finish reason, tok
 
 ### Detection (`PiiDetector`)
 
-Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most are a `RegexDetector`: a pattern for the shape plus a validator. Addresses use `AddressDetector`; a policy's deny-list uses `CustomTermsDetector`, built per request from the policy's terms.
+Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most are a `RegexDetector`: a pattern for the shape plus a validator. Addresses use `AddressDetector`; a policy's deny-list uses `CustomTermsDetector`, built per request from the policy's terms. Person names use `NameDetector`, which asks the server's `NameFinder` (a local NER model, ADR-0015) and runs only when the policy includes `PERSON`.
 
 | Type | Shape | Extra validation |
 |---|---|---|
@@ -143,14 +143,21 @@ Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most 
 | Bank account | 9–18 digits right after a label: `a/c`, `acct`, `acc`, `account` or `khata`, optionally `no`/`number`/`#` and `is`/`:`/`-` | Not one repeated digit. Without a label a digit run is never an account |
 | Address | Text ending in a 6-digit PIN code: the earliest of the short comma- or line-separated segments before it that holds an address word (road, nagar, sector, colony, ...) or a numbered unit (Flat 302, H.No 8-2-293), plus a short house number just before | No function words (to, the, grew, code, ...) between the start and the PIN code; stops at `:`, `;`, `?`, `!`, a blank line or a sentence end |
 | Custom | The policy's deny-list terms, whole words, any case, longest first | Terms are quoted, never read as regular expressions |
+| Person | Names found by distilbert-NER (int8 ONNX), opt-in: the server needs `PRAHARI_PII_NAMES_ENABLED=true` and the policy needs `PERSON` | Honorifics, greetings, Hinglish particles, punctuation and a possessive `'s` trimmed; spans under two letters dropped. All-lowercase text is capitalised for the model only |
+
+**Person names (ADR-0015).** Every type above except `PERSON` is in `PiiType.RULE_BASED`: found by rules, always available. Names need a model:
+
+- `OnnxNameModel` has a 20 s deadline per call across pieces, and cuts the text at whitespace into pieces of at most 1,000 characters, splits again any piece over 512 tokens, labels each word by its first sub-token, joins name words separated only by spaces, tabs or dots (not line breaks), and maps the tokenizer's code-point offsets to UTF-16 positions. Inference runs on one platform thread (`NativeCallPool`, 64 queued calls, 10 s timeout).
+- `LoadingNameFinder` loads the model on a background thread after startup (about 40 s at 0.1 CPU), then caches results by the SHA-256 of the text (4,096 entries, 30 minutes; digests and positions only), because chat clients resend the whole conversation each turn.
+- **Fails closed.** Until the model is `READY`, or when a call is rejected, times out or fails, `find` throws and the gateway answers `503 pii_detector_unavailable` with `Retry-After: 15`; nothing goes upstream. `GET /api/v1/pii/status` reports `OFF`, `LOADING`, `READY` or `FAILED`, and the policies API refuses `PERSON` while it is `OFF` or `FAILED`.
 
 Matching runs on a **folded** copy of the text of the same length: Unicode digits (for example Devanagari) become ASCII digits, non-breaking and other special spaces become spaces, Unicode dashes become `-`, and fullwidth characters become ASCII. Positions therefore stay valid in the original, and the original value is what gets masked.
 
-Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input).
+Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input). Names (`PERSON`) are settled after all of these: a rule match wins any overlap, and the parts of a name outside every rule match are still masked.
 
 ### Redaction and restore (`RedactionSession`)
 
-- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`, `[ADDRESS_1]`. The placeholder pattern is built from `PiiType`, and type names have at most seven letters. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
+- Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`, `[ADDRESS_1]`, `[PERSON_1]`. The placeholder pattern is built from `PiiType`, and type names have at most seven letters. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
 - **Spoofing guard.** Before detection, any text that already looks like a placeholder (`[PHONE_1]` typed by the caller) gets a zero-width space after `[`, so it can never be restored into someone else's real value.
 - The placeholder-to-value map lives only in memory for the request. It is never logged or stored.
 - `restore` replaces known placeholders; unknown ones are left alone.
@@ -227,6 +234,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 | `prahari_stage_duration_ms` (summary, p50/p95/p99) | `stage` |
 | `prahari_tokens_total` | `direction` (`prompt`, `completion`) |
 | `prahari_redactions_total` | `type` |
+| `prahari_pii_names_unavailable_total` | `status` (`OFF`, `LOADING`, `READY` when one call failed, `FAILED`) |
 | `prahari_provider_failures_total` | `provider`, `reason` |
 | `prahari_cost_inr_total`, `prahari_saved_inr_total` | `model` |
 | `prahari_fallbacks_total` | `from`, `to` |
@@ -277,6 +285,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 | Cache write fails | Logged as a warning; the response is still returned. |
 | Embedding model missing at start | Falls back to hashing embeddings and logs a warning. Vectors are tagged by model, so hashing vectors are never compared with MiniLM vectors. |
 | Embedder overloaded | Inference runs on 1–2 platform threads with a bounded queue (256) and a 10 s timeout; when full, the lookup fails fast and the request skips the cache. |
+| Name model missing, loading, overloaded or failed | Only policies with `PERSON` are affected: they get `503 pii_detector_unavailable` with `Retry-After: 15` and nothing is sent upstream (fail closed, ADR-0015). Other policies never call the model. |
 | Many dashboards open, or a stalled browser | Per-subscriber bounded queues drop that subscriber's events only; the 21st stream for a tenant gets `429`. |
 
 ## 12. Ask Prahari (docs assistant)

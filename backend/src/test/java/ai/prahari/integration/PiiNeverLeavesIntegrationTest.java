@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -140,7 +139,7 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
     @Test
     void accountsAddressesAndDenyListedTermsNeverReachTheProvider() throws Exception {
         Policy withTerms = policies.insert(new Policy(null, tenantId(), "terms-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
-                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true,
+                PiiType.RULE_BASED, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true,
                 List.of("Project Orion")));
         String account = "50100234567891";
         String address = "Flat 302, Sai Residency, Madhapur, Hyderabad 500081";
@@ -156,5 +155,28 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
         assertThat(sent).doesNotContain(account).doesNotContain("Sai Residency").doesNotContain("500081")
                 .doesNotContainIgnoringCase("project orion")
                 .contains("[CUSTOM_1]", "[ACCOUNT_1]", "[ADDRESS_1]");
+    }
+
+    @Test
+    void policyNeedingNamesFailsClosedWhenNameDetectionIsOff() throws Exception {
+        // The test server runs with name detection off, like the default deployment. A policy that
+        // still asks for PERSON (saved directly, past the dashboard's check) must not send the
+        // prompt upstream with names in it.
+        Set<PiiType> withNames = java.util.EnumSet.copyOf(PiiType.RULE_BASED);
+        withNames.add(PiiType.PERSON);
+        Policy names = policies.insert(new Policy(null, tenantId(), "names-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
+                withNames, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of()));
+        var node = mapper.createObjectNode();
+        node.put("model", CAPTURE_ALIAS);
+        node.putArray("messages").addObject().put("role", "user").put("content",
+                "My name is Kiran Deshpande. " + uniqueText());
+
+        var r = chat(key(names, null).plaintext(), mapper.writeValueAsString(node));
+
+        assertThat(r.statusCode()).isEqualTo(503);
+        assertThat(json(r).at("/error/code").stringValue()).isEqualTo("pii_detector_unavailable");
+        assertThat(r.headers().firstValue("Retry-After")).hasValue("15");
+        assertThat(UPSTREAM.findAll(com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+                urlEqualTo("/v1/chat/completions")))).isEmpty();
     }
 }

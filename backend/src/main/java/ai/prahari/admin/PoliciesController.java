@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ai.prahari.admin.auth.AdminPrincipal;
 import ai.prahari.cache.ResponseCache;
+import ai.prahari.pii.NameFinder;
 import ai.prahari.pii.PiiType;
 import ai.prahari.tenancy.ApiKeyService;
 import ai.prahari.tenancy.Policy;
@@ -60,16 +61,28 @@ public class PoliciesController {
         }
     }
 
+    /** What the dashboard needs to offer {@link PiiType#PERSON}: the name model's status. */
+    public record PiiStatus(NameFinder.Status names) {
+    }
+
     private final PolicyRepository policies;
     private final ApiKeyService apiKeys;
     private final ResponseCache cache;
     private final AuditService audit;
+    private final NameFinder names;
 
-    public PoliciesController(PolicyRepository policies, ApiKeyService apiKeys, ResponseCache cache, AuditService audit) {
+    public PoliciesController(PolicyRepository policies, ApiKeyService apiKeys, ResponseCache cache, AuditService audit,
+                              NameFinder names) {
         this.policies = policies;
         this.apiKeys = apiKeys;
         this.cache = cache;
         this.audit = audit;
+        this.names = names;
+    }
+
+    @GetMapping("/pii/status")
+    public PiiStatus piiStatus() {
+        return new PiiStatus(names.status());
     }
 
     @GetMapping("/policies")
@@ -81,6 +94,7 @@ public class PoliciesController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('OWNER','ADMIN')")
     public Policy create(@AuthenticationPrincipal AdminPrincipal me, @Valid @RequestBody PolicyInput body) {
+        requireNamesIfAsked(body);
         Policy created = policies.insert(body.toPolicy(null, me.tenantId()));
         audit.record(me, "policy.created", "policy", created.id(), Map.of("name", body.name()));
         return created;
@@ -90,12 +104,27 @@ public class PoliciesController {
     @PreAuthorize("hasAnyRole('OWNER','ADMIN')")
     public Policy update(@AuthenticationPrincipal AdminPrincipal me, @PathVariable UUID id,
                          @Valid @RequestBody PolicyInput body) {
+        requireNamesIfAsked(body);
         if (!policies.update(body.toPolicy(id, me.tenantId()))) {
             throw new AdminExceptionHandler.NotFoundException("Policy not found");
         }
         apiKeys.invalidateAll(); // keys pick up the change immediately
         audit.record(me, "policy.updated", "policy", id, Map.of("name", body.name(), "piiMode", body.piiMode().name()));
         return policies.findById(me.tenantId(), id).orElseThrow();
+    }
+
+    /**
+     * Refuses {@link PiiType#PERSON} on a server where name detection is off or broken: such a
+     * policy would reject every request with a 503. While the model is still loading it is allowed.
+     */
+    private void requireNamesIfAsked(PolicyInput body) {
+        NameFinder.Status status = names.status();
+        if (body.piiTypes().contains(PiiType.PERSON)
+                && (status == NameFinder.Status.OFF || status == NameFinder.Status.FAILED)) {
+            throw new AdminExceptionHandler.BadRequestException(status == NameFinder.Status.OFF
+                    ? "Name detection is off on this server. Set PRAHARI_PII_NAMES_ENABLED=true to use PERSON."
+                    : "The name model failed to load on this server. Check the server log, then restart.");
+        }
     }
 
     @DeleteMapping("/cache")

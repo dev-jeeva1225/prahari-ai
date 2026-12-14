@@ -5,15 +5,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +29,7 @@ import tools.jackson.databind.ObjectMapper;
 import ai.prahari.TestcontainersConfiguration;
 import ai.prahari.budget.BudgetService;
 import ai.prahari.observability.RequestLogWriter;
+import ai.prahari.pii.NameFinder;
 import ai.prahari.pii.PiiType;
 import ai.prahari.tenancy.ApiKeyService;
 import ai.prahari.tenancy.Policy;
@@ -43,8 +46,43 @@ import ai.prahari.tenancy.TenantBootstrap;
         "prahari.bootstrap.admin-password=test-admin-password-1",
         // Ask Prahari answers through the recording provider, so tests see what it sends.
         "prahari.ask.model=" + IntegrationTestBase.CAPTURE_ALIAS})
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, IntegrationTestBase.NamesConfig.class})
 abstract class IntegrationTestBase {
+
+    /**
+     * The server's {@link NameFinder} in tests: name detection off, as in the default deployment,
+     * unless a test switches in a fake model with {@link SwitchableNameFinder#use}.
+     */
+    static final class SwitchableNameFinder implements NameFinder {
+        private volatile NameFinder delegate = NameFinder.OFF;
+
+        void use(NameFinder finder) {
+            delegate = finder;
+        }
+
+        void reset() {
+            delegate = NameFinder.OFF;
+        }
+
+        @Override
+        public Status status() {
+            return delegate.status();
+        }
+
+        @Override
+        public List<Span> find(String text) {
+            return delegate.find(text);
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class NamesConfig {
+        @Bean
+        @Primary
+        SwitchableNameFinder testNameFinder() {
+            return new SwitchableNameFinder();
+        }
+    }
 
     static final String ADMIN_EMAIL = "admin@test.local";
     static final String ADMIN_PASSWORD = "test-admin-password-1";
@@ -90,6 +128,8 @@ abstract class IntegrationTestBase {
     @Autowired
     TenantBootstrap bootstrap;
     @Autowired
+    SwitchableNameFinder names;
+    @Autowired
     RequestLogWriter logWriter;
 
     final HttpClient http = HttpClient.newHttpClient();
@@ -113,7 +153,7 @@ abstract class IntegrationTestBase {
 
     Policy policy(Policy.PiiMode mode, int rpm) {
         return policies.insert(new Policy(null, tenantId(), "test-" + UUID.randomUUID(), mode,
-                EnumSet.allOf(PiiType.class), true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true, List.of()));
+                PiiType.RULE_BASED, true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true, List.of()));
     }
 
     ApiKeyService.IssuedKey key(Policy policy, BigDecimal dailyLimit) {

@@ -114,7 +114,14 @@ export type ApiKey = z.infer<typeof KeySchema>
 
 export const CreatedKeySchema = z.object({ key: KeySchema, plaintext: z.string() })
 
-export const PiiTypes = ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE', 'ACCOUNT', 'ADDRESS', 'CUSTOM'] as const
+export const PiiTypes = ['EMAIL', 'AADHAAR', 'PAN', 'CARD', 'UPI', 'IFSC', 'PHONE', 'ACCOUNT', 'ADDRESS', 'CUSTOM', 'PERSON'] as const
+
+/** Types found by rules, always available. PERSON needs the server's opt-in name model. */
+export const RuleBasedPiiTypes = PiiTypes.filter((t) => t !== 'PERSON')
+
+/** GET /api/v1/pii/status: whether this server can find person names. */
+export const PiiStatusSchema = z.object({ names: z.enum(['OFF', 'LOADING', 'READY', 'FAILED']) })
+export type PiiStatus = z.infer<typeof PiiStatusSchema>
 
 export const PolicySchema = z.object({
   id: z.string(),

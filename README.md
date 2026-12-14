@@ -103,6 +103,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 **Privacy**
 - Detects Aadhaar (Verhoeff checksum), PAN (holder-type check, including the PAN inside a GSTIN), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails, also when written with Devanagari or fullwidth digits.
 - Detects labelled bank account numbers, postal addresses that end in a PIN code, and each policy's own deny-list of terms (client or project names).
+- Opt-in: person names, found by a small NER model (distilbert-NER, int8) running in-process. Off by default because it adds about 110 MB of memory and about 0.4 s per message on the free plan; when a policy needs names and the model is not ready, the request is refused, never sent unmasked ([ADR-0015](docs/adr/0015-opt-in-person-name-detection.md)).
 - Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
 - Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
 - The cache and the logs store only redacted text, and prompt/response text only when the policy allows it.
@@ -182,11 +183,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
+| Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
 | Ask Prahari search: a section holding the answer in the top 5 | 86.7% (26 of 30) on a held-out set written before the search code, MRR@10 0.658; 90.9% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 284 backend + 51 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 331 backend + 54 frontend + 34 chatbot, plus 4 eval suites / 92.1% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -198,6 +200,8 @@ docker compose -f deploy/docker-compose.yml up -d postgres
 
 # 2. Embedding model for the semantic cache (~90 MB, checksum-verified)
 ./scripts/fetch-embedding-model.sh
+# optional, only for person-name detection (PRAHARI_PII_NAMES_ENABLED=true)
+./scripts/fetch-name-model.sh
 
 # 3. Backend on :8080. The demo API key is printed once in the log.
 cd backend
@@ -252,6 +256,8 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_INR_PER_USD` | `88.0` | Exchange rate for list-price cost in INR |
 | `PRAHARI_EMBEDDING_PROVIDER` | `local` | `local` (ONNX MiniLM) or `hashing` (lexical, for tests) |
 | `PRAHARI_EMBEDDING_MODEL_DIR` | `models/all-MiniLM-L6-v2` | Directory with `model.onnx` and `tokenizer.json` |
+| `PRAHARI_PII_NAMES_ENABLED` | `false` | Load the person-name model so policies can mask `PERSON`. Adds about 110 MB of memory and about 0.4 s per short message on a 0.1 CPU host |
+| `PRAHARI_PII_NAMES_MODEL_DIR` | `models/distilbert-NER` | Directory with `model_int8.onnx`, `tokenizer.json` and `config.json` (`scripts/fetch-name-model.sh`) |
 | `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint (free tier works; on a 429 the next provider in the chain answers) |
 | `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
 | `GEMINI_MODEL` / `GROQ_MODEL` | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names for the real providers |

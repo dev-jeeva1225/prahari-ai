@@ -288,6 +288,25 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void personNamesCannotBeTurnedOnWhileNameDetectionIsOff() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        assertThat(json(s.get("/api/v1/pii/status")).at("/names").stringValue()).isEqualTo("OFF");
+
+        String body = """
+                {"name":"names-%s","piiMode":"REDACT","piiTypes":["PERSON","EMAIL"],"cacheEnabled":true,
+                 "semanticCacheEnabled":true,"similarityThreshold":0.9,"cacheTtlSeconds":3600,"allowedModels":[],
+                 "rpmLimit":60,"tpmLimit":100000,"storeContent":false}""".formatted(UUID.randomUUID());
+        var refused = s.post("/api/v1/policies", body, true);
+        assertThat(refused.statusCode()).isEqualTo(400);
+        assertThat(json(refused).at("/detail").stringValue()).contains("PRAHARI_PII_NAMES_ENABLED");
+
+        var created = s.post("/api/v1/policies", body.replace("\"PERSON\",", ""), true);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String id = json(created).at("/id").stringValue();
+        assertThat(s.put("/api/v1/policies/" + id, body).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void demoViewerCanReadButNotWrite() throws Exception {
         Session s = new Session();
         assertThat(s.post("/api/v1/auth/demo", "{}", true).statusCode()).isEqualTo(200);

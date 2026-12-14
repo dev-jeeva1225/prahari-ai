@@ -98,6 +98,7 @@ class RoutingServiceTest {
                 new PrahariProperties.Security("p", "x".repeat(32), Duration.ofHours(1), false),
                 new PrahariProperties.Cache(0.3),
                 new PrahariProperties.Embedding("hashing", "/tmp"),
+                null,
                 Map.of("simulated", new PrahariProperties.ProviderSettings(false, null, null)),
                 Map.of(), new PrahariProperties.Demo(true, 10, 7), null, new PrahariProperties.Bootstrap(null, null, false));
         registry = new ProviderRegistry(props, mapper);

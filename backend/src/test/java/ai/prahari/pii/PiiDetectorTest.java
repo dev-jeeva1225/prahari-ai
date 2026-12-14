@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class PiiDetectorTest {
 
-    private static final Set<PiiType> ALL = EnumSet.allOf(PiiType.class);
+    private static final Set<PiiType> ALL = PiiType.RULE_BASED;
 
     private static List<PiiDetector.Match> detect(String text) {
         return PiiDetector.detect(text, ALL);

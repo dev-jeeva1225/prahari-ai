@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
@@ -77,6 +76,7 @@ class PiiEvalTest {
                 .append("that must not be flagged (wrong Verhoeff/Luhn check digit, invalid PAN holder type, order and ")
                 .append("invoice numbers, timestamps, OTPs, pin codes, toll-free numbers, account balances, prose ")
                 .append("that mentions a road or a flat rate).\n\n")
+                .append("`PERSON` (names) is measured by `NameEvalTest` in `names-eval.md`. ")
                 .append("`CUSTOM` (a policy's deny-list) is not measured: it matches the policy's own terms exactly ")
                 .append("and is covered by unit tests.\n\n");
 
@@ -104,7 +104,7 @@ class PiiEvalTest {
         List<JsonNode> cases = EvalFiles.readJsonl(EvalFiles.evalsDir().resolve(file));
         Result r = new Result();
         r.cases = cases.size();
-        for (PiiType t : PiiType.values()) {
+        for (PiiType t : PiiType.RULE_BASED) {
             if (t != PiiType.CUSTOM) {
                 r.perType.put(t, new Counts());
             }
@@ -115,7 +115,7 @@ class PiiEvalTest {
             for (JsonNode e : c.get("expected")) {
                 expected.add(new Item(PiiType.valueOf(e.get("type").stringValue()), e.get("value").stringValue()));
             }
-            List<Item> detected = PiiDetector.detect(text, EnumSet.allOf(PiiType.class)).stream()
+            List<Item> detected = PiiDetector.detect(text, PiiType.RULE_BASED).stream()
                     .map(m -> new Item(m.type(), m.value()))
                     .toList();
 

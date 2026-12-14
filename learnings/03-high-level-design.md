@@ -32,7 +32,8 @@
 
 Prompt-injection detection, MCP server, SSO, Kubernetes, billing, multimodal requests, caching
 of tool-call responses, OpenTelemetry tracing, PostgreSQL row-level security (README "Roadmap
-and non-goals"). Also: detecting names and addresses as PII.
+and non-goals"). Names and addresses were also out of scope for v1; addresses came later
+(ADR-0013), and names as an opt-in model (ADR-0015).
 
 ### Key takeaways
 
@@ -52,7 +53,7 @@ and non-goals"). Also: detecting names and addresses as PII.
 | FR-3 | Authenticate by API key; each key has a tenant and a policy | `tenancy/ApiKeyService` |
 | FR-4 | Per-key token-bucket limits (requests/min, tokens/min), `429` + `Retry-After` | `ratelimit/RateLimiter` |
 | FR-5 | Per-key daily/monthly INR budgets, `429 insufficient_quota` | `budget/BudgetService` |
-| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, and a policy's own deny-list terms; policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
+| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, a policy's own deny-list terms and, opt-in, person names (local NER model); policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
 | FR-7 | Restore masked values in responses, including streams | `pii/RedactionSession`, `pii/StreamingRestorer` |
 | FR-8 | Exact cache | `cache/CacheKeys`, `cache/ResponseCache` |
 | FR-9 | Semantic cache with an entity guard | `cache/EntityFingerprint`, `cache/ContentGuard` |
@@ -771,12 +772,13 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Same, with the guard | 0% on 216 negatives; 4.8% (1/21) on the held-out set | same |
 | Hit rate on true paraphrases at 0.90 | 71.4% with guard (74.6% without); 60.0% on the held-out set | same |
 | PII precision / recall | Dev set: 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes. Held-out set (accounts and addresses): 100% / 96.8%, 0/12 false detections | `evals/results/pii-eval.md` |
+| Person names (opt-in model) | Held-out set: 96.6% precision, 90.3% recall (28 of 31 names), F1 0.933. Dev set: 95.1% / 86.7% | `evals/results/names-eval.md` |
 | Ask Prahari search: a section with the answer in the top 5 | 86.7% (26 of 30) on the held-out set, MRR@10 0.658; 90.9% on the dev set | `evals/results/ask-eval.md` |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | `loadtest/results/local-2026-12-10.md` |
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 284 backend + 51 frontend + 34 chatbot tests, plus 3 eval suites; 91.8% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | README |
+| Tests and coverage | 331 backend + 54 frontend + 34 chatbot tests, plus 4 eval suites; 92.1% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall | README |
 
 How to read these:
 

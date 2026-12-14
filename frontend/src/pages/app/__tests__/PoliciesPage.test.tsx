@@ -16,7 +16,7 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function setup(canWrite: boolean) {
+function setup(canWrite: boolean, names: 'OFF' | 'LOADING' | 'READY' | 'FAILED' = 'OFF') {
   const calls: { url: string; method: string; body?: string }[] = []
   document.cookie = 'XSRF-TOKEN=test-token'
   vi.stubGlobal(
@@ -34,6 +34,7 @@ function setup(canWrite: boolean) {
         return json(200, [{ id: 'a1', actorUserId: 'u', action: 'key.created', targetType: 'api_key', targetId: 'k1', details: '{"name":"x"}', createdAt: new Date().toISOString() }])
       }
       if (url.endsWith('/api/v1/demo/models')) return json(200, [{ id: 'prahari/fast', real: false }])
+      if (url.endsWith('/api/v1/pii/status')) return json(200, { names })
       if (url.endsWith('/api/v1/cache') && method === 'DELETE') return json(200, { purged: 7 })
       return json(404, {})
     }),
@@ -56,6 +57,7 @@ describe('PoliciesPage', () => {
     setup(false)
     expect(await screen.findByText('default')).toBeInTheDocument()
     expect(screen.getByText('Exact + semantic')).toBeInTheDocument()
+    expect(screen.getByText('All except names')).toBeInTheDocument()
     expect(await screen.findByText('key.created')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })
@@ -100,5 +102,41 @@ describe('PoliciesPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: /purge cache/i }))
     expect(await screen.findByText(/purged 7 cache entries/i)).toBeInTheDocument()
+  })
+
+  it('keeps person names unavailable while the server has them off', async () => {
+    setup(true, 'OFF')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    const names = await within(dialog).findByRole('checkbox', { name: 'Person names' })
+    expect(await within(dialog).findByText(/PRAHARI_PII_NAMES_ENABLED=true/)).toBeInTheDocument()
+    expect(names).toBeDisabled()
+  })
+
+  it('turns person names on when the server has the model ready', async () => {
+    const { calls } = setup(true, 'READY')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/small AI model/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Person names' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save policy' }))
+
+    const body = JSON.parse(calls.find((c) => c.method === 'PUT')!.body!)
+    expect(body.piiTypes).toContain('PERSON')
+  })
+
+  it('asks to remove person names before saving when the model failed', async () => {
+    policy.piiTypes.push('PERSON')
+    try {
+      setup(true, 'FAILED')
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(await within(dialog).findByText(/Remove Person names to save/)).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Save policy' })).toBeDisabled()
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Person names' }))
+      expect(within(dialog).getByRole('button', { name: 'Save policy' })).toBeEnabled()
+    } finally {
+      policy.piiTypes.pop()
+    }
   })
 })

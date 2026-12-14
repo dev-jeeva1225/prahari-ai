@@ -3,15 +3,8 @@ package ai.prahari.embedding;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import ai.djl.huggingface.tokenizers.Encoding;
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
@@ -19,6 +12,8 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
+
+import ai.prahari.common.NativeCallPool;
 
 /**
  * all-MiniLM-L6-v2 (384 dimensions) running in-process on ONNX Runtime: tokenize, run the
@@ -31,17 +26,15 @@ import ai.onnxruntime.OrtSession;
  * wrapper, which pooled with DJL NDArrays and so loaded the PyTorch engine (hundreds of MB,
  * downloaded at runtime). Together that exceeded 512 MB during startup.
  *
- * <p>Inference and tokenization are native (JNI) calls, and a virtual thread inside a native
- * frame pins its carrier thread. On a one-CPU host that would stall every other request, so
- * the native work runs on a small pool of platform threads and the caller waits on a future,
- * which unmounts the virtual thread. The queue is bounded: when it is full the call fails fast
- * and the gateway skips the cache instead of piling up work.
+ * <p>Inference and tokenization are native (JNI) calls, so they run on a {@link NativeCallPool}
+ * of platform threads. When its queue is full the call fails fast and the gateway skips the
+ * cache instead of piling up work.
  */
 public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoCloseable {
 
     /** The model's input limit in tokens, including the [CLS] and [SEP] special tokens. */
     static final int MAX_TOKENS = 128;
-    private static final long TIMEOUT_MS = 10_000;
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     private final OrtEnvironment environment;
     private final OrtSession session;
@@ -50,7 +43,7 @@ public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoClosea
     private final HuggingFaceTokenizer tokenizer;
     /** Untruncated tokenizer for counting. */
     private final HuggingFaceTokenizer counter;
-    private final ThreadPoolExecutor executor;
+    private final NativeCallPool pool;
 
     public LocalOnnxEmbeddingProvider(String modelDir) throws Exception {
         Path dir = Path.of(modelDir).toAbsolutePath();
@@ -78,13 +71,7 @@ public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoClosea
         }
         this.needsTokenTypeIds = session.getInputNames().contains("token_type_ids");
         int threads = Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors()));
-        AtomicInteger n = new AtomicInteger();
-        this.executor = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(256), r -> {
-                    Thread t = new Thread(r, "onnx-embed-" + n.incrementAndGet());
-                    t.setDaemon(true);
-                    return t;
-                }, new ThreadPoolExecutor.AbortPolicy());
+        this.pool = new NativeCallPool("onnx-embed", threads, 256, TIMEOUT);
     }
 
     @Override
@@ -94,7 +81,7 @@ public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoClosea
 
     @Override
     public float[] embed(String text) {
-        return onPlatformThread(() -> {
+        return pool.call(() -> {
             float[] v = infer(text);
             HashingEmbeddingProvider.normalize(v);
             return v;
@@ -139,30 +126,12 @@ public class LocalOnnxEmbeddingProvider implements EmbeddingProvider, AutoClosea
 
     @Override
     public boolean truncates(String text) {
-        return onPlatformThread(() -> counter.encode(text).getIds().length > MAX_TOKENS);
-    }
-
-    private <T> T onPlatformThread(Callable<T> work) {
-        Future<T> future = executor.submit(work);
-        try {
-            return future.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while embedding", e);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new IllegalStateException("Embedding timed out", e);
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            throw cause instanceof RuntimeException re ? re : new IllegalStateException("Embedding failed", cause);
-        }
+        return pool.call(() -> counter.encode(text).getIds().length > MAX_TOKENS);
     }
 
     @Override
     public void close() throws Exception {
-        executor.shutdown();
-        executor.awaitTermination(5, TimeUnit.SECONDS);
+        pool.close();
         counter.close();
         tokenizer.close();
         session.close();

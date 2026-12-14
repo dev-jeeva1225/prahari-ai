@@ -1,0 +1,60 @@
+{"id": 1, "text": "My name is Kiran Deshpande and I was charged twice.", "expected": [{"type": "PERSON", "value": "Kiran Deshpande"}], "kind": "intro"}
+{"id": 2, "text": "Hello, I am Swati Agarwal, my OTP is not coming.", "expected": [{"type": "PERSON", "value": "Swati Agarwal"}], "kind": "intro"}
+{"id": 3, "text": "This is Manoj Tiwari from Patna.", "expected": [{"type": "PERSON", "value": "Manoj Tiwari"}], "kind": "intro"}
+{"id": 4, "text": "Myself Raghav Bansal, please unblock my account.", "expected": [{"type": "PERSON", "value": "Raghav Bansal"}], "kind": "intro"}
+{"id": 5, "text": "I'm Divya Reddy, the payment failed at checkout.", "expected": [{"type": "PERSON", "value": "Divya Reddy"}], "kind": "intro"}
+{"id": 6, "text": "Kindly ask Mr. Naveen Chandra to sign the mandate.", "expected": [{"type": "PERSON", "value": "Naveen Chandra"}], "kind": "honorific"}
+{"id": 7, "text": "Mrs. Usha Rani is the nominee.", "expected": [{"type": "PERSON", "value": "Usha Rani"}], "kind": "honorific"}
+{"id": 8, "text": "Shri Ram Prasad Yadav has applied for a loan.", "expected": [{"type": "PERSON", "value": "Ram Prasad Yadav"}], "kind": "honorific"}
+{"id": 9, "text": "Ms. Tanvi Shah emailed about the chargeback.", "expected": [{"type": "PERSON", "value": "Tanvi Shah"}], "kind": "honorific"}
+{"id": 10, "text": "Prof. Arvind Saxena is the guarantor.", "expected": [{"type": "PERSON", "value": "Arvind Saxena"}], "kind": "honorific"}
+{"id": 11, "text": "Signed: R. Krishnamurthy", "expected": [{"type": "PERSON", "value": "R. Krishnamurthy"}], "kind": "initials"}
+{"id": 12, "text": "Payment from V. K. Menon is pending.", "expected": [{"type": "PERSON", "value": "V. K. Menon"}], "kind": "initials"}
+{"id": 13, "text": "A. Jayalakshmi updated her mobile number.", "expected": [{"type": "PERSON", "value": "A. Jayalakshmi"}], "kind": "initials"}
+{"id": 14, "text": "Harpreet Singh Sandhu wants to close the FD.", "expected": [{"type": "PERSON", "value": "Harpreet Singh Sandhu"}], "kind": "regional"}
+{"id": 15, "text": "Abdul Rehman Qureshi called twice today.", "expected": [{"type": "PERSON", "value": "Abdul Rehman Qureshi"}], "kind": "regional"}
+{"id": 16, "text": "Please verify the KYC of Subhashree Mohanty.", "expected": [{"type": "PERSON", "value": "Subhashree Mohanty"}], "kind": "regional"}
+{"id": 17, "text": "Joseph D'Souza reported a fraud transaction.", "expected": [{"type": "PERSON", "value": "Joseph D'Souza"}], "kind": "christian"}
+{"id": 18, "text": "Arindam Mukherjee and Pallavi Ghosh share the account.", "expected": [{"type": "PERSON", "value": "Arindam Mukherjee"}, {"type": "PERSON", "value": "Pallavi Ghosh"}], "kind": "multi"}
+{"id": 19, "text": "Zothansangi Ralte from Aizawl asked about UPI limits.", "expected": [{"type": "PERSON", "value": "Zothansangi Ralte"}], "kind": "regional"}
+{"id": 20, "text": "Thirumalai Selvan wants the statement in Tamil.", "expected": [{"type": "PERSON", "value": "Thirumalai Selvan"}], "kind": "regional"}
+{"id": 21, "text": "Account holder name: Bhavesh Patel", "expected": [{"type": "PERSON", "value": "Bhavesh Patel"}], "kind": "form"}
+{"id": 22, "text": "Nominee: Shreya Kapoor (daughter)", "expected": [{"type": "PERSON", "value": "Shreya Kapoor"}], "kind": "form"}
+{"id": 23, "text": "Customer name - Ritu Chauhan", "expected": [{"type": "PERSON", "value": "Ritu Chauhan"}], "kind": "form"}
+{"id": 24, "text": "Name of applicant: Imran Khan Pathan", "expected": [{"type": "PERSON", "value": "Imran Khan Pathan"}], "kind": "form"}
+{"id": 25, "text": "my name is rahul mehta and my upi is not working", "expected": [{"type": "PERSON", "value": "rahul mehta"}], "kind": "lowercase"}
+{"id": 26, "text": "hi i am sneha kulkarni, refund kab aayega", "expected": [{"type": "PERSON", "value": "sneha kulkarni"}], "kind": "lowercase"}
+{"id": 27, "text": "pls connect me to someone, this is ajay", "expected": [{"type": "PERSON", "value": "ajay"}], "kind": "lowercase"}
+{"id": 28, "text": "Mera naam Pankaj Mishra hai.", "expected": [{"type": "PERSON", "value": "Pankaj Mishra"}], "kind": "hinglish"}
+{"id": 29, "text": "Meri behen Nisha ka card kho gaya.", "expected": [{"type": "PERSON", "value": "Nisha"}], "kind": "hinglish"}
+{"id": 30, "text": "Aap Vinod ji ko bol dijiye ki payment ho gaya.", "expected": [{"type": "PERSON", "value": "Vinod"}], "kind": "hinglish"}
+{"id": 31, "text": "Please tell Suresh the refund is done.", "expected": [{"type": "PERSON", "value": "Suresh"}], "kind": "single"}
+{"id": 32, "text": "Thanks Meera, that solved it!", "expected": [{"type": "PERSON", "value": "Meera"}], "kind": "single"}
+{"id": 33, "text": "Hi Farhan, your ticket is resolved.", "expected": [{"type": "PERSON", "value": "Farhan"}], "kind": "single"}
+{"id": 34, "text": "Anjali's EMI bounced this month.", "expected": [{"type": "PERSON", "value": "Anjali"}], "kind": "possessive"}
+{"id": 35, "text": "Prateek and Shruti both lost access after the update.", "expected": [{"type": "PERSON", "value": "Prateek"}, {"type": "PERSON", "value": "Shruti"}], "kind": "multi"}
+{"id": 36, "text": "Please transfer from Gopal Krishnan to Lata Iyengar.", "expected": [{"type": "PERSON", "value": "Gopal Krishnan"}, {"type": "PERSON", "value": "Lata Iyengar"}], "kind": "multi"}
+{"id": 37, "text": "Robert Wilson from Texas is asking about INR payouts.", "expected": [{"type": "PERSON", "value": "Robert Wilson"}], "kind": "western"}
+{"id": 38, "text": "Maria Garcia needs the invoice in English.", "expected": [{"type": "PERSON", "value": "Maria Garcia"}], "kind": "western"}
+{"id": 39, "text": "Dr. Nandini Rao is listed as the doctor.", "expected": [{"type": "PERSON", "value": "Nandini Rao"}], "kind": "honorific"}
+{"id": 40, "text": "Chat from Yash: app not opening", "expected": [{"type": "PERSON", "value": "Yash"}], "kind": "chat"}
+{"id": 41, "text": "Escalated by Karthik Subramanian (L2 support).", "expected": [{"type": "PERSON", "value": "Karthik Subramanian"}], "kind": "form"}
+{"id": 42, "text": "Please update the name to Akash Verma Singh.", "expected": [{"type": "PERSON", "value": "Akash Verma Singh"}], "kind": "form"}
+{"id": 43, "text": "Our office is on Nehru Place, near the metro.", "expected": [], "kind": "negative_place"}
+{"id": 44, "text": "Deliver it to Rajiv Chowk station please.", "expected": [], "kind": "negative_place"}
+{"id": 45, "text": "The Ganga Express was late so I missed the delivery.", "expected": [], "kind": "negative_place"}
+{"id": 46, "text": "Indira Gandhi International Airport lounge charges are wrong.", "expected": [], "kind": "negative_place"}
+{"id": 47, "text": "My Bajaj Finserv EMI card is blocked.", "expected": [], "kind": "negative_brand"}
+{"id": 48, "text": "I paid with Paytm and Google Pay but both failed.", "expected": [], "kind": "negative_brand"}
+{"id": 49, "text": "Adani Gas bill payment is stuck.", "expected": [], "kind": "negative_brand"}
+{"id": 50, "text": "Infosys salary credit has not come.", "expected": [], "kind": "negative_brand"}
+{"id": 51, "text": "Happy Navratri! Is the branch open?", "expected": [], "kind": "negative_festival"}
+{"id": 52, "text": "Ganesh Chaturthi holiday, will the transfer be delayed?", "expected": [], "kind": "negative_festival"}
+{"id": 53, "text": "The rose gold phone case was not delivered.", "expected": [], "kind": "negative_word"}
+{"id": 54, "text": "Please hurry, it is urgent.", "expected": [], "kind": "negative_word"}
+{"id": 55, "text": "The KYC status shows PENDING on the dashboard.", "expected": [], "kind": "negative_acronym"}
+{"id": 56, "text": "Our Relationship Manager will reach out.", "expected": [], "kind": "negative_title"}
+{"id": 57, "text": "The Support Team closed my ticket without reply.", "expected": [], "kind": "negative_title"}
+{"id": 58, "text": "Section 80C deduction was not applied.", "expected": [], "kind": "negative_word"}
+{"id": 59, "text": "I want to know the IFSC code of the Main Branch.", "expected": [], "kind": "negative_title"}
+{"id": 60, "text": "Diamond and Gold plan users get cashback.", "expected": [], "kind": "negative_word"}

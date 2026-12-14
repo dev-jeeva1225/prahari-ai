@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Bank accounts, postal addresses and deny-listed terms. */
 class PiiCoverageTest {
 
-    private static final Set<PiiType> ALL = EnumSet.allOf(PiiType.class);
+    private static final Set<PiiType> ALL = PiiType.RULE_BASED;
 
     private static List<PiiDetector.Match> detect(String text) {
         return PiiDetector.detect(text, ALL);
@@ -155,7 +155,7 @@ class PiiCoverageTest {
 
     @Test
     void newTypesRoundTripThroughRedaction() {
-        RedactionSession s = new RedactionSession(ALL, List.of("Project Orion"));
+        RedactionSession s = new RedactionSession(ALL, List.of("Project Orion"), NameFinder.OFF);
         String original = "Project Orion refund to a/c 50100234567891, ship to Flat 302, Sai Residency, Hyderabad 500081";
         String redacted = s.redact(original);
         assertThat(redacted).isEqualTo("[CUSTOM_1] refund to a/c [ACCOUNT_1], ship to [ADDRESS_1]");

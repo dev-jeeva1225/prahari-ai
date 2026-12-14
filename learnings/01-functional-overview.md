@@ -175,7 +175,7 @@ The scenarios below use the default setup: the model alias `prahari/fast`, whose
 
 | Policy field | Default value |
 |---|---|
-| PII mode | `REDACT`, all 10 types |
+| PII mode | `REDACT`, all 10 rule-based types (person names are opt-in and off) |
 | Exact cache / semantic cache | on / on |
 | Similarity threshold | 0.90 |
 | Cache time-to-live | 86,400 s (24 h) |
@@ -494,8 +494,8 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
    (read-only banner). The demo session ends, the login page opens at `/login?next=<path>`,
    and after signing in the admin returns to the page they were on.
 7. The demo policy has `store_content` off, so request details show no text either.
-   Anything the PII detector misses (names, addresses) is therefore never shown to other
-   anonymous visitors.
+   Anything the PII detector misses (names while name detection is off, unusual addresses) is
+   therefore never shown to other anonymous visitors.
 
 ### Scenario M: an admin creates, rotates and revokes keys
 
@@ -589,7 +589,7 @@ and the docs:
 
 | Not done | Why it matters |
 |---|---|
-| Detect names, addresses or free-text personal data | Detection is regex plus checksums for 7 structured types. A name typed in a prompt goes to the provider. |
+| Detect every kind of free-text personal data | Rules cover 10 types (IDs, cards, phones, emails, labelled accounts, addresses with a PIN code, deny-list terms). Names are masked only when the operator turns on the name model and the policy includes `PERSON` (ADR-0015); it found 28 of 31 names on the held-out set. Otherwise a name typed in a prompt goes to the provider, as does a date of birth or a medical condition written in words. |
 | Prompt-injection detection | No classifier for malicious prompts. |
 | Cache tool-using, high-temperature, multi-choice or image requests | These are bypassed on purpose: their answers vary or depend on live data. |
 | Guarantee zero false semantic hits | The guard is heuristic. The held-out eval still found 1 false hit in 21 ("Mark the invoice as paid" vs "as unpaid"). |

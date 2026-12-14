@@ -48,6 +48,11 @@ public class GatewayException extends RuntimeException {
                 "The " + period + " budget for this API key is exhausted.");
     }
 
+    /** A dependency the request needs is not ready; the client may retry after {@code retryAfter}. */
+    public static GatewayException serviceUnavailable(String code, String message, Duration retryAfter) {
+        return new GatewayException(503, "server_error", code, message, retryAfter);
+    }
+
     public int status() {
         return status;
     }

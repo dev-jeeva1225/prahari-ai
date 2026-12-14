@@ -37,27 +37,40 @@ public final class RedactionSession {
 
     private final Set<PiiType> enabled;
     private final List<String> customTerms;
+    private final NameFinder names;
     private final Map<String, String> valueToPlaceholder = new HashMap<>();
     private final Map<String, String> placeholderToValue = new LinkedHashMap<>();
     private final Map<PiiType, Integer> counters = new EnumMap<>(PiiType.class);
 
+    /** A session for rule-based types only: {@code enabled} must not contain {@link PiiType#PERSON}. */
     public RedactionSession(Set<PiiType> enabled) {
-        this(enabled, List.of());
+        this(enabled, List.of(), NameFinder.OFF);
+        if (enabled.contains(PiiType.PERSON)) {
+            throw new IllegalArgumentException("PERSON needs a NameFinder");
+        }
     }
 
-    /** {@code customTerms} is the policy's deny-list, masked as {@link PiiType#CUSTOM} when that type is enabled. */
-    public RedactionSession(Set<PiiType> enabled, List<String> customTerms) {
+    /**
+     * @param customTerms the policy's deny-list, masked as {@link PiiType#CUSTOM} when that type is enabled
+     * @param names       finds names when {@link PiiType#PERSON} is enabled
+     */
+    public RedactionSession(Set<PiiType> enabled, List<String> customTerms, NameFinder names) {
         this.enabled = enabled;
         this.customTerms = customTerms == null ? List.of() : List.copyOf(customTerms);
+        this.names = names;
     }
 
-    /** Replaces every detected value in {@code text} with its placeholder. */
+    /**
+     * Replaces every detected value in {@code text} with its placeholder.
+     *
+     * @throws NameDetectionUnavailableException when names are enabled and cannot be found
+     */
     public String redact(String text) {
         if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return text;
         }
         String safe = neutralizePlaceholders(text);
-        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled, customTerms);
+        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled, customTerms, names);
         if (matches.isEmpty()) {
             return safe;
         }
@@ -116,8 +129,8 @@ public final class RedactionSession {
                 yield d.length() > 10 ? d.substring(d.length() - 10) : d;
             }
             case EMAIL, UPI, PAN, IFSC, CUSTOM -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
-            // "Flat 3,  MG Road" and "flat 3, mg road" are the same address.
-            case ADDRESS -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+            // "Flat 3,  MG Road" and "flat 3, mg road" are the same address; "Ravi  Kumar" and "ravi kumar" the same name.
+            case ADDRESS, PERSON -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
         };
     }
 

@@ -377,10 +377,30 @@ the mapping exists only in memory for that request. (The code calls it redaction
 precision and recall on 674 synthetic entities and 0 false detections on 150 look-alikes, and
 100% precision and 96.8% recall on a small hand-written held-out set for accounts and addresses.
 
+### Names and NER (named-entity recognition)
+
+Names have no shape and no checksum: "Ravi" is a name, "Gandhi Nagar" a place, "Tata" a brand.
+**NER** models label each word with an entity type. They are **token classifiers**: the text is
+split into **sub-tokens** ("Balasubramaniam" becomes "Ba", "##la", ...), and the model gives each
+one a label in the **BIO** scheme: `B-PER` (begins a person name), `I-PER` (inside one), `O`
+(outside any entity), plus the same for places, organisations and other things.
+
+Prahari's opt-in name detector (ADR-0015) runs distilbert-NER, a 66 MB **int8** model (weights
+stored as 8-bit integers instead of 32-bit floats: four times smaller, slightly less accurate),
+on ONNX Runtime. A model reads at most 512 tokens at once, so long text is scanned in pieces.
+It is off by default because it costs about 110 MB of memory and about 0.4 s per message on
+the free server. **Fail closed** means that when the model cannot answer, the request is refused
+rather than sent with names unmasked.
+
+**Why it matters in Prahari:** the model is in `…/prahari/pii/OnnxNameModel.java`, the clean-up
+rules in `…/prahari/pii/NameSpans.java`. The name eval (`evals/results/names-eval.md`) found 28
+of 31 names on a hand-written held-out set, with one false detection.
+
 ### Key takeaways
 
 - Regex finds the shape; checksums reject look-alikes.
 - Reversible placeholders let the model reason about "the Aadhaar" without seeing it.
+- Names need a model; Prahari's is opt-in because of its memory and latency cost.
 
 ---
 

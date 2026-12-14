@@ -89,6 +89,7 @@ const errors: [string, string, string][] = [
   ['429', 'rate_limit_exceeded', 'Request or token rate limit hit. Honour the Retry-After header (seconds).'],
   ['429', 'insufficient_quota', 'The key\'s daily or monthly ₹ budget is used up.'],
   ['503', 'all_providers_failed', 'Every provider in the alias\'s fallback chain failed or has an open circuit. Retry after the Retry-After header.'],
+  ['503', 'pii_detector_unavailable', 'The key\'s policy masks person names and the name model is not ready (still loading after a restart, off or failed). Nothing was sent upstream. Retry after the Retry-After header.'],
   ['502', 'all_providers_failed', 'Every provider rejected the gateway\'s own key or model name. A configuration problem; retrying will not help.'],
 ]
 
