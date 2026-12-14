@@ -7,10 +7,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 
@@ -34,7 +32,7 @@ class AskPrahariIntegrationTest extends IntegrationTestBase {
 
     @Test
     void searchFindsTheSectionThatNamesAnExactIdentifier() throws Exception {
-        HttpResponse<String> r = get("/api/v1/ask/search?q=" + URLEncoder.encode("insufficient_quota", StandardCharsets.UTF_8));
+        HttpResponse<String> r = postJson("/api/v1/ask/search", question("insufficient_quota"));
         assertThat(r.statusCode()).isEqualTo(200);
         JsonNode sources = json(r).get("sources");
         assertThat(sources).isNotEmpty();
@@ -48,9 +46,12 @@ class AskPrahariIntegrationTest extends IntegrationTestBase {
 
     @Test
     void searchRejectsAnEmptyOrOverlongQuestion() throws Exception {
-        assertThat(get("/api/v1/ask/search?q=").statusCode()).isEqualTo(400);
-        assertThat(get("/api/v1/ask/search?q=" + "a".repeat(301)).statusCode()).isEqualTo(400);
-        assertThat(postAsk("{\"question\":\"  \"}").statusCode()).isEqualTo(400);
+        assertThat(postJson("/api/v1/ask/search", question(" ")).statusCode()).isEqualTo(400);
+        assertThat(postJson("/api/v1/ask/search", question("a".repeat(301))).statusCode()).isEqualTo(400);
+        assertThat(postJson("/api/v1/ask/search", "{}").statusCode()).isEqualTo(400);
+        assertThat(postAsk(question("  ")).statusCode()).isEqualTo(400);
+        // A question never travels in the URL.
+        assertThat(get("/api/v1/ask/search?q=hello").statusCode()).isEqualTo(405);
     }
 
     @Test
@@ -92,6 +93,26 @@ class AskPrahariIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void aRotatedDocsBotKeyIsFoundAgain() throws Exception {
+        java.util.UUID original = bootstrap.demo().docsKeyId();
+        var policyId = jdbc.sql("SELECT policy_id FROM api_keys WHERE id = ?").param(original).query(java.util.UUID.class).single();
+        var replacement = apiKeys.issue(tenantId(), policyId, TenantBootstrap.DOCS_KEY_NAME);
+        apiKeys.revoke(tenantId(), original);
+        try {
+            stubAnswer("Keys are HMAC hashed [1].");
+            JsonNode answer = json(postAsk(question("How are API keys stored? " + uniqueText())));
+            assertThat(answer.get("reason").isNull()).isTrue();
+            logWriter.drainAll();
+            String keyId = jdbc.sql("SELECT api_key_id::text FROM request_logs WHERE request_id = ?")
+                    .param(answer.get("trace").get("requestId").stringValue()).query(String.class).single();
+            assertThat(keyId).isEqualTo(replacement.id().toString());
+        } finally {
+            jdbc.sql("UPDATE api_keys SET status = 'ACTIVE' WHERE id = ?").param(original).update();
+            apiKeys.revoke(tenantId(), replacement.id());
+        }
+    }
+
+    @Test
     void providerFailureStillReturnsSources() throws Exception {
         UPSTREAM.resetAll();
         UPSTREAM.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse().withStatus(400)
@@ -128,7 +149,11 @@ class AskPrahariIntegrationTest extends IntegrationTestBase {
     }
 
     private HttpResponse<String> postAsk(String body) throws Exception {
-        return http.send(HttpRequest.newBuilder(URI.create(url("/api/v1/ask"))).timeout(Duration.ofSeconds(30))
+        return postJson("/api/v1/ask", body);
+    }
+
+    private HttpResponse<String> postJson(String path, String body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create(url(path))).timeout(Duration.ofSeconds(30))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                 HttpResponse.BodyHandlers.ofString());
     }

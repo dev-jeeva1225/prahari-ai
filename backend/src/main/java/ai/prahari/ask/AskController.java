@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import ai.prahari.common.ClientIpResolver;
@@ -58,11 +57,11 @@ public class AskController {
         return new StatusView(s.chunks(), s.embedded(), ask.answersAvailable());
     }
 
-    @GetMapping("/search")
-    public AskService.SearchResults search(HttpServletRequest request,
-                                           @RequestParam("q") @NotBlank @Size(max = 300) String question) {
+    /** POST, not GET: a question can hold personal data, and URLs end up in proxy and platform logs. */
+    @PostMapping("/search")
+    public AskService.SearchResults search(HttpServletRequest request, @Valid @RequestBody AskInput body) {
         limit(request, "ask-search-ip:", SEARCHES_PER_MINUTE);
-        return ask.search(question.strip());
+        return ask.search(body.question().strip());
     }
 
     @PostMapping

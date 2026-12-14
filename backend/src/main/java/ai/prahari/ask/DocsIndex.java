@@ -48,9 +48,12 @@ public class DocsIndex {
     private volatile boolean stopping;
 
     DocsIndex(EmbeddingProvider embeddings, DocEmbeddingRepository repository) {
+        long start = System.nanoTime();
         this.corpus = DocsCorpus.fromClasspath();
         this.vectors = new VectorIndex(corpus.size());
         this.search = new DocsSearch(corpus, new LexicalIndex(corpus.chunks()), vectors, embeddings);
+        log.info("Ask Prahari: keyword index of {} documentation chunks built in {} ms", corpus.size(),
+                (System.nanoTime() - start) / 1_000_000);
         this.embeddings = embeddings;
         this.repository = repository;
     }

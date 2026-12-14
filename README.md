@@ -116,7 +116,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 **Ask Prahari (docs assistant)**
 - The docs page answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
 - Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
-- Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and off-topic questions never reach the model.
+- Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 
 **Observability and operations**
 - Request log with stage timings, attempts, tokens, cost, cache outcome and redaction counts.
@@ -186,7 +186,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 281 backend + 44 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 284 backend + 44 frontend + 34 chatbot, plus 3 eval suites / 91.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.1% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 

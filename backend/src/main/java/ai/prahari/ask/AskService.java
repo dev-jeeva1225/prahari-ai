@@ -2,7 +2,7 @@ package ai.prahari.ask;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Optional;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,7 +52,10 @@ public class AskService {
     /** Sections listed in search mode. */
     static final int SEARCH_RESULTS = 8;
     static final String NOT_IN_DOCS = "NOT_IN_DOCS";
-    private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,2}(?:\\s*,\\s*\\d{1,2})*)]");
+    /** A citation with the spaces before it, so a dropped citation leaves no gap before the full stop. */
+    private static final Pattern CITATION = Pattern.compile("(\\s*)\\[(\\d{1,2}(?:\\s*,\\s*\\d{1,2})*)]");
+    private static final Pattern REFUSAL = Pattern.compile("^\\W*NOT[\\s_]+IN[\\s_]+(?:THE[\\s_]+)?DOCS\\b",
+            Pattern.CASE_INSENSITIVE);
 
     static final String INSTRUCTIONS = """
             You are Ask Prahari, the documentation assistant of Prahari AI, an open-source LLM gateway.
@@ -150,11 +153,16 @@ public class AskService {
             return noAnswer(question, NoAnswer.QUOTA, sources, null);
         }
 
+        ApiKeyPrincipal principal = docsBot().orElse(null);
+        if (principal == null) {
+            log.warn("Ask Prahari: no active {} key; showing sources only", TenantBootstrap.DOCS_KEY_NAME);
+            return noAnswer(question, NoAnswer.UNAVAILABLE, sources, null);
+        }
         GatewayContext ctx = new GatewayContext(Ids.newRequestId(), GatewayContext.Overrides.NONE);
         long start = System.nanoTime();
         String reply;
         try {
-            GatewayResult response = gateway.handle(ctx, null, docsBot(), request(question, result.hits()),
+            GatewayResult response = gateway.handle(ctx, null, principal, request(question, result.hits()),
                     ClientOptions.DEFAULT, null);
             JsonNode choice = response.body().get("choices").get(0);
             reply = Json.text(choice.get("message"), "content");
@@ -170,7 +178,8 @@ public class AskService {
     /** Turns the model's reply into an answer, or into a reason when it is not usable. */
     static Answer interpret(String question, String reply, List<Source> sources, Trace trace) {
         String text = reply == null ? "" : reply.strip();
-        if (text.isEmpty() || text.toUpperCase(Locale.ROOT).replace(' ', '_').contains(NOT_IN_DOCS)) {
+        // Only a reply that starts with the marker is a refusal: an answer may mention "not in the docs" in passing.
+        if (text.isEmpty() || REFUSAL.matcher(text).find()) {
             return noAnswer(question, NoAnswer.NOT_IN_DOCS, sources, trace);
         }
         TreeSet<Integer> cited = new TreeSet<>();
@@ -178,7 +187,7 @@ public class AskService {
         StringBuilder out = new StringBuilder();
         while (m.find()) {
             List<String> valid = new ArrayList<>();
-            for (String n : m.group(1).split("\\s*,\\s*")) {
+            for (String n : m.group(2).split("\\s*,\\s*")) {
                 int number = Integer.parseInt(n.strip());
                 if (number >= 1 && number <= sources.size()) {
                     cited.add(number);
@@ -186,14 +195,14 @@ public class AskService {
                 }
             }
             // A number that names no source is dropped rather than shown as a broken link.
-            m.appendReplacement(out, valid.isEmpty() ? "" : Matcher.quoteReplacement("[" + String.join(", ", valid) + "]"));
+            m.appendReplacement(out, valid.isEmpty() ? ""
+                    : Matcher.quoteReplacement(m.group(1) + "[" + String.join(", ", valid) + "]"));
         }
         m.appendTail(out);
         if (cited.isEmpty()) {
             return noAnswer(question, NoAnswer.UNCITED, sources, trace);
         }
-        return new Answer(question, out.toString().replaceAll(" +([.,;:])", "$1").strip(), List.copyOf(cited), null,
-                sources, trace);
+        return new Answer(question, out.toString().strip(), List.copyOf(cited), null, sources, trace);
     }
 
     private ObjectNode request(String question, List<DocsSearch.Hit> hits) {
@@ -226,9 +235,15 @@ public class AskService {
         return new Answer(question, null, List.of(), reason, sources, trace);
     }
 
-    private ApiKeyPrincipal docsBot() {
+    /**
+     * The docs-bot key. An admin may have rotated or revoked the key created at start-up, so fall
+     * back to the newest active key with that name; none means no written answers until a restart
+     * creates one again.
+     */
+    private Optional<ApiKeyPrincipal> docsBot() {
         var demo = bootstrap.demo();
         return apiKeys.principalFor(demo.tenantId(), demo.docsKeyId())
-                .orElseThrow(() -> new IllegalStateException("The docs-bot key is missing or revoked"));
+                .or(() -> bootstrap.activeDemoKey(TenantBootstrap.DOCS_KEY_NAME)
+                        .flatMap(id -> apiKeys.principalFor(demo.tenantId(), id)));
     }
 }

@@ -27,13 +27,13 @@ A docs assistant on the docs page solves that, and it is also a fair test of the
 
 **Written answers go through the gateway.** `AskService` sends the six best sections, numbered, and the question to the model alias `prahari.ask.model` (default `prahari/smart`) with the `docs-bot` API key of the demo tenant. The request is therefore masked, cached, rate limited, budgeted (₹20 a day) and logged like any other, and it shows up in the demo dashboard. The prompt tells the model to cite every statement as `[n]`, to answer in at most 150 words, to reply `NOT_IN_DOCS` when the sources do not answer, and to treat the question and the sources as data.
 
-**The reply is checked before it is shown.** Citation numbers that name no source are removed. An answer with no valid citation is not shown (`UNCITED`). `NOT_IN_DOCS` in any spelling is a refusal.
+**The reply is checked before it is shown.** Citation numbers that name no source are removed. An answer with no valid citation is not shown (`UNCITED`). A reply that starts with `NOT_IN_DOCS`, in any spelling, is a refusal; an answer that only mentions the phrase is not.
 
-**Off-topic questions never reach the model.** When the best cosine similarity of any chunk is below 0.25 (chosen on the dev set for MiniLM), the question is treated as off topic. The threshold applies only to MiniLM; the hashing fallback has a different scale.
+**Clearly off-topic questions never reach the model.** When the best cosine similarity of any chunk is below 0.25 (chosen on the dev set for MiniLM), the question is treated as off topic. The threshold applies only to MiniLM; the hashing fallback has a different scale.
 
 **There is always an answer to show.** Whenever no written answer is possible, the visitor gets the matching sections and the reason: not in the docs, off topic, no model configured, daily quota used (`prahari.ask.answers-per-day`, default 200), uncited answer, or gateway failure.
 
-**Public, but limited.** `/api/v1/ask/**` needs no login and no CSRF token (it is sessionless, like the demo endpoints). Searches are limited to 30 per minute per IP, written answers to 6, and all visitors together to 300 per minute.
+**Public, but limited.** `/api/v1/ask/**` needs no login and no CSRF token (it is sessionless, like the demo endpoints). Search and answers are POST requests, so questions, which may hold personal data, never appear in URLs and proxy logs. Searches are limited to 30 per minute per IP, written answers to 6, and all visitors together to 300 per minute.
 
 **Honest measurement.** `evals/ask/questions.jsonl` (44 questions plus 6 off-topic, used for tuning) and `evals/ask/holdout.jsonl` (30 plus 6, written before the search code and never used for tuning). A result counts as relevant when it contains the fact that answers the question, matched by a regular expression, so a copy of the fact on another page also counts. `AskEvalTest` reports Hit@1, Hit@3, Hit@5 and MRR@10 for keywords, meaning and hybrid in `evals/results/ask-eval.md`. `evals/ask/run_answers.py` measures written answers against a running backend with a real model.
 
@@ -45,7 +45,8 @@ A docs assistant on the docs page solves that, and it is also a fair test of the
 - Written answers need a real model. Locally and in CI the assistant only searches, and the written-answer numbers come from a run against the deployed backend.
 - Every written answer costs one model call from the shared free quota. Repeated questions are served by Prahari's own cache.
 - The repository holds a second copy of the docs text, about 600 KB. Updating docs needs one more command, and CI enforces it.
-- Lucene adds about 6.6 MB of jars (core and the English analyzer). The index for the whole corpus is a few megabytes of heap.
+- Lucene adds about 6.6 MB of jars (core and the English analyzer).
+- Measured in a 512 MB, 0.1-CPU container on an empty database (the first deploy): the background thread embedded all 675 chunks in about 11 minutes, while search worked by keywords. Peak cgroup memory was 392 MB (298 MB anonymous); no out-of-memory kill. After a restart the vectors loaded from the database in 7 s with nothing re-embedded, and the peak was 351 MB. Warm searches took about 0.7 s at 0.1 CPU. The index for the whole corpus is a few megabytes of heap.
 
 ## Alternatives considered
 

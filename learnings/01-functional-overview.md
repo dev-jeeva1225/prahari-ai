@@ -571,9 +571,10 @@ the conversation history, which is part of the cache scope.
    numbers that name no section and refuses to show an answer with no citation.
 5. The visitor sees the answer, numbered sources that link to the section on GitHub, and a
    trace line: provider, cache outcome, latency and request ID.
-6. Asked "What is the boiling point of water?", it does not call the model at all: no section is
-   close in meaning, so it says it only answers questions about Prahari and shows the closest
-   sections. With no model configured (locally, for example), it shows the matching sections.
+6. Asked something unrelated to Prahari, it usually does not call the model at all: when no
+   section is close in meaning, it says it only answers questions about Prahari and shows the
+   closest sections. A question that slips past that check reaches the model, which replies
+   `NOT_IN_DOCS`. With no model configured (locally, for example), it shows the matching sections.
 
 ### Key takeaways
 

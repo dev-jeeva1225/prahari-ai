@@ -81,7 +81,8 @@ describe('AskPrahari', () => {
     await userEvent.type(screen.getByLabelText('Ask a question about Prahari'), 'cache ttl')
     await userEvent.click(screen.getByRole('button', { name: 'Search' }))
     expect(await screen.findByText('Excerpt about Lookup.')).toBeInTheDocument()
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/api/v1/ask/search?q=cache%20ttl'))).toBe(true)
+    const search = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/api/v1/ask/search') && init?.method === 'POST')
+    expect(JSON.parse(String(search?.[1]?.body))).toEqual({ question: 'cache ttl' })
   })
 
   it('shows the server message when the visitor asks too often', async () => {

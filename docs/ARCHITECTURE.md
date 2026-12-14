@@ -296,7 +296,7 @@ The docs page answers questions about Prahari from its own documentation (ADR-00
 | Endpoint | Limit | Returns |
 |---|---|---|
 | `GET /api/v1/ask/status` | none | `{chunks, embedded, answers}` |
-| `GET /api/v1/ask/search?q=` | 30/min per IP | `{question, sources, onTopic, byMeaning}`, up to 8 sources |
+| `POST /api/v1/ask/search` `{question}` | 30/min per IP | `{question, sources, onTopic, byMeaning}`, up to 8 sources |
 | `POST /api/v1/ask` `{question}` | 6/min per IP, plus the daily quota | `{question, answer, cited, reason, sources, trace}`; `trace` holds the gateway request ID, cache outcome, provider and latency |
 
-All three are public and share a global 300/min bucket. Questions are 1 to 300 characters. Retrieval quality is measured in `evals/results/ask-eval.md`.
+All three are public and share a global 300/min bucket. Questions are 1 to 300 characters and travel in the body, never the URL, because a question can hold personal data and URLs end up in proxy logs. If an admin rotates or revokes the `docs-bot` key, answers use the newest active key with that name; with none, they fall back to sources (`UNAVAILABLE`) until a restart recreates it. Retrieval quality is measured in `evals/results/ask-eval.md`.

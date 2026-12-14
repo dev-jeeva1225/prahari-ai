@@ -295,7 +295,7 @@ Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:
 1. Watch the backend log for `Ask Prahari: <n> of <n> documentation chunks searchable by meaning`. The first start embeds every chunk (about 20 s on a laptop); later starts read the vectors from the database.
 2. Open http://localhost:5173/docs. Without a model key the panel starts in **Sections only** mode. Ask "What does the request explorer show?": the sources list the request explorer sections, and each opens the file at its heading on GitHub.
 3. With `GEMINI_ENABLED=true` and a key in `.env`, restart the backend and choose **Written answer**. The answer cites `[n]` sources, and the trace line shows the provider and cache outcome. Ask the same question again: the trace says `cache exact`.
-4. Ask "What is the boiling point of water?": the panel says it only answers questions about Prahari and makes no model call.
+4. Ask something unrelated to Prahari, such as a cooking question. When no section is close in meaning (MiniLM similarity below 0.25) the panel says it only answers questions about Prahari and makes no model call; when a question passes that check, the model replies `NOT_IN_DOCS` and the panel says the docs do not answer it. Either way it lists the closest sections.
 5. In the dashboard, the Requests page lists the written answers under the `docs-bot` key.
 
 ---

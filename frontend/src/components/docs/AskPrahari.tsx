@@ -50,7 +50,7 @@ export function AskPrahari() {
   const ask = useMutation({
     mutationFn: async ({ q, m }: { q: string; m: Mode }): Promise<Result> => {
       if (m === 'search') {
-        const r = await api.get(`/api/v1/ask/search?q=${encodeURIComponent(q)}`, AskSearchSchema)
+        const r = await api.post('/api/v1/ask/search', AskSearchSchema, { question: q })
         return { kind: 'search', sources: r.sources, onTopic: r.onTopic }
       }
       const r = await api.post('/api/v1/ask', AskAnswerSchema, { question: q })

@@ -70,6 +70,12 @@ public class TenantBootstrap implements ApplicationRunner {
         return demo;
     }
 
+    /** The demo tenant's active key with this name, if any: finds a key again after it was rotated. */
+    public java.util.Optional<UUID> activeDemoKey(String name) {
+        return jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1")
+                .params(demo.tenantId(), name).query(UUID.class).optional();
+    }
+
     private DemoTenant ensureDemoTenant() {
         UUID tenantId = jdbc.sql("SELECT id FROM tenants WHERE slug = ?").param(DEMO_SLUG).query(UUID.class).optional()
                 .orElseGet(() -> {

@@ -208,8 +208,8 @@ or the wait time. Bucket keys used in the code:
 | `DocsSearch` | Fuses the top 50 of each ranking by reciprocal rank (K = 60), optionally one chunk per section; reports the best cosine similarity and `onTopic` (MiniLM only, threshold 0.25). Falls back to keywords when the embedder throws. `embedAll` builds a fully embedded search for tests and the eval. |
 | `DocsIndex` | `@Component` when `prahari.ask.enabled`. Builds the indexes at construction; on `ApplicationReadyEvent` a virtual thread loads stored vectors, embeds the missing ones (three gentle retries when the embedder queue is full), stores them and deletes unused rows. `status()` = chunks and embedded count. |
 | `DocEmbeddingRepository` | `doc_embeddings` load, insert (`ON CONFLICT DO NOTHING`) and delete, with vectors as `::vector` text literals. |
-| `AskService` | `search` (8 sections) and `answer` (6 sections): off-topic check, `ProviderRegistry.hasRealProvider`, the `ask-answers` daily bucket, then `GatewayService.handle` as the `docs-bot` key with `Overrides.NONE` (normal rate limits apply). `interpret` validates citations and turns `NOT_IN_DOCS` or a missing citation into a reason. |
-| `AskController` | `/api/v1/ask/status`, `/search`, `POST /api/v1/ask`; public, per-IP and global limits, `{title, code}` errors like the demo. |
+| `AskService` | `search` (8 sections) and `answer` (6 sections): off-topic check, `ProviderRegistry.hasRealProvider`, the `ask-answers` daily bucket, then `GatewayService.handle` as the `docs-bot` key with `Overrides.NONE` (normal rate limits apply). If the start-up key was rotated or revoked it uses the newest active `docs-bot` key (`TenantBootstrap.activeDemoKey`), else answers `UNAVAILABLE`. `interpret` validates citations (dropping a citation also drops the spaces before it) and turns a reply that starts with `NOT_IN_DOCS` (any spelling) or has no valid citation into a reason. |
+| `AskController` | `GET /api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask`; public, per-IP and global limits, `{title, code}` errors like the demo. |
 | `Excerpts`, `Markdown` | Plain-text excerpt of about 280 characters starting near the first question word; Markdown to plain text for indexing. |
 
 ### 2.13 `common`
@@ -1499,7 +1499,7 @@ All demo endpoints also share a global 120/min bucket. Errors are `{title, code}
 | Method and path | Limit per IP | Purpose |
 |---|---|---|
 | `GET /api/v1/ask/status` | none | `{chunks, embedded, answers}` |
-| `GET /api/v1/ask/search?q=` | 30/min | Up to 8 sources, one per section: `{number, path, title, headings, anchor, excerpt}` |
+| `POST /api/v1/ask/search` | 30/min | `{question}` in the body (never in the URL, which proxies log); up to 8 sources, one per section: `{number, path, title, headings, anchor, excerpt}` |
 | `POST /api/v1/ask` | 6/min | `{question}` (1–300 characters); returns `answer` with `[n]` citations or a `reason`, always `sources`, and `trace` when the model was called |
 
 A global 300/min bucket covers all three; written answers also use the `ask-answers` daily bucket.
@@ -1695,7 +1695,7 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
 | `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
-| `DocsPage` | `/api/v1/ask/status`, `/api/v1/ask/search`, `POST /api/v1/ask` | `components/docs/AskPrahari` on top: written answer or sections only, suggested questions, the answer rendered as text (never HTML) with `[n]` links to the numbered sources, each source linking to the file and heading on GitHub, and the gateway trace line |
+| `DocsPage` | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/docs/AskPrahari` on top: written answer or sections only, suggested questions, the answer rendered as text (never HTML) with `[n]` links to the numbered sources, each source linking to the file and heading on GitHub, and the gateway trace line |
 
 ### Key takeaways
 

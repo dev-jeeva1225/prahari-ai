@@ -36,13 +36,26 @@ class AskServiceTest {
 
     @Test
     void notInDocsInAnySpellingIsNoAnswer() {
-        for (String reply : List.of("NOT_IN_DOCS", "not in docs", "  NOT_IN_DOCS.  ", "")) {
+        for (String reply : List.of("NOT_IN_DOCS", "not in docs", "  NOT_IN_DOCS.  ", "", "Not in the docs.", "**NOT_IN_DOCS**")) {
             AskService.Answer a = interpret(reply);
             assertThat(a.reason()).as(reply).isEqualTo(AskService.NoAnswer.NOT_IN_DOCS);
             assertThat(a.answer()).isNull();
             assertThat(a.sources()).hasSize(4);
         }
         assertThat(interpret(null).reason()).isEqualTo(AskService.NoAnswer.NOT_IN_DOCS);
+    }
+
+    @Test
+    void anAnswerThatMentionsTheDocsInPassingIsStillAnAnswer() {
+        AskService.Answer a = interpret("Names are not detected [1]; that is not in docs scope yet, see NOT_IN_DOCS [2].");
+        assertThat(a.reason()).isNull();
+        assertThat(a.cited()).containsExactly(1, 2);
+    }
+
+    @Test
+    void spacingInsideTheAnswerIsKept() {
+        AskService.Answer a = interpret("Run `a ; b` first [1] [5].");
+        assertThat(a.answer()).isEqualTo("Run `a ; b` first [1].");
     }
 
     @Test
