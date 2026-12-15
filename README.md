@@ -175,7 +175,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Cache eval measured on 2026-12-11, PII and docs-search evals on 2026-12-14, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII and docs-search evals on 2026-12-14, person-name eval on 2026-12-15, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
