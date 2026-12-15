@@ -88,6 +88,25 @@ Open the files in this order.
 35. **How do you stop the docs assistant from making things up?** It answers only from six numbered sections and must cite each statement. Citation numbers that name no source are removed, an answer without a valid citation is not shown, and the model must reply `NOT_IN_DOCS` when the sources do not answer. Questions far from every section (cosine similarity below 0.25 with MiniLM) never reach the model. Every case without an answer still shows the matching sections and says why.
 36. **Why does the assistant call its model through Prahari instead of directly?** It is an LLM app like any customer's, so it uses the `docs-bot` key: the call is masked, cached, rate limited, budgeted and logged, and it appears in the demo dashboard. The answer panel shows the gateway's request ID, cache outcome and provider.
 
+**Alternatives**
+
+37. **Doesn't this already exist?** Yes. LLM gateways are an established category, and Prahari does not claim to be first. Mature options, as of December 2026 (check their current docs, features move fast):
+    - **LiteLLM** (open source, Python): one OpenAI-style API for many providers, virtual keys with budgets per key, user and team, fallbacks, exact and semantic caching (Redis, Valkey or Qdrant), and PII masking through Microsoft Presidio.
+    - **Portkey** (open-source gateway plus a hosted product): routing, retries, fallbacks, caching and guardrails; semantic caching and PII redaction are documented as parts of the hosted product.
+    - **Kong AI Gateway** (plugins for Kong Gateway): an AI Semantic Cache plugin and an AI Sanitizer plugin for PII, which needs Kong's AI license and a separate anonymizer service.
+    - **Cloudflare AI Gateway** (hosted): caching of identical requests, rate limits, retries and model fallbacks, guardrails for harmful content, logs and analytics.
+    - Single-purpose tools: GPTCache (semantic cache), Microsoft Presidio (PII detection), LLM Guard, Lakera and NeMo Guardrails (prompt safety).
+
+    They support far more providers, have years of production use, and offer team management and SSO. Prahari is a focused build, not a replacement for them.
+38. **Then what does Prahari do differently?** It goes deep on two problems that those tools handle generically, and it publishes measurements:
+    - **A semantic cache that is safe for money questions.** A similarity threshold alone reused a wrong answer for 48.1% of tricky pairs at 0.90. The entity guard also requires the same amounts (with scale: lakh is not crore), dates, IDs, names and negations: 0 of 216 wrong on the dev set, 1 of 21 on a held-out set never used for tuning.
+    - **PII detection built for India.** Aadhaar with the Verhoeff checksum, PAN by holder type (also inside a GSTIN), UPI, IFSC, Indian mobiles, labelled bank accounts and addresses anchored on a PIN code, also in Devanagari or fullwidth digits. General-purpose detectors start from other countries' formats.
+    - **Budgets in rupees** that cannot overspend under concurrency (reserve, then settle).
+    - **Fail closed by design.** A policy that needs name detection gets a 503 while the model is not ready, never an unmasked request.
+    - **Honest numbers.** Every README figure comes from an eval or load test in the repository, with held-out sets written before tuning.
+
+    It also runs at zero hosting cost, with the embedding and name models in-process. Someone choosing a gateway for production today should look at the tools above first; Prahari shows how the hard parts work and how to measure them.
+
 ## 4. Known limitations
 
 - Rate-limit and budget rows are hot spots for a single very busy key.

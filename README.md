@@ -29,6 +29,8 @@ Every company that ships GenAI features meets the same three problems:
 
 Each team usually patches these inside its own service. Prahari solves them once, at the gateway.
 
+General-purpose LLM gateways such as LiteLLM, Portkey, Kong AI Gateway and Cloudflare AI Gateway already exist. Prahari goes deeper on two things: a semantic cache that is measured to be safe for amounts, dates and IDs, and PII detection built for Indian identifiers. See [how it compares](docs/QUESTIONNAIRE.md) (questions 37 and 38).
+
 ## 30-second tour of the live demo
 
 The demo page runs three scripted scenarios. Each one sends real requests through the real pipeline. It uses simulated providers, so it never spends API quota, but every latency shown is measured.
