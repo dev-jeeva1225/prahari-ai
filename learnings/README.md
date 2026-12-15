@@ -2,7 +2,7 @@
 
 A guided course through this repository. Read the four files in order and you will understand
 what Prahari does, the concepts it rests on, how it is designed, and how every part is built.
-Every statement was checked against the code on `main` as deployed in Dec 2026 (through PR #29);
+Every statement was checked against the code on `main` as deployed in Dec 2026 (through PR #39);
 when the code and an older doc disagree, trust the code. The system runs live: dashboard
 `https://prahari-ai-sigma.vercel.app`, PaySetu chatbot `https://paysetu-support.vercel.app`,
 backend `https://prahari-ai-csfx.onrender.com` (Render free, Neon).

@@ -2,7 +2,7 @@
 
 > This file goes class by class and algorithm by algorithm. It assumes the HLD
 > ([03-high-level-design.md](03-high-level-design.md)). Every class, method, constant and SQL
-> statement named here exists as of PR #29 (the deployed version). Line numbers are avoided on purpose;
+> statement named here exists as of PR #39 (the deployed version). Line numbers are avoided on purpose;
 > search for the class and method name instead.
 >
 > Path shorthand: `…/prahari/` = `backend/src/main/java/ai/prahari/`.

@@ -17,10 +17,11 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 ## Status (Dec 2026)
 
 - Merged: backend + dashboard + PaySetu chatbot, UI overhaul (PR #14), backend hardening (PR #15), docs + `learnings/` + deployment runbook + `docs/LOCAL_TESTING.md` (PR #16), Requests page live refresh (PR #17), PaySetu chat kept in `sessionStorage` (PR #18), demo walkthrough (PR #22), PaySetu UX: chats sidebar and Prahari panel tabs (PR #27), dashboard sign-in entry and viewer-to-admin switch (PR #28).
+- Post-deploy (Dec 2026): masking proof with `x-prahari-show-redacted` (PR #32), `docs/QUESTIONNAIRE.md` (PR #33), bank accounts, addresses and per-policy deny-lists (PR #34, ADR-0013), Ask Prahari docs assistant and the Ask AI panel (PRs #35, #36, ADR-0014), Groq before Gemini in `prahari/smart` (PR #38), opt-in person-name detection (PR #39, ADR-0015; off on Render).
 - Pre-deploy audit (Dec 2026): cold-start and chatbot fixes merged (PR #19); follow-ups (chatbot per-visitor limit and 12,000-character context cap, stored text capped at 8,000 characters, masked admin email in logs, `audit_events` purge after 180 days, SSE `X-Accel-Buffering`, template files removed) merged in PR #20. Still to watch live: Neon compute hours (keep keepalive off).
 - **Deployed (Dec 2026).** Dashboard and public pages: `https://prahari-ai-sigma.vercel.app` (Vercel, root `frontend/`). PaySetu chatbot: `https://paysetu-support.vercel.app` (Vercel, root `examples/paysetu-support/`, key `paysetu-bot`). Backend: `https://prahari-ai-csfx.onrender.com` (Render free) on Neon. Runbook: `docs/DEPLOYMENT.md`.
 - Deploy notes: first deploy was OOM-killed at startup; fixed by loading ONNX without Spring AI (PR #25). `PRAHARI_TRUSTED_PROXY_HOPS=4` on Render: through the Vercel rewrite `X-Forwarded-For` is `client, Vercel, Cloudflare, Render`, found with the admin-only `/api/v1/network-check` (PR #29); verified 6 of 10 burst demo runs allowed. Direct calls to the Render URL have one entry fewer and can spoof past the per-IP demo limit (global limit still applies). Gemini and Groq free-tier keys enabled.
-- Next: demo video script, resume bullets, LinkedIn post. Live links are in the README and the portfolio site.
+- Next: record the demo video, resume bullets, LinkedIn launch. Features are frozen unless an interviewer or client asks. Live links are in the README and the portfolio site.
 
 ## Layout
 

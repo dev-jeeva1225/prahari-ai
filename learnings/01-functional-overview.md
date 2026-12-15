@@ -1,7 +1,7 @@
 # 01 · Functional overview: what Prahari does and for whom
 
 > Read this first. It explains the product in plain language, with no code. Every behaviour
-> described here is taken from the code as deployed in Dec 2026 (through PR #29); file pointers
+> described here is taken from the code as deployed in Dec 2026 (through PR #39); file pointers
 > are given so you can check. Terms in **bold** are defined in the [glossary](#glossary) at the end.
 
 ---
