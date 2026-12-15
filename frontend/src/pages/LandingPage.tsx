@@ -7,6 +7,7 @@ import {
   Fingerprint,
   Gauge,
   KeyRound,
+  PlayCircle,
   ScanSearch,
   ServerCrash,
   Shuffle,
@@ -16,6 +17,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { HeroVisual } from '@/components/landing/HeroVisual'
+import { VideoTour } from '@/components/landing/VideoTour'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -144,6 +146,13 @@ export function LandingPage() {
                 Open the dashboard <ArrowRight className="size-4 text-zinc-400 group-hover:translate-x-0.5" aria-hidden />
               </Link>
             </div>
+            <a
+              href="#tour"
+              className="mt-5 inline-flex animate-in items-center gap-2 text-sm font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
+              style={stagger(4)}
+            >
+              <PlayCircle className="size-4" aria-hidden /> New here? Watch the 5-minute tour
+            </a>
             <ul className="mt-8 flex animate-in flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-500" style={stagger(4)}>
               {['OpenAI-compatible', 'Self-hostable', 'MIT licensed'].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5">
@@ -178,6 +187,21 @@ export function LandingPage() {
           ))}
         </dl>
         <p className="pb-5 text-center text-xs text-zinc-400">Measured with the evals and k6 load test in the repository.</p>
+      </section>
+
+      {/* Video tour */}
+      <section id="tour" aria-labelledby="tour-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="mb-8 max-w-2xl">
+          <Eyebrow>Product tour · 5 minutes</Eyebrow>
+          <h2 id="tour-title" className="mt-2 text-3xl font-semibold tracking-tight">
+            Curious what it does? Watch it end to end.
+          </h2>
+          <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
+            The safe cache, personal-data masking, a provider outage, a real chatbot and the dashboard, recorded on the live
+            site. Jump to any part from the list.
+          </p>
+        </div>
+        <VideoTour />
       </section>
 
       {/* Problems */}

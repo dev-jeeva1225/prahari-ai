@@ -11,6 +11,7 @@ An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-
 | | Link |
 |---|---|
 | Landing page, live demo and docs | https://prahari-ai-sigma.vercel.app |
+| 5-minute video tour, with chapters | https://prahari-ai-sigma.vercel.app/#tour |
 | Live demo (three scripted scenarios) | https://prahari-ai-sigma.vercel.app/demo |
 | Dashboard (read-only demo viewer, one click) | https://prahari-ai-sigma.vercel.app/login |
 | PaySetu, an example support chatbot that calls the LLM through Prahari | https://paysetu-support.vercel.app |
