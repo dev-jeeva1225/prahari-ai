@@ -13,9 +13,12 @@ import {
   Wallet,
 } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { HeroVisual } from '@/components/landing/HeroVisual'
+import { TourLauncher } from '@/components/landing/TourLauncher'
+import { VideoTour } from '@/components/landing/VideoTour'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -95,6 +98,14 @@ const reply = await client.chat.completions.create({
 ]
 
 export function LandingPage() {
+  const { hash } = useLocation()
+  // Arriving at /#tour from another page: the layout scrolls to the top on navigation, so wait a frame, then scroll.
+  useEffect(() => {
+    if (hash !== '#tour') return
+    const id = requestAnimationFrame(() => document.getElementById('tour')?.scrollIntoView({ behavior: 'smooth' }))
+    return () => cancelAnimationFrame(id)
+  }, [hash])
+
   return (
     <div className="overflow-x-clip">
       {/* Hero */}
@@ -144,6 +155,9 @@ export function LandingPage() {
                 Open the dashboard <ArrowRight className="size-4 text-zinc-400 group-hover:translate-x-0.5" aria-hidden />
               </Link>
             </div>
+            <div className="mt-6 animate-in" style={stagger(4)}>
+              <TourLauncher />
+            </div>
             <ul className="mt-8 flex animate-in flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-500" style={stagger(4)}>
               {['OpenAI-compatible', 'Self-hostable', 'MIT licensed'].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5">
@@ -178,6 +192,21 @@ export function LandingPage() {
           ))}
         </dl>
         <p className="pb-5 text-center text-xs text-zinc-400">Measured with the evals and k6 load test in the repository.</p>
+      </section>
+
+      {/* Video tour */}
+      <section id="tour" aria-labelledby="tour-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="mb-8 max-w-2xl">
+          <Eyebrow>Product tour · 5 minutes</Eyebrow>
+          <h2 id="tour-title" className="mt-2 text-3xl font-semibold tracking-tight">
+            Three ways to break an AI app, and how Prahari stops each.
+          </h2>
+          <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
+            A ₹5000 request that looks like a ₹500 one, an Aadhaar number pasted into a chat, an AI provider that goes down.
+            Recorded on the live site; jump to any part from the list.
+          </p>
+        </div>
+        <VideoTour />
       </section>
 
       {/* Problems */}

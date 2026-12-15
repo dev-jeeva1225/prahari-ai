@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMe } from '@/auth/useAuth'
-import { NavLink, Outlet, useLocation } from 'react-router'
-import { ArrowUpRight } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { ArrowUpRight, PlayCircle } from 'lucide-react'
 import { GithubIcon } from '@/components/icons'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -49,6 +49,12 @@ export function PublicLayout() {
           <Logo />
           {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden md:inline-flex" />}
           <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
+            <Link
+              to="/#tour"
+              className="mr-1 hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 ring-1 ring-inset ring-brand-500/25 transition-colors hover:bg-brand-100 sm:inline-flex dark:bg-brand-500/10 dark:text-brand-300 dark:hover:bg-brand-500/20"
+            >
+              <PlayCircle className="size-4" aria-hidden /> Watch the tour
+            </Link>
             {[...links, account].map((l) => (
               <NavLink
                 key={l.to}
