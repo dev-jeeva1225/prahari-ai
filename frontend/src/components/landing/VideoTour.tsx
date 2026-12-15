@@ -5,7 +5,7 @@ import { TOUR_POSTER, TOUR_VIDEO, chapters } from './tour'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-export function VideoTour() {
+export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   const [current, setCurrent] = useState(0)
 
@@ -31,7 +31,8 @@ export function VideoTour() {
           poster={TOUR_POSTER}
           controls
           playsInline
-          preload="none"
+          preload={autoPlay ? 'auto' : 'none'}
+          autoPlay={autoPlay}
           onTimeUpdate={onTime}
           aria-label="Prahari AI product tour, 5 minutes, with captions"
         />

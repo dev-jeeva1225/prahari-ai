@@ -7,7 +7,6 @@ import {
   Fingerprint,
   Gauge,
   KeyRound,
-  PlayCircle,
   ScanSearch,
   ServerCrash,
   Shuffle,
@@ -18,8 +17,8 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { HeroVisual } from '@/components/landing/HeroVisual'
+import { TourLauncher } from '@/components/landing/TourLauncher'
 import { VideoTour } from '@/components/landing/VideoTour'
-import { TOUR_POSTER } from '@/components/landing/tour'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -156,22 +155,9 @@ export function LandingPage() {
                 Open the dashboard <ArrowRight className="size-4 text-zinc-400 group-hover:translate-x-0.5" aria-hidden />
               </Link>
             </div>
-            <a
-              href="#tour"
-              className="group mt-6 flex max-w-md animate-in items-center gap-4 rounded-2xl border border-brand-500/25 bg-white/80 p-2.5 pr-5 shadow-sm backdrop-blur transition hover:border-brand-500/50 hover:shadow-md dark:bg-zinc-900/60"
-              style={stagger(4)}
-            >
-              <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-xl bg-zinc-900">
-                <img src={TOUR_POSTER} alt="" className="size-full object-cover opacity-80 transition group-hover:opacity-100" />
-                <span className="absolute inset-0 grid place-items-center">
-                  <PlayCircle className="size-9 fill-brand-600/90 text-white drop-shadow transition group-hover:scale-110" aria-hidden />
-                </span>
-              </span>
-              <span>
-                <span className="block font-semibold text-zinc-900 dark:text-white">New here? Watch the 5-minute tour</span>
-                <span className="mt-0.5 block text-sm text-zinc-500">Every feature, end to end, on the live site.</span>
-              </span>
-            </a>
+            <div className="mt-6 animate-in" style={stagger(4)}>
+              <TourLauncher />
+            </div>
             <ul className="mt-8 flex animate-in flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-500" style={stagger(4)}>
               {['OpenAI-compatible', 'Self-hostable', 'MIT licensed'].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5">
