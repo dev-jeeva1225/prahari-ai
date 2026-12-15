@@ -14,10 +14,12 @@ import {
   Wallet,
 } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { HeroVisual } from '@/components/landing/HeroVisual'
 import { VideoTour } from '@/components/landing/VideoTour'
+import { TOUR_POSTER } from '@/components/landing/tour'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
@@ -97,6 +99,14 @@ const reply = await client.chat.completions.create({
 ]
 
 export function LandingPage() {
+  const { hash } = useLocation()
+  // Arriving at /#tour from another page: the layout scrolls to the top on navigation, so wait a frame, then scroll.
+  useEffect(() => {
+    if (hash !== '#tour') return
+    const id = requestAnimationFrame(() => document.getElementById('tour')?.scrollIntoView({ behavior: 'smooth' }))
+    return () => cancelAnimationFrame(id)
+  }, [hash])
+
   return (
     <div className="overflow-x-clip">
       {/* Hero */}
@@ -148,10 +158,19 @@ export function LandingPage() {
             </div>
             <a
               href="#tour"
-              className="mt-5 inline-flex animate-in items-center gap-2 text-sm font-medium text-brand-700 hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200"
+              className="group mt-6 flex max-w-md animate-in items-center gap-4 rounded-2xl border border-brand-500/25 bg-white/80 p-2.5 pr-5 shadow-sm backdrop-blur transition hover:border-brand-500/50 hover:shadow-md dark:bg-zinc-900/60"
               style={stagger(4)}
             >
-              <PlayCircle className="size-4" aria-hidden /> New here? Watch the 5-minute tour
+              <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-xl bg-zinc-900">
+                <img src={TOUR_POSTER} alt="" className="size-full object-cover opacity-80 transition group-hover:opacity-100" />
+                <span className="absolute inset-0 grid place-items-center">
+                  <PlayCircle className="size-9 fill-brand-600/90 text-white drop-shadow transition group-hover:scale-110" aria-hidden />
+                </span>
+              </span>
+              <span>
+                <span className="block font-semibold text-zinc-900 dark:text-white">New here? Watch the 5-minute tour</span>
+                <span className="mt-0.5 block text-sm text-zinc-500">Every feature, end to end, on the live site.</span>
+              </span>
             </a>
             <ul className="mt-8 flex animate-in flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-500" style={stagger(4)}>
               {['OpenAI-compatible', 'Self-hostable', 'MIT licensed'].map((t) => (
