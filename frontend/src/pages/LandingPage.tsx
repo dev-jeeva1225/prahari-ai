@@ -199,11 +199,11 @@ export function LandingPage() {
         <div className="mb-8 max-w-2xl">
           <Eyebrow>Product tour · 5 minutes</Eyebrow>
           <h2 id="tour-title" className="mt-2 text-3xl font-semibold tracking-tight">
-            Curious what it does? Watch it end to end.
+            We tried to break it, on camera.
           </h2>
           <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
-            The safe cache, personal-data masking, a provider outage, a real chatbot and the dashboard, recorded on the live
-            site. Jump to any part from the list.
+            A ₹5000 request dressed up as a ₹500 one, an Aadhaar number pasted into a chat, an AI provider that goes down.
+            See how Prahari handles each one on the live site, then jump to any part from the list.
           </p>
         </div>
         <VideoTour />

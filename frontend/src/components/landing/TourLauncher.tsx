@@ -43,9 +43,9 @@ export function TourLauncher() {
           </span>
         </span>
         <span>
-          <span className="block text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">New here? Start here</span>
-          <span className="mt-0.5 block font-semibold text-zinc-900 dark:text-white">Watch the 5-minute tour</span>
-          <span className="mt-0.5 block text-sm text-zinc-500">Every feature, end to end, on the live site.</span>
+          <span className="block text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">5-minute tour</span>
+          <span className="mt-0.5 block font-semibold text-zinc-900 dark:text-white">We tried to break it. Watch what happened.</span>
+          <span className="mt-0.5 block text-sm text-zinc-500">A lookalike payment, a leaked Aadhaar, a dead AI provider.</span>
         </span>
       </button>
       {/* Portal: the hero's entrance animation uses a transform, which would trap a fixed overlay inside it. */}
@@ -82,7 +82,7 @@ function TourTheater({ onClose }: { onClose: () => void }) {
         className="relative max-h-full w-full max-w-6xl animate-scale-in overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl sm:p-6 dark:bg-zinc-900"
       >
         <div className="mb-4 flex items-center justify-between gap-4">
-          <p className="font-semibold">Prahari AI, end to end</p>
+          <p className="font-semibold">Trying to break Prahari, in 5 minutes</p>
           <button
             ref={close}
             type="button"
