@@ -1,6 +1,6 @@
 /** Served from `public/media`; bump the version in the file name when the video changes (it is cached for a year). */
 export const TOUR_VIDEO = '/media/prahari-tour-v1.mp4'
-export const TOUR_POSTER = '/media/prahari-tour-v1.jpg'
+export const TOUR_POSTER = '/media/prahari-tour-v1-cover.jpg'
 
 /** Chapter start times in seconds, matching the narration of the recorded tour. */
 export const chapters = [

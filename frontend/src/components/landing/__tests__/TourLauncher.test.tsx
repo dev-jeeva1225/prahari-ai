@@ -12,7 +12,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const launcher = () => screen.getByRole('button', { name: /We tried to break it/ })
+const launcher = () => screen.getByRole('button', { name: /Three ways to break an AI app/ })
 const preview = () => document.querySelector(`video[src="${TOUR_PREVIEW}"]`)
 
 describe('TourLauncher', () => {

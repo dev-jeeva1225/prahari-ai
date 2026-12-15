@@ -1,4 +1,4 @@
-import { PlayCircle } from 'lucide-react'
+import { Play, PlayCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { TOUR_POSTER, TOUR_VIDEO, chapters } from './tour'
@@ -8,6 +8,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   const [current, setCurrent] = useState(0)
+  const [started, setStarted] = useState(autoPlay)
 
   const jump = (at: number) => {
     const v = video.current
@@ -23,7 +24,7 @@ export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_17rem]">
-      <div className="overflow-hidden rounded-2xl bg-zinc-950 shadow-xl ring-1 ring-zinc-200 dark:ring-zinc-800">
+      <div className="relative overflow-hidden rounded-2xl bg-zinc-950 shadow-xl ring-1 ring-zinc-200 dark:ring-zinc-800">
         <video
           ref={video}
           className="aspect-video w-full"
@@ -34,8 +35,21 @@ export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
           preload={autoPlay ? 'auto' : 'none'}
           autoPlay={autoPlay}
           onTimeUpdate={onTime}
+          onPlay={() => setStarted(true)}
           aria-label="Prahari AI product tour, 5 minutes, with captions"
         />
+        {!started && (
+          <button
+            type="button"
+            onClick={() => jump(0)}
+            className="group absolute inset-x-0 bottom-14 mx-auto flex w-fit items-center gap-2.5 rounded-full bg-white py-2 pl-2 pr-5 text-sm font-semibold text-zinc-900 shadow-xl transition hover:scale-105"
+          >
+            <span className="grid size-8 place-items-center rounded-full bg-brand-600 text-white">
+              <Play className="ml-0.5 size-3.5 fill-current" aria-hidden />
+            </span>
+            Play the tour
+          </button>
+        )}
       </div>
       <nav aria-label="Tour chapters">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Jump to</p>

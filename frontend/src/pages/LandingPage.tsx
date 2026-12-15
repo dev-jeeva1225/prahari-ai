@@ -199,11 +199,11 @@ export function LandingPage() {
         <div className="mb-8 max-w-2xl">
           <Eyebrow>Product tour · 5 minutes</Eyebrow>
           <h2 id="tour-title" className="mt-2 text-3xl font-semibold tracking-tight">
-            We tried to break it, on camera.
+            Three ways to break an AI app, and how Prahari stops each.
           </h2>
           <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
-            A ₹5000 request dressed up as a ₹500 one, an Aadhaar number pasted into a chat, an AI provider that goes down.
-            See how Prahari handles each one on the live site, then jump to any part from the list.
+            A ₹5000 request that looks like a ₹500 one, an Aadhaar number pasted into a chat, an AI provider that goes down.
+            Recorded on the live site; jump to any part from the list.
           </p>
         </div>
         <VideoTour />

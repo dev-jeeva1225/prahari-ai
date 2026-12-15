@@ -9,7 +9,8 @@ describe('VideoTour', () => {
     const video = screen.getByLabelText(/product tour/i) as HTMLVideoElement
     expect(video.getAttribute('src')).toBe(TOUR_VIDEO)
     expect(video.getAttribute('preload')).toBe('none')
-    expect(screen.getAllByRole('button')).toHaveLength(chapters.length)
+    expect(screen.getByRole('navigation', { name: 'Tour chapters' }).querySelectorAll('button')).toHaveLength(chapters.length)
+    expect(screen.getByRole('button', { name: 'Play the tour' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Why ₹500 is not ₹5000/ })).toHaveAttribute('aria-current', 'true')
   })
 
@@ -20,6 +21,8 @@ describe('VideoTour', () => {
     const video = screen.getByLabelText(/product tour/i) as HTMLVideoElement
     expect(video.currentTime).toBe(243)
     expect(play).toHaveBeenCalled()
+    fireEvent.play(video)
+    expect(screen.queryByRole('button', { name: 'Play the tour' })).toBeNull()
     fireEvent.timeUpdate(video)
     expect(screen.getByRole('button', { name: /The dashboard/ })).toHaveAttribute('aria-current', 'true')
   })
