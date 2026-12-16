@@ -17,6 +17,7 @@ import { archiveChat, chatTitle, loadChat, loadPastChats, newChatId, nextIdAfter
 import { ChatSidebar, type ChatSidebarProps } from './ChatSidebar.tsx'
 import { Inspector, MetaStrip, type InspectorEntry, type PanelView } from './Inspector.tsx'
 import { PaySetuMark } from './Brand.tsx'
+import { ReplyText } from './ReplyText.tsx'
 import { cn } from './cn.ts'
 import { useTheme } from './theme.ts'
 
@@ -488,7 +489,7 @@ function Message({
             !mine && m.error && 'rounded-2xl rounded-bl-md border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
           )}
         >
-          <p className="whitespace-pre-wrap break-words">{m.content}</p>
+          {mine || m.error ? <p className="whitespace-pre-wrap break-words">{m.content}</p> : <ReplyText text={m.content} />}
         </div>
         <span className="mt-1 px-1 text-[11px] text-zinc-400">
           {mine ? 'You' : 'PaySetu assistant'} · {timeFormat.format(m.at)}
