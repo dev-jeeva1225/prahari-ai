@@ -134,10 +134,11 @@ export function LandingPage() {
             OpenAI-compatible LLM gateway
           </p>
           <h1
-            className="mt-6 max-w-5xl animate-in font-display text-[3.4rem] leading-[0.95] font-normal tracking-[-0.02em] text-stone-950 sm:text-7xl lg:text-[6.5rem] dark:text-white"
+            className="mt-7 max-w-4xl animate-in text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.045em] text-stone-950 sm:text-6xl lg:text-[4.6rem] dark:text-white"
             style={stagger(1)}
           >
-            The guard between your app <em className="text-brand-700 dark:text-brand-300">and the LLM.</em>
+            The guard between your app{' '}
+            <em className="font-display text-[1.12em] font-normal tracking-[-0.01em] text-brand-700 dark:text-brand-300">and the LLM.</em>
           </h1>
 
           <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
