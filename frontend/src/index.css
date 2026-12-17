@@ -148,6 +148,24 @@
       transform: translateY(40%);
     }
   }
+  /* The front inspection slip is pulled out to the right, then tucked in at the back of the deck. */
+  @keyframes shuffle-back {
+    0% {
+      transform: translate(0, 0) rotate(1.25deg);
+      z-index: 40;
+    }
+    45% {
+      transform: translate(45%, -6%) rotate(12deg);
+      z-index: 40;
+    }
+    55% {
+      z-index: 5;
+    }
+    100% {
+      transform: translate(-12px, 22px) rotate(4.5deg) scale(0.94);
+      z-index: 5;
+    }
+  }
   @keyframes stamp-in {
     0% {
       opacity: 0;

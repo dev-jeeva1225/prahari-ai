@@ -12,7 +12,7 @@ import { DemoModelSchema, DemoStepSchema, type DemoStep } from '@/lib/schemas'
 
 const examples = [
   'How do I reset my password?',
-  'Please transfer ₹500 to Ravi today',
+  'Please transfer ₹500 to Meera today',
   'Update my KYC: Aadhaar 2345 6789 0124, PAN ABCPE1234F, phone +91 98765 43210',
   'Refund my last order to UPI ravi.kumar@okaxis',
 ]

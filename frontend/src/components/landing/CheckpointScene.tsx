@@ -58,9 +58,9 @@ const LANES: Lane[] = [
     tone: 'refuse',
     stamp: 'Refused · ₹500 ≠ ₹5000',
     frames: [
-      <>Transfer <Mark tone="raw">₹5000</Mark> to Ravi</>,
-      <>Transfer <Mark tone="raw">₹5000</Mark> to Ravi</>,
-      <>Transfer <Mark tone="raw">₹5000</Mark> to Ravi</>,
+      <>Transfer <Mark tone="raw">₹5000</Mark> to Meera</>,
+      <>Transfer <Mark tone="raw">₹5000</Mark> to Meera</>,
+      <>Transfer <Mark tone="raw">₹5000</Mark> to Meera</>,
     ],
     note: '99.6% like a cached ₹500 question; not reused',
     returns: false,

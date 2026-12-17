@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { CheckpointScene } from '@/components/landing/CheckpointScene'
 import { CodeBlock } from '@/components/landing/CodeBlock'
+import { InspectionSlip } from '@/components/landing/InspectionSlip'
 import { TourLauncher } from '@/components/landing/TourLauncher'
 import { VideoTour } from '@/components/landing/VideoTour'
 import { cn } from '@/lib/cn'
@@ -129,26 +130,25 @@ export function LandingPage() {
       <section className="relative">
         <div className="bg-lanes pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]" aria-hidden />
         <div className="mx-auto max-w-7xl px-4 pt-12 pb-16 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
-          <p className="label-mono animate-in inline-flex items-center gap-3 text-stone-500 dark:text-stone-400" style={stagger(0)}>
-            <span className="stamp rotate-0 text-brand-700 dark:text-brand-300">Open source</span>
-            OpenAI-compatible LLM gateway
-          </p>
-          <h1
-            className="mt-7 max-w-4xl animate-in text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.045em] text-stone-950 sm:text-6xl lg:text-[4.6rem] dark:text-white"
-            style={stagger(1)}
-          >
-            The guard between your app{' '}
-            <em className="font-display text-[1.12em] font-normal tracking-[-0.01em] text-brand-700 dark:text-brand-300">and the LLM.</em>
-          </h1>
-
-          <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div className="max-w-xl animate-in" style={stagger(2)}>
-              <p className="text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+          <div className="grid gap-12 lg:grid-cols-[1fr_25rem] lg:gap-10 xl:gap-16">
+            <div className="min-w-0">
+              <p className="label-mono animate-in inline-flex items-center gap-3 text-stone-500 dark:text-stone-400" style={stagger(0)}>
+                <span className="stamp rotate-0 text-brand-700 dark:text-brand-300">Open source</span>
+                OpenAI-compatible LLM gateway
+              </p>
+              <h1
+                className="mt-7 animate-in text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.045em] text-stone-950 sm:text-6xl xl:text-[4.6rem] dark:text-white"
+                style={stagger(1)}
+              >
+                The guard between your app{' '}
+                <em className="font-display text-[1.12em] font-normal tracking-[-0.01em] text-brand-700 dark:text-brand-300">and the LLM.</em>
+              </h1>
+              <p className="mt-8 max-w-xl animate-in text-lg leading-relaxed text-stone-600 dark:text-stone-300" style={stagger(2)}>
                 Every request stops at Prahari before it reaches the model. Personal data is masked, repeat questions are
                 answered from a cache that knows ₹500 from ₹5000, and a failing provider is routed around. Teams change one
                 line, the base URL.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-8 flex animate-in flex-wrap items-center gap-3" style={stagger(3)}>
                 <Link to="/demo" className={pill.primary}>
                   Run the live demo
                   <span className="grid size-8 place-items-center rounded-full bg-brand-500 text-white transition-transform group-hover:translate-x-0.5">
@@ -160,7 +160,10 @@ export function LandingPage() {
                 </Link>
               </div>
             </div>
-            <div className="animate-in" style={stagger(3)}>
+            <div className="flex animate-in flex-col justify-between gap-8" style={stagger(3)}>
+              <div className="hidden pt-2 lg:block">
+                <InspectionSlip />
+              </div>
               <TourLauncher />
             </div>
           </div>
@@ -277,7 +280,7 @@ export function LandingPage() {
                     <span className="stamp mt-2 text-brand-700 dark:text-brand-300">Cache hit</span>
                   </div>
                   <div className="rounded-md border border-refuse-500/40 px-3 py-2.5">
-                    <span className="text-stone-700 dark:text-stone-300">"send ₹500 to Ravi" vs "send ₹5000 to Ravi"</span>
+                    <span className="text-stone-700 dark:text-stone-300">"send ₹500 to Meera" vs "send ₹5000 to Meera"</span>
                     <span className="stamp mt-2 text-refuse-700 dark:text-refuse-400">Refused</span>
                   </div>
                 </div>
