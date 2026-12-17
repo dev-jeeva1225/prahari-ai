@@ -7,8 +7,7 @@ import { cn } from '@/lib/cn'
 export function NotFoundPage() {
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center gap-8 overflow-hidden px-4 text-center">
-      <div className="bg-grid pointer-events-none absolute inset-0 -z-10" aria-hidden />
-      <div className="bg-glow pointer-events-none absolute inset-0 -z-10" aria-hidden />
+      <div className="bg-lanes pointer-events-none absolute inset-0 -z-10" aria-hidden />
       <Logo />
       <div className="relative grid size-36 place-items-center" aria-hidden>
         <div className="absolute inset-0 rounded-full border border-dashed border-zinc-300 dark:border-zinc-700" />
@@ -24,8 +23,8 @@ export function NotFoundPage() {
         </span>
       </div>
       <div className="animate-in">
-        <p className="font-mono text-sm font-semibold text-brand-600 dark:text-brand-400">404</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Page not found</h1>
+        <span className="stamp text-refuse-700 dark:text-refuse-400">404 · Refused</span>
+        <h1 className="mt-2 font-display text-5xl tracking-tight">Page not found</h1>
         <p className="mt-2 text-zinc-500">The page you are looking for does not exist or has moved.</p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">

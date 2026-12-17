@@ -1,13 +1,16 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * Prahari design tokens.
- * Direction: a calm teal "guard" accent on cool zinc neutrals, Geist type, quiet depth
- * (hairline borders, soft tinted shadows, a faint grid and glow) and short, purposeful motion.
+ * Dashboard: a calm teal "guard" accent on cool zinc neutrals, Geist type, hairline borders.
+ * Public pages: the "checkpoint". Warm paper by day, night watch by dark; Instrument Serif
+ * headlines, Geist Mono labels, inspection lanes and rubber stamps instead of grids and glows.
  */
 @theme {
   @keyframes bar-grow {
@@ -21,6 +24,20 @@
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+
+  /* Checkpoint surfaces and signals (public pages). */
+  --color-paper: #f4f1ea;
+  --color-paper-2: #ebe6db;
+  --color-night: #070b0a;
+  --color-night-2: #0e1513;
+  --color-signal-300: #f8d38a;
+  --color-signal-400: #f2b84b;
+  --color-signal-500: #e39a1f;
+  --color-signal-700: #9a5d0b;
+  --color-refuse-400: #f2877a;
+  --color-refuse-500: #e2564a;
+  --color-refuse-700: #a8312a;
 
   --color-brand-50: #effcf9;
   --color-brand-100: #c8f5ea;
@@ -52,6 +69,8 @@
   --animate-ping-slow: ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
   --animate-float: float 6s ease-in-out infinite;
   --animate-gradient-x: gradient-x 6s ease infinite;
+  --animate-scan: scan 2.4s ease-in-out infinite;
+  --animate-stamp-in: stamp-in 0.45s var(--ease-out-expo) both;
 
   @keyframes fade-up {
     from {
@@ -115,6 +134,52 @@
       transform: translateY(-6px);
     }
   }
+  @keyframes scan {
+    0%,
+    100% {
+      transform: translateY(-40%);
+      opacity: 0;
+    }
+    15%,
+    85% {
+      opacity: 1;
+    }
+    50% {
+      transform: translateY(40%);
+    }
+  }
+  /* The front inspection slip is pulled out to the right, then tucked in at the back of the deck. */
+  @keyframes shuffle-back {
+    0% {
+      transform: translate(0, 0) rotate(1.25deg);
+      z-index: 40;
+    }
+    45% {
+      transform: translate(45%, -6%) rotate(12deg);
+      z-index: 40;
+    }
+    55% {
+      z-index: 5;
+    }
+    100% {
+      transform: translate(-12px, 22px) rotate(4.5deg) scale(0.94);
+      z-index: 5;
+    }
+  }
+  @keyframes stamp-in {
+    0% {
+      opacity: 0;
+      transform: rotate(-2.5deg) scale(1.6);
+    }
+    60% {
+      opacity: 1;
+      transform: rotate(-2.5deg) scale(0.94);
+    }
+    100% {
+      opacity: 1;
+      transform: rotate(-2.5deg) scale(1);
+    }
+  }
   @keyframes gradient-x {
     0%,
     100% {
@@ -161,28 +226,37 @@
   animation-delay: calc(var(--i, 0) * 60ms);
 }
 
-/* Faint grid that fades out toward the edges (hero and section backgrounds). */
-@utility bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(113 113 122 / 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(113 113 122 / 0.12) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+/* Inspection lanes: faint horizontal rules, like the lines on a checkpoint road. */
+@utility bg-lanes {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 55px, rgb(120 113 108 / 0.16) 55px 56px);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
 }
 
-/* Soft brand glow behind hero content. */
-@utility bg-glow {
-  background:
-    radial-gradient(40rem 20rem at 20% -10%, rgb(20 159 136 / 0.18), transparent 70%),
-    radial-gradient(30rem 18rem at 90% 0%, rgb(6 182 212 / 0.12), transparent 70%);
+/* A rubber stamp: uppercase mono in a ruled box, set at a slight angle. */
+@utility stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  padding: 0.15rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: rotate(-2.5deg);
 }
 
-@utility text-gradient {
-  background-image: linear-gradient(90deg, var(--color-brand-500), var(--color-accent-500), var(--color-brand-400));
-  background-size: 200% auto;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+/* Small caps label in mono, used for eyebrows and lane names. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 /* Glass surface for sticky headers and overlays. */
