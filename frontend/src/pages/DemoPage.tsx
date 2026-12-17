@@ -59,10 +59,10 @@ export function DemoPage() {
 
   return (
     <div className="relative">
-      <div className="bg-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-96" aria-hidden />
+      <div className="bg-lanes pointer-events-none absolute inset-x-0 top-0 -z-10 h-96" aria-hidden />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 sm:py-16">
-        <p className="animate-in text-sm font-semibold text-brand-600 dark:text-brand-400">Live demo</p>
-        <h1 className="mt-2 animate-in text-3xl font-semibold tracking-tight sm:text-4xl" style={stagger(1)}>
+        <p className="label-mono animate-in text-brand-700 dark:text-brand-300">Live demo</p>
+        <h1 className="mt-2 animate-in font-display text-4xl tracking-tight sm:text-5xl" style={stagger(1)}>
           Watch the gateway work
         </h1>
         <p className="mt-3 max-w-3xl animate-in leading-relaxed text-zinc-600 dark:text-zinc-400" style={stagger(2)}>

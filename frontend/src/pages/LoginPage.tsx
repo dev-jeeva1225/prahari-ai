@@ -49,10 +49,10 @@ export function LoginPage() {
   return (
     <div className="mx-auto grid max-w-7xl items-stretch gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-2 lg:px-8">
       <aside className="relative hidden overflow-hidden rounded-3xl bg-zinc-950 p-10 text-white ring-1 ring-zinc-800 lg:flex lg:flex-col">
-        <div className="bg-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden />
+        <div className="bg-lanes pointer-events-none absolute inset-0 opacity-40" aria-hidden />
         <div className="pointer-events-none absolute -top-24 -left-24 size-80 rounded-full bg-brand-500/30 blur-3xl" aria-hidden />
         <div className="pointer-events-none absolute -right-24 -bottom-24 size-72 rounded-full bg-accent-500/20 blur-3xl" aria-hidden />
-        <p className="relative text-sm font-semibold text-brand-300">Prahari AI dashboard</p>
+        <p className="label-mono relative text-brand-300">Prahari AI dashboard</p>
         <h2 className="relative mt-3 text-3xl font-semibold tracking-tight">Every request, cache hit and masked value in one place.</h2>
         <ul className="relative mt-10 space-y-5">
           {[
@@ -77,7 +77,7 @@ export function LoginPage() {
       </aside>
 
       <div className="mx-auto flex w-full max-w-md flex-col justify-center">
-        <h1 className="animate-in text-2xl font-semibold tracking-tight sm:text-3xl">Sign in to the dashboard</h1>
+        <h1 className="animate-in font-display text-4xl tracking-tight">Sign in to the dashboard</h1>
         <p className="mt-2 animate-in text-sm text-zinc-500" style={{ '--i': 1 } as CSSProperties}>
           Visitors can explore the shared demo tenant without an account.
         </p>

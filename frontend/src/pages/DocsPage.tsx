@@ -164,9 +164,9 @@ export function DocsPage() {
       </aside>
 
       <article className="min-w-0 max-w-3xl">
-        <p className="animate-in text-sm font-semibold text-brand-600 dark:text-brand-400">Docs</p>
+        <p className="label-mono animate-in text-brand-700 dark:text-brand-300">Docs</p>
         <AskCallout />
-        <h1 id="quickstart" className="mt-12 scroll-mt-24 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 id="quickstart" className="mt-12 scroll-mt-24 font-display text-4xl tracking-tight sm:text-5xl">
           Quickstart
         </h1>
         <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">

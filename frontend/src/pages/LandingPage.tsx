@@ -1,26 +1,11 @@
-import {
-  Activity,
-  ArrowRight,
-  BadgeIndianRupee,
-  Check,
-  DatabaseZap,
-  Fingerprint,
-  Gauge,
-  KeyRound,
-  ScanSearch,
-  ServerCrash,
-  Shuffle,
-  Wallet,
-} from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
+import { CheckpointScene } from '@/components/landing/CheckpointScene'
 import { CodeBlock } from '@/components/landing/CodeBlock'
-import { HeroVisual } from '@/components/landing/HeroVisual'
 import { TourLauncher } from '@/components/landing/TourLauncher'
 import { VideoTour } from '@/components/landing/VideoTour'
-import { buttonVariants } from '@/components/ui/button-variants'
-import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 
 const stagger = (i: number) => ({ '--i': i }) as CSSProperties
@@ -32,28 +17,52 @@ const metrics = [
   { value: '218', unit: 'req/s', label: 'on a laptop load test with 0 errors' },
 ]
 
-const problems = [
+const incidents = [
   {
-    icon: BadgeIndianRupee,
     title: 'Bills that keep growing',
     body: 'Support bots answer the same questions all day, and every repeat is a paid LLM call.',
+    stamp: 'Cached',
     fix: 'Exact and semantic caching, with a guard that refuses unsafe matches.',
   },
   {
-    icon: Fingerprint,
     title: 'Personal data leaving the company',
     body: 'Users paste Aadhaar, PAN, phone numbers and UPI IDs into prompts that go to a third-party model.',
+    stamp: 'Masked',
     fix: 'Masked before the call, restored in the reply. The provider never sees them.',
   },
   {
-    icon: ServerCrash,
     title: 'Provider outages',
     body: 'When one provider returns 503s or rate limits, the AI feature goes down with it.',
+    stamp: 'Rerouted',
     fix: 'Automatic fallback with circuit breakers, plus per-team budgets and rate limits.',
   },
 ]
 
-const pipeline = ['Authenticate', 'Rate limit', 'Mask PII', 'Cache lookup', 'Reserve budget', 'Route + fallback', 'Restore PII', 'Log + metrics']
+const gates = [
+  { name: 'Authenticate', note: 'Hashed key, constant-time check' },
+  { name: 'Rate limit', note: 'Requests and tokens per minute' },
+  { name: 'Mask PII', note: 'Before anything is cached or sent' },
+  { name: 'Cache lookup', note: 'Exact, then meaning + entity guard' },
+  { name: 'Reserve budget', note: 'A hold, like a card payment' },
+  { name: 'Route + fallback', note: 'Circuit breaker per provider' },
+  { name: 'Restore PII', note: 'Real values back, even mid-stream' },
+  { name: 'Log + metrics', note: 'Redacted, off the request path' },
+]
+
+const checks = [
+  {
+    tag: 'Entity guard',
+    title: 'A cache that knows ₹500 from ₹5000',
+    body: 'A hit needs similar wording and identical amounts, names, dates, IDs and direction words. Near-duplicates with different details go to the model.',
+    wide: true,
+  },
+  { tag: 'Checksums', title: 'Indian PII, validated', body: 'Aadhaar with Verhoeff, cards with Luhn, PAN by holder type. Restored even mid-stream. Names are opt-in, found by a small local model.' },
+  { tag: 'Atomic', title: 'Budgets that cannot overspend', body: 'Cost is reserved before each call and settled after, in one conditional SQL update.' },
+  { tag: 'Failover', title: 'Providers fail; answers do not', body: 'Retryable errors fall through to the next provider before the first byte streams. Broken providers are skipped.' },
+  { tag: 'Per team', title: 'Keys, policies, rate limits', body: 'Hashed API keys per app, PII and cache policies per team, token-bucket limits.' },
+  { tag: 'Observable', title: 'Every request on the record', body: 'Live feed, per-stage waterfalls, ₹ spent and saved, Prometheus metrics. Prompts are stored redacted.', wide: true },
+  { tag: 'Fast', title: 'Fast where it matters', body: 'Java 21 virtual threads and Postgres with pgvector. A cache hit returns in tens of milliseconds.' },
+]
 
 const integration = [
   {
@@ -97,6 +106,14 @@ const reply = await client.chat.completions.create({
   },
 ]
 
+/** Pill-shaped calls to action for the public pages (the dashboard keeps its square buttons). */
+const pill = {
+  primary:
+    'group inline-flex items-center gap-3 rounded-full bg-stone-900 py-2 pr-2 pl-5 text-[15px] font-medium text-paper transition-colors hover:bg-brand-800 dark:bg-paper dark:text-night dark:hover:bg-brand-200',
+  secondary:
+    'group inline-flex items-center gap-2 rounded-full border border-stone-400/70 px-5 py-2.5 text-[15px] font-medium text-stone-800 transition-colors hover:border-stone-900 hover:text-stone-950 dark:border-white/25 dark:text-stone-200 dark:hover:border-white dark:hover:text-white',
+}
+
 export function LandingPage() {
   const { hash } = useLocation()
   // Arriving at /#tour from another page: the layout scrolls to the top on navigation, so wait a frame, then scroll.
@@ -110,98 +127,81 @@ export function LandingPage() {
     <div className="overflow-x-clip">
       {/* Hero */}
       <section className="relative">
-        {/* Full-bleed backdrop: a wide grid mask and side glows so wide screens never look empty. */}
-        <div
-          className="bg-grid pointer-events-none absolute inset-0 -z-10"
-          style={{
-            maskImage: 'radial-gradient(ellipse 100% 80% at 50% 0%, #000 50%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 100% 80% at 50% 0%, #000 50%, transparent 100%)',
-          }}
-          aria-hidden
-        />
-        <div className="bg-glow pointer-events-none absolute inset-0 -z-10" aria-hidden />
-        <div
-          className="pointer-events-none absolute inset-0 -z-10"
-          style={{
-            background:
-              'radial-gradient(40rem 28rem at 0% 30%, rgb(20 159 136 / 0.10), transparent 70%), radial-gradient(40rem 28rem at 100% 60%, rgb(6 182 212 / 0.10), transparent 70%)',
-          }}
-          aria-hidden
-        />
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 pb-16 pt-12 sm:px-6 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:px-8 lg:pb-28 xl:gap-20">
-          <div>
-            <p
-              className="inline-flex animate-in items-center gap-2 rounded-full border border-brand-500/20 bg-white/70 px-3 py-1 text-sm font-medium text-brand-700 shadow-sm backdrop-blur dark:bg-brand-500/10 dark:text-brand-300"
-              style={stagger(0)}
-            >
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping-slow rounded-full bg-brand-400" />
-                <span className="relative inline-flex size-2 rounded-full bg-brand-500" />
-              </span>
-              Open-source LLM gateway
-            </p>
-            <h1 className="mt-6 animate-in text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl" style={stagger(1)}>
-              The guard between <span className="text-gradient animate-gradient-x">your app and the LLM.</span>
-            </h1>
-            <p className="mt-6 max-w-xl animate-in text-lg leading-relaxed text-zinc-600 dark:text-zinc-400" style={stagger(2)}>
-              Prahari AI cuts AI bills, stops personal-data leaks and survives provider outages. It speaks the OpenAI API, so
-              teams change one line, the base URL, and every call is protected.
-            </p>
-            <div className="mt-8 flex animate-in flex-wrap gap-3" style={stagger(3)}>
-              <Link to="/demo" className={cn(buttonVariants({ size: 'lg' }), 'group')}>
-                Run the live demo <ArrowRight className="size-4 group-hover:translate-x-0.5" aria-hidden />
-              </Link>
-              <Link to="/login?demo=1" className={cn(buttonVariants({ size: 'lg', variant: 'secondary' }), 'group')}>
-                Open the dashboard <ArrowRight className="size-4 text-zinc-400 group-hover:translate-x-0.5" aria-hidden />
-              </Link>
+        <div className="bg-lanes pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]" aria-hidden />
+        <div className="mx-auto max-w-7xl px-4 pt-12 pb-16 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
+          <p className="label-mono animate-in inline-flex items-center gap-3 text-stone-500 dark:text-stone-400" style={stagger(0)}>
+            <span className="stamp rotate-0 text-brand-700 dark:text-brand-300">Open source</span>
+            OpenAI-compatible LLM gateway
+          </p>
+          <h1
+            className="mt-6 max-w-5xl animate-in font-display text-[3.4rem] leading-[0.95] font-normal tracking-[-0.02em] text-stone-950 sm:text-7xl lg:text-[6.5rem] dark:text-white"
+            style={stagger(1)}
+          >
+            The guard between your app <em className="text-brand-700 dark:text-brand-300">and the LLM.</em>
+          </h1>
+
+          <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="max-w-xl animate-in" style={stagger(2)}>
+              <p className="text-lg leading-relaxed text-stone-600 dark:text-stone-300">
+                Every request stops at Prahari before it reaches the model. Personal data is masked, repeat questions are
+                answered from a cache that knows ₹500 from ₹5000, and a failing provider is routed around. Teams change one
+                line, the base URL.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link to="/demo" className={pill.primary}>
+                  Run the live demo
+                  <span className="grid size-8 place-items-center rounded-full bg-brand-500 text-white transition-transform group-hover:translate-x-0.5">
+                    <ArrowRight className="size-4" aria-hidden />
+                  </span>
+                </Link>
+                <Link to="/login?demo=1" className={pill.secondary}>
+                  Open the dashboard
+                </Link>
+              </div>
             </div>
-            <div className="mt-6 animate-in" style={stagger(4)}>
+            <div className="animate-in" style={stagger(3)}>
               <TourLauncher />
             </div>
-            <ul className="mt-8 flex animate-in flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-500" style={stagger(4)}>
-              {['OpenAI-compatible', 'Self-hostable', 'MIT licensed'].map((t) => (
-                <li key={t} className="inline-flex items-center gap-1.5">
-                  <Check className="size-4 text-brand-500" aria-hidden /> {t}
-                </li>
-              ))}
-            </ul>
           </div>
-          <div className="animate-in" style={stagger(3)}>
-            <HeroVisual />
+
+          <div className="mt-12 animate-in" style={stagger(4)}>
+            <CheckpointScene />
           </div>
         </div>
       </section>
 
       {/* Measured results */}
-      <section aria-labelledby="metrics-title" className="border-y border-zinc-200/70 bg-white/60 dark:border-zinc-800/80 dark:bg-zinc-900/30">
-        <h2 id="metrics-title" className="sr-only">
-          Measured results
-        </h2>
-        <dl className="mx-auto grid max-w-7xl grid-cols-2 px-4 sm:px-6 lg:grid-cols-4 lg:px-8 lg:divide-x lg:divide-zinc-200/70 dark:lg:divide-zinc-800">
-          {metrics.map((m, i) => (
-            <div key={m.unit} className="animate-in px-2 py-8 sm:px-6" style={stagger(i)}>
-              <dt className="sr-only">{m.unit}</dt>
-              <dd>
-                <p className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">{m.value}</span>
-                  <span className="text-sm font-medium text-brand-600 dark:text-brand-400">{m.unit}</span>
-                </p>
-                <p className="mt-1.5 text-sm leading-snug text-zinc-500">{m.label}</p>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="pb-5 text-center text-xs text-zinc-400">Measured with the evals and k6 load test in the repository.</p>
+      <section aria-labelledby="metrics-title" className="border-y border-stone-300/70 dark:border-white/10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dashed border-stone-300 py-4 dark:border-white/10">
+            <h2 id="metrics-title" className="label-mono text-stone-500 dark:text-stone-400">
+              Inspection record
+            </h2>
+            <span className="stamp text-signal-700 dark:text-signal-300">Measured, not estimated</span>
+          </div>
+          <dl className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-dashed lg:divide-stone-300 dark:lg:divide-white/10">
+            {metrics.map((m, i) => (
+              <div key={m.unit} className="animate-in px-1 py-8 sm:px-6 lg:first:pl-0" style={stagger(i)}>
+                <dt className="label-mono text-[10.5px] text-brand-700 dark:text-brand-300">{m.unit}</dt>
+                <dd>
+                  <p className="mt-2 font-display text-6xl leading-none tabular-nums text-stone-950 dark:text-white">{m.value}</p>
+                  <p className="mt-3 text-sm leading-snug text-stone-500 dark:text-stone-400">{m.label}</p>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="pb-5 text-xs text-stone-400">From the evals and the k6 load test in the repository.</p>
+        </div>
       </section>
 
       {/* Video tour */}
       <section id="tour" aria-labelledby="tour-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="mb-8 max-w-2xl">
+        <div className="mb-8 max-w-3xl">
           <Eyebrow>Product tour · 5 minutes</Eyebrow>
-          <h2 id="tour-title" className="mt-2 text-3xl font-semibold tracking-tight">
+          <h2 id="tour-title" className="mt-3 font-display text-4xl leading-tight tracking-tight sm:text-5xl">
             Three ways to break an AI app, and how Prahari stops each.
           </h2>
-          <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <p className="mt-3 leading-relaxed text-stone-600 dark:text-stone-400">
             A ₹5000 request that looks like a ₹500 one, an Aadhaar number pasted into a chat, an AI provider that goes down.
             Recorded on the live site; jump to any part from the list.
           </p>
@@ -209,118 +209,103 @@ export function LandingPage() {
         <VideoTour />
       </section>
 
-      {/* Problems */}
-      <Section eyebrow="Why a gateway" title="Three problems every AI feature hits">
-        <div className="grid gap-4 md:grid-cols-3">
-          {problems.map(({ icon: Icon, title, body, fix }, i) => (
-            <Card key={title} interactive className="group flex animate-in flex-col p-6" style={stagger(i)}>
-              <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-500/15 transition-transform duration-300 group-hover:scale-110 dark:bg-brand-500/10 dark:text-brand-400">
-                <Icon className="size-5" aria-hidden />
-              </span>
-              <h3 className="mt-5 font-semibold">{title}</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{body}</p>
-              <p className="mt-5 flex gap-2 border-t border-zinc-100 pt-4 text-sm font-medium dark:border-zinc-800">
-                <Check className="mt-0.5 size-4 shrink-0 text-brand-500" aria-hidden />
-                {fix}
+      {/* Incidents */}
+      <Section eyebrow="Why a gateway" title="Three incidents every AI feature meets">
+        <ol className="grid gap-5 md:grid-cols-3">
+          {incidents.map((it, i) => (
+            <li
+              key={it.title}
+              className="group relative flex animate-in flex-col rounded-lg border border-stone-300 bg-white/60 p-6 transition-colors hover:border-stone-500 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/30"
+              style={stagger(i)}
+            >
+              <div className="flex items-center justify-between">
+                <span className="label-mono text-[10.5px] text-stone-400">Incident {String(i + 1).padStart(2, '0')}</span>
+                <span className="stamp text-refuse-700 transition-transform duration-300 group-hover:rotate-[-6deg] dark:text-refuse-400">
+                  {it.stamp}
+                </span>
+              </div>
+              <h3 className="mt-6 font-display text-[1.75rem] leading-tight">{it.title}</h3>
+              <p className="mt-3 flex-1 text-sm leading-relaxed text-stone-600 dark:text-stone-400">{it.body}</p>
+              <p className="mt-6 border-t border-dashed border-stone-300 pt-4 text-sm font-medium text-stone-800 dark:border-white/10 dark:text-stone-200">
+                {it.fix}
               </p>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ol>
       </Section>
 
       {/* Integration */}
-      <section className="relative border-y border-zinc-200/70 bg-white py-20 dark:border-zinc-800/80 dark:bg-zinc-900/30">
+      <section className="border-y border-stone-300/70 bg-paper-2/60 py-20 dark:border-white/10 dark:bg-night-2/60">
         <div className="mx-auto grid max-w-7xl items-start gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:px-8 xl:gap-16">
           <div className="min-w-0">
             <Eyebrow>One-line integration</Eyebrow>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Change the base URL. Keep everything else.</h2>
-            <p className="mt-4 leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <h2 className="mt-3 font-display text-4xl leading-tight tracking-tight sm:text-5xl">Change the base URL. Keep everything else.</h2>
+            <p className="mt-4 leading-relaxed text-stone-600 dark:text-stone-400">
               Works with the official OpenAI SDKs in Python, Node and Java, LangChain, and plain HTTP. Streaming, usage
               reporting and error shapes are unchanged, so existing retry logic keeps working.
             </p>
-            <h3 className="mt-10 text-sm font-semibold">Every request runs the same pipeline</h3>
-            <ol className="mt-5 flex flex-wrap gap-2.5">
-              {pipeline.map((step, i) => (
-                <li key={step} className="group animate-in" style={stagger(i)}>
-                  <div className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs font-medium transition-colors group-hover:border-brand-500/40 group-hover:bg-brand-50 dark:border-zinc-800 dark:bg-zinc-900 dark:group-hover:bg-brand-500/10">
-                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold tabular-nums text-brand-700 ring-1 ring-brand-500/30 dark:bg-zinc-950 dark:text-brand-300">
-                      {i + 1}
-                    </span>
-                    <span className="whitespace-nowrap">{step}</span>
-                  </div>
+            <h3 className="label-mono mt-10 text-stone-500 dark:text-stone-400">Eight gates, in this order</h3>
+            <ol className="mt-4 grid gap-x-6 sm:grid-cols-2">
+              {gates.map((g, i) => (
+                <li key={g.name} className="flex animate-in gap-3 border-b border-dashed border-stone-300 py-2.5 dark:border-white/10" style={stagger(i)}>
+                  <span className="font-mono text-xs text-brand-700 tabular-nums dark:text-brand-300">{String(i + 1).padStart(2, '0')}</span>
+                  <span>
+                    <span className="block text-sm font-medium">{g.name}</span>
+                    <span className="block text-xs text-stone-500 dark:text-stone-400">{g.note}</span>
+                  </span>
                 </li>
               ))}
             </ol>
-            <div className="relative mt-4 h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800" aria-hidden>
-              <div className="absolute inset-0 bg-gradient-to-r from-brand-500/0 via-brand-500/70 to-brand-500/0 [animation:shimmer_2.4s_linear_infinite] [background-size:200%_100%]" />
-            </div>
           </div>
           <CodeBlock tabs={integration} title="Integration language" className="min-w-0 lg:mt-2" />
         </div>
       </section>
 
-      {/* Bento features */}
+      {/* What the guard checks */}
       <Section eyebrow="What you get" title="Production guardrails, not just a proxy">
-        <div className="grid gap-4 md:grid-cols-3">
-          <Bento className="md:col-span-2" icon={DatabaseZap} title="A semantic cache that knows ₹500 from ₹5000" i={0}>
-            <p>
-              A hit needs similar wording <em>and</em> identical amounts, names, dates, IDs and direction words. Near-duplicates
-              with different details are refused and sent to the model.
-            </p>
-            <div className="mt-5 grid gap-2 font-mono text-xs sm:grid-cols-2">
-              <div className="rounded-lg border border-emerald-500/25 bg-emerald-50 px-3 py-2 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
-                <span>"reset my UPI PIN" ≈ "steps to reset UPI PIN"</span>
-                <span className="mt-1 block font-sans font-semibold">Cache hit</span>
-              </div>
-              <div className="rounded-lg border border-amber-500/25 bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                <span>"send ₹500 to Ravi" vs "send ₹5000 to Ravi"</span>
-                <span className="mt-1 block font-sans font-semibold">Refused: amounts differ</span>
-              </div>
+        <div className="grid gap-px overflow-hidden rounded-lg border border-stone-300 bg-stone-300 md:grid-cols-3 dark:border-white/10 dark:bg-white/10">
+          {checks.map((c, i) => (
+            <div key={c.title} className={cn('animate-in bg-paper p-6 dark:bg-night', c.wide && 'md:col-span-2')} style={stagger(i)}>
+              <span className="label-mono text-[10.5px] text-brand-700 dark:text-brand-300">{c.tag}</span>
+              <h3 className="mt-3 font-display text-2xl leading-tight">{c.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">{c.body}</p>
+              {i === 0 && (
+                <div className="mt-5 grid gap-3 font-mono text-xs sm:grid-cols-2">
+                  <div className="rounded-md border border-brand-500/40 px-3 py-2.5">
+                    <span className="text-stone-700 dark:text-stone-300">"reset my UPI PIN" ≈ "steps to reset UPI PIN"</span>
+                    <span className="stamp mt-2 text-brand-700 dark:text-brand-300">Cache hit</span>
+                  </div>
+                  <div className="rounded-md border border-refuse-500/40 px-3 py-2.5">
+                    <span className="text-stone-700 dark:text-stone-300">"send ₹500 to Ravi" vs "send ₹5000 to Ravi"</span>
+                    <span className="stamp mt-2 text-refuse-700 dark:text-refuse-400">Refused</span>
+                  </div>
+                </div>
+              )}
             </div>
-          </Bento>
-          <Bento icon={ScanSearch} title="Indian PII with checksums" i={1}>
-            Aadhaar is validated with Verhoeff and cards with Luhn, so random numbers are not flagged. Values are restored even
-            mid-stream. Person names are opt-in, found by a small local model.
-          </Bento>
-          <Bento icon={Wallet} title="Budgets that cannot overspend" i={2}>
-            Cost is reserved before each call and settled after, with one atomic SQL update, like a card authorization hold.
-          </Bento>
-          <Bento icon={Shuffle} title="Failover with circuit breakers" i={3}>
-            Retryable errors fall through to the next provider before the first byte streams. Broken providers are skipped.
-          </Bento>
-          <Bento icon={KeyRound} title="Keys, policies and rate limits" i={4}>
-            Hashed API keys per app, PII and cache policies per team, and atomic token-bucket rate limits.
-          </Bento>
-          <Bento className="md:col-span-2" icon={Activity} title="See every request" i={5}>
-            A live feed, per-stage latency waterfalls, ₹ spent and saved, and Prometheus metrics. Prompts are stored redacted, so
-            the logs never hold raw personal data.
-          </Bento>
-          <Bento icon={Gauge} title="Fast where it matters" i={6}>
-            Java 21 virtual threads and Postgres with pgvector. A cache hit returns in tens of milliseconds.
-          </Bento>
+          ))}
         </div>
       </Section>
 
       {/* CTA */}
       <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-zinc-950 px-6 py-14 text-center text-white ring-1 ring-zinc-800 dark:bg-zinc-900/70 sm:px-12">
-          <div className="bg-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden />
-          <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-64 w-[36rem] max-w-full rounded-full bg-brand-500/30 blur-3xl" aria-hidden />
-          <h2 className="relative text-3xl font-semibold tracking-tight sm:text-4xl">See it guard real requests.</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-zinc-400">
+        <div className="relative overflow-hidden rounded-2xl bg-night px-6 py-16 text-center text-stone-100 ring-1 ring-white/10 sm:px-12">
+          <div className="bg-lanes pointer-events-none absolute inset-0 opacity-60" aria-hidden />
+          <span className="stamp absolute top-6 left-6 hidden text-refuse-400 sm:inline-flex">Refused · ₹500 ≠ ₹5000</span>
+          <span className="stamp absolute right-6 bottom-6 hidden rotate-3 text-brand-300 sm:inline-flex">Masked · [AADHAAR_1]</span>
+          <h2 className="relative font-display text-5xl leading-none tracking-tight sm:text-6xl">
+            Try to get <em className="text-signal-400">past it.</em>
+          </h2>
+          <p className="relative mx-auto mt-4 max-w-xl text-stone-400">
             Run the cache, PII and outage scenarios in your browser. No sign-up, no API keys, nothing to install.
           </p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
-            <Link to="/demo" className={cn(buttonVariants({ size: 'lg' }), 'group')}>
-              Run the live demo <ArrowRight className="size-4 group-hover:translate-x-0.5" aria-hidden />
+            <Link to="/demo" className={cn(pill.primary, 'bg-paper text-night hover:bg-brand-200')}>
+              Run the live demo
+              <span className="grid size-8 place-items-center rounded-full bg-brand-500 text-white transition-transform group-hover:translate-x-0.5">
+                <ArrowRight className="size-4" aria-hidden />
+              </span>
             </Link>
-            <Link
-              to="/docs"
-              className={cn(
-                buttonVariants({ size: 'lg', variant: 'secondary' }),
-                'border-white/15 bg-white/5 text-white hover:border-white/25 hover:bg-white/10 dark:bg-white/5 dark:hover:bg-white/10',
-              )}
-            >
+            <Link to="/docs" className={cn(pill.secondary, 'border-white/25 text-stone-200 hover:border-white hover:text-white')}>
               Read the quickstart
             </Link>
           </div>
@@ -331,43 +316,17 @@ export function LandingPage() {
 }
 
 function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-sm font-semibold text-brand-600 dark:text-brand-400">{children}</p>
+  return <p className="label-mono text-brand-700 dark:text-brand-300">{children}</p>
 }
 
 function Section({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
   return (
     <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-      <div className="mb-10 max-w-2xl">
+      <div className="mb-10 max-w-3xl">
         <Eyebrow>{eyebrow}</Eyebrow>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="mt-3 font-display text-4xl leading-tight tracking-tight sm:text-5xl">{title}</h2>
       </div>
       {children}
     </section>
-  )
-}
-
-function Bento({
-  icon: Icon,
-  title,
-  children,
-  className,
-  i,
-}: {
-  icon: typeof DatabaseZap
-  title: string
-  children: ReactNode
-  className?: string
-  i: number
-}) {
-  return (
-    <Card interactive className={cn('group relative animate-in overflow-hidden p-6', className)} style={stagger(i)}>
-      <div
-        className="pointer-events-none absolute -right-16 -top-16 size-40 rounded-full bg-brand-500/0 blur-2xl transition-colors duration-500 group-hover:bg-brand-500/15"
-        aria-hidden
-      />
-      <Icon className="size-5 text-brand-600 dark:text-brand-400" aria-hidden />
-      <h3 className="mt-4 font-semibold">{title}</h3>
-      <div className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{children}</div>
-    </Card>
   )
 }

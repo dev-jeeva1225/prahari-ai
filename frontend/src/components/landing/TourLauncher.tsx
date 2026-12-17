@@ -25,9 +25,9 @@ export function TourLauncher() {
         onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true)}
         onBlur={() => setHover(false)}
-        className="group flex w-full max-w-md items-center gap-4 rounded-2xl border border-zinc-200 bg-white/70 p-2 pr-4 text-left backdrop-blur transition-colors hover:border-brand-500/40 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-brand-400/40 dark:hover:bg-white/[0.06]"
+        className="group flex w-full max-w-md items-center gap-4 rounded-lg border border-stone-300 bg-white/60 p-2 pr-4 text-left transition-colors hover:border-stone-600 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/30"
       >
-        <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-xl bg-brand-950">
+        <span className="relative block aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-brand-950">
           <img src={TOUR_POSTER} alt="" className="size-full object-cover" />
           {preview && (
             <video src={TOUR_PREVIEW} className="absolute inset-0 size-full object-cover" autoPlay muted loop playsInline aria-hidden />
@@ -37,11 +37,11 @@ export function TourLauncher() {
           </span>
         </span>
         <span className="min-w-0">
-          <span className="block text-xs font-medium text-zinc-500">
+          <span className="label-mono block text-[10.5px] text-stone-500 dark:text-stone-400">
             5-minute tour <span aria-hidden>·</span> {TOUR_LENGTH}
           </span>
-          <span className="mt-1 block font-semibold leading-snug text-zinc-900 dark:text-white">Three ways to break an AI app</span>
-          <span className="mt-0.5 block text-sm text-zinc-500 dark:text-zinc-400">And how Prahari stops each one.</span>
+          <span className="mt-1 block font-display text-xl leading-tight text-stone-950 dark:text-white">Three ways to break an AI app</span>
+          <span className="mt-0.5 block text-sm text-stone-500 dark:text-stone-400">And how Prahari stops each one.</span>
         </span>
       </button>
       {/* Portal: the hero's entrance animation uses a transform, which would trap a fixed overlay inside it. */}
