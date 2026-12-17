@@ -160,11 +160,15 @@ export function LandingPage() {
                 </Link>
               </div>
             </div>
-            <div className="flex animate-in flex-col justify-between gap-8" style={stagger(3)}>
-              <div className="hidden pt-2 lg:block">
+            {/* Wide screens: the slip deck fills the column (the tour is in the header and its own section).
+                Narrow screens: the deck is hidden, so the tour card sits under the buttons. */}
+            <div className="animate-in" style={stagger(3)}>
+              <div className="hidden h-full items-center lg:flex">
                 <InspectionSlip />
               </div>
-              <TourLauncher />
+              <div className="lg:hidden">
+                <TourLauncher />
+              </div>
             </div>
           </div>
 

@@ -99,7 +99,7 @@ export function InspectionSlip() {
   }, [top, paused, reduced])
 
   return (
-    <div className="mx-auto w-full max-w-[22rem]">
+    <div className="mx-auto w-full max-w-[23.5rem]">
       <button
         type="button"
         onClick={next}
@@ -107,7 +107,7 @@ export function InspectionSlip() {
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         aria-hidden
-        className="relative block h-[25.75rem] w-full cursor-pointer text-left [perspective:1200px]"
+        className="relative block h-[26.5rem] w-full cursor-pointer text-left [perspective:1200px]"
       >
         {SLIPS.map((slip, i) => {
           const spot = (i - top + SLIPS.length) % SLIPS.length
