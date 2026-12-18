@@ -88,6 +88,7 @@ Streaming, usage reporting and the error format are unchanged, so existing SDK r
 | `x-prahari-provider` | Provider that answered (`cache` on a hit) |
 | `x-prahari-redactions` | Number of personal-data values masked |
 | `x-prahari-redaction-types` | Masked types and counts, never values, e.g. `AADHAAR=1,PAN=1` |
+| `x-prahari-output-guard` | Only when the policy's output guard changed the answer: `mask=N` or `replace=N` (not on streams) |
 | `x-prahari-cost-inr` | Cost of the call in INR, at list price (non-streaming only) |
 | `x-prahari-fallbacks` | Number of failed or skipped provider attempts before success |
 | `x-prahari-redacted-prompt` | Only when the request sent `x-prahari-show-redacted: true`: the last user message exactly as the provider received it, after masking, base64url-encoded UTF-8 (at most 2,000 characters; `x-prahari-redacted-prompt-truncated: true` when cut) |
@@ -109,6 +110,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Opt-in: person names, found by a small NER model (distilbert-NER, int8) running in-process. Off by default because it adds about 110 MB of memory and about 0.4 s per message on the free plan; when a policy needs names and the model is not ready, the request is refused, never sent unmasked ([ADR-0015](docs/adr/0015-opt-in-person-name-detection.md)).
 - Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
 - Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
+- Output guard: each policy can ban phrases from answers, such as a competitor or "guaranteed returns". They are masked, or the whole answer is replaced with the policy's safe reply (`finish_reason: content_filter`), also in streams where a phrase is split across chunks ([ADR-0016](docs/adr/0016-output-guard.md)).
 - The cache and the logs store only redacted text, and prompt/response text only when the policy allows it.
 
 **Reliability**

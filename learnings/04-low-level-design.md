@@ -34,6 +34,7 @@ ai.prahari
 ├── ratelimit/                  Postgres token bucket
 ├── pii/                        detection, checksums, redaction, streaming restore (no Spring)
 ├── cache/                      keys, exact + semantic lookup, entity and content guards
+├── guard/                      output guard: banned phrases in answers (ADR-0016)
 ├── embedding/                  ONNX MiniLM and hashing embedders
 ├── budget/                     reserve/settle budgets, pricing
 ├── provider/                   adapters, simulated provider, routing + circuit breakers
@@ -85,7 +86,7 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `ApiKeyService` | `issue`: builds `pk_live_` + 8 random base-62 characters (lookup id) + 32 random base-62 characters (secret) with `SecureRandom`; stores the first 16 characters as `prefix` and `HMAC-SHA-256(pepper, key)` as `key_hash`. `authenticate`: checks prefix and length (48 characters), hashes the presented key, returns a cached principal if present (Caffeine, 15 s, keyed by hash), else `findByPrefix`, `MessageDigest.isEqual` on the hashes, `usable()` (active, tenant active, not expired), loads the policy, caches, and updates `last_used_at` at most once a minute. `revoke` and `invalidateAll` evict cached principals now **and again after the transaction commits** (closes a race where a request re-caches the old state between eviction and commit). `principalFor` builds a principal without plaintext, for the demo. |
 | `ApiKeyRepository` | SQL for `api_keys` joined with `tenants` (so a suspended tenant's keys stop working). `touchLastUsed` writes at most once a minute per key. |
 | `ApiKeyPrincipal` | Record `(keyId, tenantId, keyPrefix, keyName, policy)`. |
-| `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null). |
+| `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null), `outputRules` (banned answer phrases, never null; `OutputRules.NONE` when off). A 14-argument constructor keeps older callers without an output guard. |
 | `PolicyRepository` | SQL for `policies`, including PostgreSQL array literals (`toPgArray`). |
 | `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT all types, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. |
 
@@ -125,6 +126,16 @@ or the wait time. Bucket keys used in the code:
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
 | `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
+
+### 2.4b `guard` (ADR-0016)
+
+| Class | Responsibility |
+|---|---|
+| `OutputRules` | Record `(bannedTerms, action, replacement)`; `Action { MASK, REPLACE }`; `MASK = "[REMOVED]"` (not a placeholder, so restore ignores it); `replacementText()` falls back to a short default. |
+| `OutputGuard` | `of(terms)` compiles one pattern per phrase list (Caffeine, 256 lists): phrases folded, lowercased, quoted, words joined by `\s{1,4}`, whole-word look-arounds, longest first. `maxMatchLength()` bounds a match. `apply(rules, text)` → `Result(text, hits, replaced)` for a complete answer; `streaming(rules)` → a `StreamingOutputGuard`, or null when there are no phrases. |
+| `StreamingOutputGuard` | `push(chunk)` / `flush()` like `StreamingRestorer`. Holds back `maxMatchLength()` characters (never splitting a surrogate pair) and keeps the last emitted character as look-behind context via a transparent-bounds region, so any split gives the same result as `apply`. Under `REPLACE`, emits the text before the first phrase, then nothing; `tripped()` tells the gateway to end the stream. |
+
+The gateway runs the guard after `maybeStore` and before restore, on provider answers and on every cache hit (keys with different policies share cache entries). It records `GatewayContext.outputGuardAction` and `outputGuardHits`, which go to the `x-prahari-output-guard` header (not on streams), the request log columns `output_guard_action` and `output_guard_hits` (V8), and `prahari_output_guard_total{action}`.
 
 ### 2.5 `cache`
 
@@ -262,6 +273,7 @@ classDiagram
     -callStreaming(ctx, sink) GatewayResult
     -settle(ctx)
     -maybeStore(ctx, content, finishReason, toolCalls, choices)
+    -guardReply(ctx, text) OutputGuard.Result
     -finish(ctx)
     ~headers(ctx) Map
   }
@@ -1828,7 +1840,10 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `integration/GatewayHardeningIntegrationTest` | Testcontainers | 413 without buffering; `n` > 1 names the param; tool-call args restored and redacted in history; streamed tool args restored before finish; disconnects logged 499 and settled; cache failure falls through; ALLOW never writes raw PII to cache; partial-PII policy |
 | `integration/ConcurrencyIntegrationTest` | Testcontainers | Parallel reservations never overspend; settle/release; parallel rate limit admits only capacity |
 | `integration/BudgetHardeningIntegrationTest` | Testcontainers | Settle after sweep still records spend; sweeper spares live holds; remove/re-add limit keeps spend; real models priced, unpriced never free |
-| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only; `PERSON` refused while name detection is off, and `/api/v1/pii/status` says `OFF` |
+| `guard/OutputGuardTest` | unit | Phrases masked in any case and as whole words only; line breaks and up to four spaces between words still match; fullwidth letters folded; the longer phrase wins; placeholders untouched; `REPLACE` swaps the answer (own text or default); phrases are quoted, not regex |
+| `guard/StreamingOutputGuardTest` | unit (randomised) | 200 runs of random chunk splits over tricky answers give exactly the same text and hit count as guarding the whole answer; `REPLACE` stops right before the first phrase; a surrogate pair is never split; hold-back stays small |
+| `integration/OutputGuardIntegrationTest` | Testcontainers + WireMock provider | `MASK` on a complete answer and on a stream with a phrase split across chunks, with the user's phone still restored; `x-prahari-output-guard` and the log columns; `REPLACE` gives the safe reply with `content_filter`, and a stream ends at the phrase; the cache keeps the provider's text, so one policy's hit is guarded and another's is not; a policy without phrases changes nothing |
+| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only; `PERSON` refused while name detection is off, and `/api/v1/pii/status` says `OFF`; output rules stored and cleaned, absent rules mean no guard, too-long safe reply and unknown action refused |
 | `integration/LiveEventsIntegrationTest` | Testcontainers | Dashboards get content-free summaries; extra streams get 429 |
 | `integration/MaintenanceJobsIntegrationTest` | Testcontainers | Purges audit events past their retention |
 | `integration/RequestLogWriterIntegrationTest` | Testcontainers | Bad row does not drop the batch; NUL stripped; stop writes everything accepted; stops after the web server |

@@ -38,8 +38,9 @@ One deployable backend, one PostgreSQL database, one static frontend. No Redis, 
 | 7 | **provider** | Route through the alias's provider chain with circuit breakers and fallback | — |
 | 8 | **budget** (settle) | Replace the hold with the actual cost from reported usage | Usage is only known after the call |
 | 9 | **cache_store** | Store the redacted response if eligible | Failures here are logged and never fail the request. A failed cache *lookup* is also skipped (`prahari_cache_errors_total`), and the request goes upstream |
-| 10 | **restore** | Put the original PII values back into the response content and tool-call arguments | Last step before the caller sees the answer |
-| 11 | finish | Metrics, async request log, live dashboard event | Off the critical path |
+| 10 | **output_guard** | Mask or replace the policy's banned phrases in the answer (section 5, Output guard) | After the cache store, so the cache keeps the provider's text; before restore, so the caller's own values are never matched |
+| 11 | **restore** | Put the original PII values back into the response content and tool-call arguments | Last step before the caller sees the answer |
+| 12 | finish | Metrics, async request log, live dashboard event | Off the critical path |
 
 Errors raised as `GatewayException` are rendered in the OpenAI error envelope (`{"error":{"message","type","param","code"}}`) with the right status and `Retry-After` where relevant. On an error before any output reached the caller, the budget hold is released; a stream that fails midway is settled with estimated tokens instead (see failure modes).
 
@@ -49,7 +50,7 @@ For `stream: true` the controller passes a `StreamSink` (`ServletStreamSink`) th
 
 1. `RoutingService.stream` opens the upstream stream **and pulls the first chunk** before returning. If the provider fails before its first token, the next provider is tried.
 2. Only then are the response headers committed (`sink.begin`).
-3. Each chunk's `delta.content` goes through a per-choice `StreamingRestorer`, and streamed tool-call arguments through one restorer per (choice, tool index), before the chunk is written. Held-back text is flushed into the chunk that carries `finish_reason`.
+3. Each chunk's `delta.content` goes through a per-choice `StreamingOutputGuard` (when the policy bans phrases) and then a per-choice `StreamingRestorer`, and streamed tool-call arguments through one restorer per (choice, tool index), before the chunk is written. Held-back text is flushed into the chunk that carries `finish_reason`.
 4. A failure after the first chunk is reported in-band as an SSE `error` event, followed by `[DONE]`.
 5. A client disconnect stops the upstream stream (try-with-resources) and is logged as `499 client_disconnected`; the generated tokens are still charged.
 
@@ -63,14 +64,14 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 |---|---|---|
 | `tenants` | Organisations | The `demo` tenant is created at start |
 | `users` | Dashboard users | Roles `OWNER`, `ADMIN`, `VIEWER`; BCrypt hashes |
-| `policies` | Per-key behaviour | PII mode and types, deny-list terms (`pii_custom_terms`), cache flags, similarity threshold, TTL, allowed models, rpm/tpm limits, `store_content` |
+| `policies` | Per-key behaviour | PII mode and types, deny-list terms (`pii_custom_terms`), banned answer phrases with their action and safe reply (`output_banned_terms`, `output_action`, `output_replacement`), cache flags, similarity threshold, TTL, allowed models, rpm/tpm limits, `store_content` |
 | `api_keys` | Gateway keys | `prefix` (unique, lookup), `key_hash` (HMAC-SHA-256), status, expiry |
 | `budget_limits` | Daily/monthly INR limits per key | Absent row = unlimited |
 | `budget_periods` | Spend per key per calendar day/month (IST) | `spent_inr`, `reserved_inr`, `limit_inr`; six decimal places |
 | `budget_reservations` | Open holds | Lets a sweeper release holds left by crashed requests |
 | `model_pricing` | List price per million tokens (USD) | Effective-dated |
 | `cache_entries` | Cached responses | `scope_hash`, `exact_hash`, `embedding vector(384)` with HNSW cosine index, `entity_fingerprint`, redacted prompt and response |
-| `request_logs` | One row per request | Status, cache outcome, similarity, tokens, cost, savings, redaction counts, attempts, stage timings, optional redacted content (masked, then capped at 8,000 characters) |
+| `request_logs` | One row per request | Status, cache outcome, similarity, tokens, cost, savings, redaction counts, attempts, stage timings, output guard action and hits, optional redacted content (masked, then capped at 8,000 characters) |
 | `audit_events` | Admin changes | Append-only; purged after 180 days (`PRAHARI_AUDIT_RETENTION_DAYS`) |
 | `rate_limit_buckets` | Token buckets | One row per key and dimension |
 | `doc_embeddings` | Ask Prahari vectors | `(model, text_hash)` key, `embedding vector(384)`; no index, searched in memory |
@@ -166,6 +167,12 @@ Matches that overlap are resolved by length (longest wins), then by type order (
 ### Streaming restore (`StreamingRestorer`)
 
 A placeholder can be split across chunks (`"... [AAD"` then `"HAAR_1] ..."`). The restorer holds back any tail starting at the last `[` that could still become a placeholder (pattern `\[[A-Z]{0,7}(?:_\d{0,6})?$`, shorter than the longest placeholder, `[AADHAAR_999999]` at 16 characters). Everything before it is restored and emitted. The hold-back is at most 15 characters, and it is flushed when the choice finishes or the stream ends. A jqwik property test checks that every way of splitting a text gives the same output.
+
+### Output guard (`OutputGuard`, ADR-0016)
+
+A policy can list up to 50 phrases its answers may never contain, such as a competitor or "guaranteed returns". Matching is whole-word and case-insensitive, on folded text, with up to four whitespace characters between the words of a phrase; longer phrases win; phrases are quoted. `MASK` replaces each phrase with `[REMOVED]` (not a placeholder, so restore leaves it); `REPLACE` swaps the whole answer for the policy's safe reply and sets `finish_reason: content_filter`.
+
+The guard runs on the provider's answer after the cache store and before restore, and again on every cache hit, because keys with different policies share cache entries. In a stream, `StreamingOutputGuard` holds back the longest possible match plus one character of context; a randomised test checks that the result equals guarding the whole answer. Under `REPLACE` a stream ends at the phrase with the safe reply, and tokens are estimated. The outcome is in `x-prahari-output-guard` (complete answers and cache hits only), in `output_guard_action` and `output_guard_hits` on the request log, and in `prahari_output_guard_total{action}`. Tool-call arguments are not guarded.
 
 ## 6. Budgets (`BudgetService`)
 

@@ -225,7 +225,7 @@ public final class PiiDetector {
      * Same-length folding used for matching: every char maps to exactly one char, so match
      * positions in the folded text are valid in the original.
      */
-    static String fold(String s) {
+    public static String fold(String s) {
         char[] out = null;
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);

@@ -35,6 +35,9 @@ import ai.prahari.common.GatewayException;
 import ai.prahari.common.Ids;
 import ai.prahari.common.Json;
 import ai.prahari.common.PrahariProperties;
+import ai.prahari.guard.OutputGuard;
+import ai.prahari.guard.OutputRules;
+import ai.prahari.guard.StreamingOutputGuard;
 import ai.prahari.observability.LiveEvents;
 import ai.prahari.observability.RequestLogEntry;
 import ai.prahari.observability.RequestLogWriter;
@@ -59,12 +62,15 @@ import ai.prahari.tenancy.Policy;
  *
  * <pre>
  *  1 authenticate   2 validate   3 rate limit   4 PII redact   5 cache lookup (exact, then semantic)
- *  6 budget reserve 7 provider call with fallback   8 budget settle   9 cache store   10 PII restore
- *  11 request log + metrics + live event (async)
+ *  6 budget reserve 7 provider call with fallback   8 budget settle   9 cache store   10 output guard
+ *  11 PII restore   12 request log + metrics + live event (async)
  * </pre>
  *
  * Why this order: abuse is rejected before any expensive work; redaction happens before the cache
- * so the cache never holds raw PII; cache hits skip the budget because they cost nothing.
+ * so the cache never holds raw PII; cache hits skip the budget because they cost nothing. The output
+ * guard runs on the reply after the cache store and before restore: the cache keeps the provider's
+ * text, because keys with different policies in one tenant share entries, and the guard never sees
+ * the caller's own restored values.
  */
 @Service
 public class GatewayService {
@@ -415,7 +421,10 @@ public class GatewayService {
         ctx.responseRedacted = cached.content();
         routing.primaryTarget(ctx.modelAlias).ifPresent(t ->
                 ctx.savedInr = pricing.costInr(t.provider(), t.model(), ctx.usage));
-        String restored = ctx.time("restore", () -> ctx.redaction.restore(cached.content()));
+        OutputGuard.Result guarded = ctx.time("output_guard", () -> guardReply(ctx, cached.content()));
+        ctx.responseRedacted = guarded.text();
+        String finishReason = guarded.replaced() ? CONTENT_FILTER : cached.finishReason();
+        String restored = ctx.time("restore", () -> ctx.redaction.restore(guarded.text()));
         String id = "chatcmpl-" + ctx.requestId.substring(4);
         long created = clock.instant().getEpochSecond();
 
@@ -430,7 +439,7 @@ public class GatewayService {
             sink.chunk(first);
             ObjectNode last = chunk(id, created, cached.upstreamModel());
             ((ObjectNode) last.get("choices").get(0)).putObject("delta");
-            ((ObjectNode) last.get("choices").get(0)).put("finish_reason", cached.finishReason());
+            ((ObjectNode) last.get("choices").get(0)).put("finish_reason", finishReason);
             sink.chunk(last);
             if (ctx.includeUsage) {
                 ObjectNode usageChunk = chunk(id, created, cached.upstreamModel());
@@ -452,7 +461,7 @@ public class GatewayService {
         ObjectNode message = choice.putObject("message");
         message.put("role", "assistant");
         message.put("content", restored);
-        choice.put("finish_reason", cached.finishReason());
+        choice.put("finish_reason", finishReason);
         response.set("usage", usageJson(ctx.usage));
         finish(ctx);
         return new GatewayResult(response, headers(ctx));
@@ -477,6 +486,17 @@ public class GatewayService {
         ctx.responseRedacted = content;
         maybeStore(ctx, content, Json.text(firstChoice, "finish_reason"), message != null && message.has("tool_calls"),
                 choices != null ? choices.size() : 0);
+
+        if (content != null && message instanceof ObjectNode mo && firstChoice instanceof ObjectNode fc) {
+            OutputGuard.Result guarded = ctx.time("output_guard", () -> guardReply(ctx, content));
+            if (guarded.hits() > 0) {
+                mo.put("content", guarded.text());
+                ctx.responseRedacted = guarded.text();
+                if (guarded.replaced()) {
+                    fc.put("finish_reason", CONTENT_FILTER);
+                }
+            }
+        }
 
         ctx.time("restore", () -> {
             if (choices != null) {
@@ -508,6 +528,11 @@ public class GatewayService {
         Map<Integer, StreamingRestorer> restorers = new HashMap<>();
         Map<Integer, Map<Integer, StreamingRestorer>> toolRestorers = new HashMap<>();
         Map<Integer, StringBuilder> redactedText = new HashMap<>();
+        // The output guard sits in front of each restorer: it sees placeholders, never restored values.
+        Map<Integer, StreamingOutputGuard> guards = new HashMap<>();
+        OutputRules outputRules = ctx.principal.policy().outputRules();
+        StringBuilder emittedRedacted = new StringBuilder();
+        boolean filtered = false;
         String finishReason = null;
         boolean toolCalls = false;
         int choiceCount = 0;
@@ -534,17 +559,45 @@ public class GatewayService {
                             continue;
                         }
                         StreamingRestorer restorer = restorers.computeIfAbsent(index, i -> ctx.redaction.streamingRestorer());
+                        StreamingOutputGuard guard = guards.computeIfAbsent(index, i -> OutputGuard.streaming(outputRules));
                         String text = Json.text(d, "content");
                         if (text != null) {
                             redactedText.computeIfAbsent(index, i -> new StringBuilder()).append(text);
-                            d.put("content", restorer.push(text));
+                            String safe = guard != null ? guard.push(text) : text;
+                            if (index == 0) {
+                                emittedRedacted.append(safe);
+                            }
+                            d.put("content", restorer.push(safe));
+                        }
+                        if (guard != null && guard.tripped()) {
+                            // A banned phrase under REPLACE: what came before it is out already. End
+                            // the reply here with the policy's answer, as OpenAI does for filtered output.
+                            String rest = restorer.flush();
+                            String replacement = (emittedRedacted.isEmpty() ? "" : "\n\n") + outputRules.replacementText();
+                            if (index == 0) {
+                                emittedRedacted.append(replacement);
+                            }
+                            d.put("content", Json.text(d, "content") + rest + replacement);
+                            d.remove("tool_calls");
+                            c.put("finish_reason", CONTENT_FILTER);
+                            ctx.outputGuardAction = OutputRules.Action.REPLACE.name();
+                            ctx.outputGuardHits += guard.hits();
+                            filtered = true;
+                            if (index == 0) {
+                                finishReason = CONTENT_FILTER;
+                            }
+                            break;
                         }
                         if (d.has("tool_calls")) {
                             toolCalls = true;
                             restoreToolCallDeltas(ctx, d, toolRestorers.computeIfAbsent(index, i -> new TreeMap<>()));
                         }
                         if (fr != null) {
-                            String rest = restorer.flush();
+                            String guardRest = guard != null ? guard.flush() : "";
+                            if (index == 0) {
+                                emittedRedacted.append(guardRest);
+                            }
+                            String rest = restorer.push(guardRest) + restorer.flush();
                             if (!rest.isEmpty()) {
                                 String current = Json.text(d, "content");
                                 d.put("content", (current == null ? "" : current) + rest);
@@ -560,6 +613,9 @@ public class GatewayService {
                 if (!usageOnly || ctx.includeUsage) {
                     sink.chunk(chunk);
                 }
+                if (filtered) {
+                    break; // the upstream stream is closed by try-with-resources; usage is estimated
+                }
                 chunk = stream.next();
             }
             // Anything still held back (stream ended without a finish_reason) is emitted now.
@@ -568,7 +624,15 @@ public class GatewayService {
                 ObjectNode c = (ObjectNode) tail.get("choices").get(0);
                 c.put("index", entry.getKey());
                 ObjectNode d = c.putObject("delta");
-                String rest = entry.getValue().flush();
+                if (filtered) {
+                    continue;
+                }
+                StreamingOutputGuard guard = guards.get(entry.getKey());
+                String guardRest = guard != null ? guard.flush() : "";
+                if (entry.getKey() == 0) {
+                    emittedRedacted.append(guardRest);
+                }
+                String rest = entry.getValue().push(guardRest) + entry.getValue().flush();
                 if (!rest.isEmpty()) {
                     d.put("content", rest);
                 }
@@ -580,7 +644,7 @@ public class GatewayService {
             }
             sink.done();
             result.outcome().succeeded();
-            ctx.usage = stream.usage() != null ? stream.usage() : estimatedStreamUsage(ctx, redactedText);
+            ctx.usage = !filtered && stream.usage() != null ? stream.usage() : estimatedStreamUsage(ctx, redactedText);
         } catch (ProviderException e) {
             // Mid-stream failure: the response is already committed, so report it in-band.
             result.outcome().failed(e);
@@ -604,12 +668,35 @@ public class GatewayService {
         ctx.costInr = pricing.costInr(ctx.provider, ctx.upstreamModel, ctx.usage);
         settle(ctx);
         String content = redactedText.containsKey(0) ? redactedText.get(0).toString() : null;
-        ctx.responseRedacted = content;
+        if (!filtered) {
+            guards.values().stream().filter(java.util.Objects::nonNull).forEach(g -> ctx.outputGuardHits += g.hits());
+            if (ctx.outputGuardHits > 0) {
+                ctx.outputGuardAction = OutputRules.Action.MASK.name();
+            }
+        }
+        if (ctx.outputGuardHits > 0) {
+            meters.counter("prahari_output_guard_total", "action", ctx.outputGuardAction).increment();
+        }
+        // The log keeps what the caller was shown (before restore); the cache keeps the provider's text.
+        ctx.responseRedacted = ctx.outputGuardHits > 0 ? emittedRedacted.toString() : content;
         if (ctx.errorCode == null) {
             maybeStore(ctx, content, finishReason, toolCalls, choiceCount);
         }
         finish(ctx);
         return null;
+    }
+
+    static final String CONTENT_FILTER = "content_filter";
+
+    /** Runs the policy's output guard on a complete reply and records what it did. */
+    private OutputGuard.Result guardReply(GatewayContext ctx, String text) {
+        OutputGuard.Result result = OutputGuard.apply(ctx.principal.policy().outputRules(), text);
+        if (result.hits() > 0) {
+            ctx.outputGuardHits = result.hits();
+            ctx.outputGuardAction = (result.replaced() ? OutputRules.Action.REPLACE : OutputRules.Action.MASK).name();
+            meters.counter("prahari_output_guard_total", "action", ctx.outputGuardAction).increment();
+        }
+        return result;
     }
 
     private static void restoreToolCallDeltas(GatewayContext ctx, ObjectNode delta, Map<Integer, StreamingRestorer> byTool) {
@@ -737,7 +824,7 @@ public class GatewayService {
                 ctx.lookup != null ? ctx.lookup.similarity() : null,
                 ctx.usage.promptTokens(), ctx.usage.completionTokens(), ctx.costInr, ctx.savedInr, redactions,
                 List.copyOf(ctx.attempts), roundTimings(ctx.stageMillis), latency, ctx.stream,
-                storedPrompt, storedResponse,
+                storedPrompt, storedResponse, ctx.outputGuardAction, ctx.outputGuardHits,
                 clock.instant());
         logWriter.submit(entry);
         liveEvents.publish(ctx.principal.tenantId(), entry);
@@ -774,6 +861,10 @@ public class GatewayService {
             h.put("x-prahari-redaction-types", ctx.redaction.counts().entrySet().stream()
                     .map(e -> e.getKey().name() + "=" + e.getValue())
                     .collect(java.util.stream.Collectors.joining(",")));
+        }
+        if (ctx.outputGuardHits > 0) {
+            // Known before the body only for complete replies and cache hits; a stream logs it instead.
+            h.put("x-prahari-output-guard", ctx.outputGuardAction.toLowerCase(java.util.Locale.ROOT) + "=" + ctx.outputGuardHits);
         }
         if (!ctx.stream) {
             h.put("x-prahari-cost-inr", ctx.costInr.stripTrailingZeros().toPlainString());

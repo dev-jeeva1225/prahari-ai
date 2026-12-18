@@ -34,5 +34,7 @@ public record RequestLogEntry(
         boolean streamed,
         String promptRedacted,
         String responseRedacted,
+        String outputGuardAction,
+        int outputGuardHits,
         Instant createdAt) {
 }

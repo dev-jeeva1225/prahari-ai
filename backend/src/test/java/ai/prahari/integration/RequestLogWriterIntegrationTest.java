@@ -72,6 +72,6 @@ class RequestLogWriterIntegrationTest extends IntegrationTestBase {
         return new RequestLogEntry(UUID.randomUUID(), tenant, null, null, requestId, "prahari/fast",
                 "simulated-primary", "sim-primary", "success", 200, null, "miss", null, 1, 1, BigDecimal.ZERO,
                 BigDecimal.ZERO, Map.of(), List.of(new Attempt("simulated-primary", "sim-primary", "success", 200,
-                        "reason\u0000x", 3)), Map.of(), 5, false, prompt, null, Instant.now());
+                        "reason\u0000x", 3)), Map.of(), 5, false, prompt, null, null, 0, Instant.now());
     }
 }

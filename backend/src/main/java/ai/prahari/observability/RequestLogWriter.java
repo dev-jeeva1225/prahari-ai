@@ -45,8 +45,8 @@ public class RequestLogWriter implements SmartLifecycle {
             INSERT INTO request_logs (id, tenant_id, api_key_id, request_id, model_alias, provider, model, status,
                 http_status, error_code, cache_outcome, similarity, prompt_tokens, completion_tokens, cost_inr,
                 saved_inr, redaction_counts, fallback_chain, stage_timings, latency_ms, streamed,
-                prompt_redacted, response_redacted, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?)""";
+                prompt_redacted, response_redacted, output_guard_action, output_guard_hits, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?)""";
 
     private final BlockingQueue<RequestLogEntry> queue = new ArrayBlockingQueue<>(10_000);
     private final JdbcTemplate jdbc;
@@ -205,7 +205,9 @@ public class RequestLogWriter implements SmartLifecycle {
             ps.setBoolean(21, e.streamed());
             ps.setString(22, clean(e.promptRedacted()));
             ps.setString(23, clean(e.responseRedacted()));
-            ps.setObject(24, OffsetDateTime.ofInstant(e.createdAt(), ZoneOffset.UTC));
+            ps.setString(24, e.outputGuardAction());
+            ps.setInt(25, e.outputGuardHits());
+            ps.setObject(26, OffsetDateTime.ofInstant(e.createdAt(), ZoneOffset.UTC));
         });
     }
 

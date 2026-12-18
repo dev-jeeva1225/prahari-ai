@@ -288,6 +288,35 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void policiesStoreAndValidateTheOutputGuard() throws Exception {
+        Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        String body = """
+                {"name":"guard-%s","piiMode":"REDACT","piiTypes":["EMAIL"],"cacheEnabled":true,
+                 "semanticCacheEnabled":true,"similarityThreshold":0.9,"cacheTtlSeconds":3600,"allowedModels":[],
+                 "rpmLimit":60,"tpmLimit":100000,"storeContent":false,
+                 "outputRules":{"bannedTerms":[" guaranteed returns ","RivalPay","RivalPay"],"action":"REPLACE",
+                 "replacement":"Please speak to an advisor."}}"""
+                .formatted(UUID.randomUUID());
+        var created = s.post("/api/v1/policies", body, true);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(json(created).at("/outputRules/bannedTerms").toString()).isEqualTo("[\"guaranteed returns\",\"RivalPay\"]");
+        assertThat(json(created).at("/outputRules/action").stringValue()).isEqualTo("REPLACE");
+        assertThat(json(created).at("/outputRules/replacement").stringValue()).isEqualTo("Please speak to an advisor.");
+
+        // Older clients that do not send the new fields get a policy without an output guard.
+        String plain = body.replaceAll("(?s),\\s*\"outputRules\".*\\}\\}$", "}").replace("guard-", "plain-");
+        var defaults = s.post("/api/v1/policies", plain, true);
+        assertThat(defaults.statusCode()).isEqualTo(201);
+        assertThat(json(defaults).at("/outputRules/bannedTerms").size()).isZero();
+        assertThat(json(defaults).at("/outputRules/action").stringValue()).isEqualTo("MASK");
+
+        String tooLong = body.replace("guard-", "long-").replace("Please speak to an advisor.", "x".repeat(501));
+        assertThat(s.post("/api/v1/policies", tooLong, true).statusCode()).isEqualTo(400);
+        String badAction = body.replace("guard-", "bad-").replace("\"REPLACE\"", "\"DELETE\"");
+        assertThat(s.post("/api/v1/policies", badAction, true).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void personNamesCannotBeTurnedOnWhileNameDetectionIsOff() throws Exception {
         Session s = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
         assertThat(json(s.get("/api/v1/pii/status")).at("/names").stringValue()).isEqualTo("OFF");

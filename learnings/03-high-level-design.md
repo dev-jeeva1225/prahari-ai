@@ -64,6 +64,7 @@ and non-goals"). Names and addresses were also out of scope for v1; addresses ca
 | FR-14 | Public demo: read-only login, scripted scenarios, playground | `demo/*`, `AuthController.demo` |
 | FR-15 | `x-prahari-*` response headers explain every decision | `GatewayService.headers` |
 | FR-16 | Per-request headers that can only tighten the policy | `ClientOptions`, `GatewayService.stricter` |
+| FR-17 | Output guard: per-policy banned phrases in answers, masked or the answer replaced (ADR-0016) | `guard/OutputGuard`, `guard/StreamingOutputGuard` |
 
 (IDs follow `docs/PLAN.md` §3.1.)
 

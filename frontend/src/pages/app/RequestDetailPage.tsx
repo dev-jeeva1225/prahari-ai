@@ -50,7 +50,7 @@ export function RequestDetailPage() {
     )
   }
 
-  const { summary: s, fallbackChain, stageTimings, promptRedacted, responseRedacted, model } = detail.data
+  const { summary: s, fallbackChain, stageTimings, promptRedacted, responseRedacted, model, outputGuardAction, outputGuardHits } = detail.data
 
   const st = (i: number) => ({ '--i': i }) as CSSProperties
 
@@ -89,6 +89,15 @@ export function RequestDetailPage() {
             <span className={cn(s.savedInr > 0 && 'text-brand-600 dark:text-brand-400')}>{inr(s.savedInr)}</span>
           </Field>
           <Field icon={ShieldCheck} label="PII masked"><RedactionBadges counts={s.redactionCounts} /></Field>
+          {outputGuardAction && (
+            <Field icon={ShieldCheck} label="Output guard">
+              <Badge tone="amber">
+                {outputGuardAction === 'MASK'
+                  ? `${outputGuardHits} phrase${outputGuardHits === 1 ? '' : 's'} masked`
+                  : 'Answer replaced'}
+              </Badge>
+            </Field>
+          )}
           {s.errorCode && <Field label="Error"><Badge tone="red" className="font-mono">{s.errorCode}</Badge></Field>}
         </dl>
       </Card>

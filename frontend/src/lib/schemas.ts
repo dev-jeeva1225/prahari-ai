@@ -59,6 +59,9 @@ export const RequestDetailSchema = z.object({
   promptRedacted: z.string().nullable(),
   responseRedacted: z.string().nullable(),
   apiKeyId: z.string().nullable(),
+  /** What the output guard did to the answer: MASK or REPLACE, and how many banned phrases it found. */
+  outputGuardAction: z.enum(['MASK', 'REPLACE']).nullable().default(null),
+  outputGuardHits: z.number().default(0),
 })
 export type RequestDetail = z.infer<typeof RequestDetailSchema>
 
@@ -139,6 +142,14 @@ export const PolicySchema = z.object({
   storeContent: z.boolean(),
   /** Terms this policy always masks (type CUSTOM), such as a client or project name. */
   customTerms: z.array(z.string()).default([]),
+  /** Phrases the model may not say to users: masked, or the whole reply replaced. */
+  outputRules: z
+    .object({
+      bannedTerms: z.array(z.string()),
+      action: z.enum(['MASK', 'REPLACE']),
+      replacement: z.string().nullable(),
+    })
+    .default({ bannedTerms: [], action: 'MASK', replacement: null }),
 })
 export type Policy = z.infer<typeof PolicySchema>
 
