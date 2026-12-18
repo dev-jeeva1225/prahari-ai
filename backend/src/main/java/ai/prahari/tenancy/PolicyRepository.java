@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import ai.prahari.common.Ids;
+import ai.prahari.guard.OutputRules;
 import ai.prahari.pii.PiiType;
 
 @Repository
@@ -23,7 +24,8 @@ public class PolicyRepository {
 
     private static final String COLUMNS = """
             id, tenant_id, name, pii_mode, pii_types, cache_enabled, semantic_cache_enabled,
-            similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content, pii_custom_terms""";
+            similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content, pii_custom_terms,
+            output_banned_terms, output_action, output_replacement""";
 
     private final JdbcClient jdbc;
 
@@ -50,12 +52,13 @@ public class PolicyRepository {
         jdbc.sql("""
                 INSERT INTO policies (id, tenant_id, name, pii_mode, pii_types, cache_enabled, semantic_cache_enabled,
                     similarity_threshold, cache_ttl_seconds, allowed_models, rpm_limit, tpm_limit, store_content,
-                    pii_custom_terms)
-                VALUES (?, ?, ?, ?, ?::text[], ?, ?, ?, ?, ?::text[], ?, ?, ?, ?::text[])""")
+                    pii_custom_terms, output_banned_terms, output_action, output_replacement)
+                VALUES (?, ?, ?, ?, ?::text[], ?, ?, ?, ?, ?::text[], ?, ?, ?, ?::text[], ?::text[], ?, ?)""")
                 .params(id, p.tenantId(), p.name(), p.piiMode().name(), toPgArray(p.piiTypes().stream().map(Enum::name).toList()),
                         p.cacheEnabled(), p.semanticCacheEnabled(), p.similarityThreshold(), p.cacheTtlSeconds(),
                         toPgArray(List.copyOf(p.allowedModels())), p.rpmLimit(), p.tpmLimit(), p.storeContent(),
-                        toPgArray(p.customTerms()))
+                        toPgArray(p.customTerms()), toPgArray(p.outputRules().bannedTerms()),
+                        p.outputRules().action().name(), p.outputRules().replacement())
                 .update();
         return findById(p.tenantId(), id).orElseThrow();
     }
@@ -65,12 +68,14 @@ public class PolicyRepository {
                 UPDATE policies SET name = ?, pii_mode = ?, pii_types = ?::text[], cache_enabled = ?,
                     semantic_cache_enabled = ?, similarity_threshold = ?, cache_ttl_seconds = ?,
                     allowed_models = ?::text[], rpm_limit = ?, tpm_limit = ?, store_content = ?,
-                    pii_custom_terms = ?::text[], updated_at = now()
+                    pii_custom_terms = ?::text[], output_banned_terms = ?::text[], output_action = ?,
+                    output_replacement = ?, updated_at = now()
                 WHERE tenant_id = ? AND id = ?""")
                 .params(p.name(), p.piiMode().name(), toPgArray(p.piiTypes().stream().map(Enum::name).toList()),
                         p.cacheEnabled(), p.semanticCacheEnabled(), p.similarityThreshold(), p.cacheTtlSeconds(),
                         toPgArray(List.copyOf(p.allowedModels())), p.rpmLimit(), p.tpmLimit(), p.storeContent(),
-                        toPgArray(p.customTerms()), p.tenantId(), p.id())
+                        toPgArray(p.customTerms()), toPgArray(p.outputRules().bannedTerms()),
+                        p.outputRules().action().name(), p.outputRules().replacement(), p.tenantId(), p.id())
                 .update() == 1;
     }
 
@@ -93,7 +98,9 @@ public class PolicyRepository {
                 rs.getInt("rpm_limit"),
                 rs.getInt("tpm_limit"),
                 rs.getBoolean("store_content"),
-                List.of(stringArray(rs.getArray("pii_custom_terms"))));
+                List.of(stringArray(rs.getArray("pii_custom_terms"))),
+                new OutputRules(List.of(stringArray(rs.getArray("output_banned_terms"))),
+                        OutputRules.Action.valueOf(rs.getString("output_action")), rs.getString("output_replacement")));
     }
 
     private static String[] stringArray(Array array) throws SQLException {

@@ -44,7 +44,8 @@ public class RequestsController {
     }
 
     public record RequestDetail(RequestSummary summary, String model, JsonNode fallbackChain, JsonNode stageTimings,
-                                String promptRedacted, String responseRedacted, UUID apiKeyId) {
+                                String promptRedacted, String responseRedacted, UUID apiKeyId,
+                                String outputGuardAction, int outputGuardHits) {
     }
 
     public record Page<T>(List<T> items, String nextCursor) {
@@ -129,13 +130,14 @@ public class RequestsController {
         boolean publicId = id.startsWith("req_");
         Object key = publicId ? id : UUID.fromString(id);
         return jdbc.sql("SELECT " + SUMMARY_COLUMNS + ", model, fallback_chain::text AS chain, stage_timings::text AS timings,"
-                        + " prompt_redacted, response_redacted, api_key_id FROM request_logs WHERE tenant_id = ? AND "
+                        + " prompt_redacted, response_redacted, api_key_id, output_guard_action, output_guard_hits FROM request_logs WHERE tenant_id = ? AND "
                         + (publicId ? "request_id" : "id") + " = ?")
                 .params(me.tenantId(), key)
                 .query((rs, i) -> new RequestDetail(summary(rs, i), rs.getString("model"),
                         mapper.readTree(rs.getString("chain")), mapper.readTree(rs.getString("timings")),
                         rs.getString("prompt_redacted"), rs.getString("response_redacted"),
-                        rs.getObject("api_key_id", UUID.class)))
+                        rs.getObject("api_key_id", UUID.class), rs.getString("output_guard_action"),
+                        rs.getInt("output_guard_hits")))
                 .optional()
                 .orElseThrow(() -> new AdminExceptionHandler.NotFoundException("Request not found"));
     }

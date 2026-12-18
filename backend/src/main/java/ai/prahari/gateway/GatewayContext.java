@@ -57,6 +57,9 @@ public final class GatewayContext {
     /** The caller asked to see the masked prompt ({@code x-prahari-show-redacted}). */
     boolean showRedacted;
     String responseRedacted;
+    /** What the output guard did: null (nothing found), "MASK" or "REPLACE", and how many phrases it found. */
+    String outputGuardAction;
+    int outputGuardHits;
     String errorCode;
     int httpStatus = 200;
     /** True once a streamed response has been committed: errors can then only be reported in-band. */

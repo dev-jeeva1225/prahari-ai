@@ -129,7 +129,7 @@ class LiveEventsTest {
         return new RequestLogEntry(UUID.randomUUID(), tenant, UUID.randomUUID(), "pk_live_abcd", "req_1",
                 "prahari/fast", "simulated-primary", "sim-primary", "success", 200, null, "miss", null, 10, 20,
                 BigDecimal.ONE, BigDecimal.ZERO, Map.of(), List.of(), Map.of(), 12, false,
-                "prompt with [AADHAAR_1]", "secret response", Instant.now());
+                "prompt with [AADHAAR_1]", "secret response", null, 0, Instant.now());
     }
 
     /** Records what the gateway sends; optionally fails, like a closed browser tab. */

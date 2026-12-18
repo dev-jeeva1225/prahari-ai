@@ -76,7 +76,13 @@ const defaults: PolicyInput = {
   tpmLimit: 100_000,
   storeContent: false,
   customTerms: [],
+  outputRules: { bannedTerms: [], action: 'MASK', replacement: null },
 }
+
+const outputActions = [
+  { value: 'MASK', title: 'Mask the phrase', body: 'Each banned phrase becomes [REMOVED]; the rest of the answer is kept.' },
+  { value: 'REPLACE', title: 'Replace the answer', body: 'The whole answer becomes your safe reply. A streamed answer stops at the phrase.' },
+] as const
 
 export function PoliciesPage() {
   const me = useMe()
@@ -167,6 +173,11 @@ export function PoliciesPage() {
                   </Fact>
                   <Fact label="Models">{p.allowedModels.length ? p.allowedModels.join(', ') : 'All'}</Fact>
                   <Fact label="Store redacted content">{p.storeContent ? 'Yes' : 'No'}</Fact>
+                  <Fact label="Output guard">
+                    {p.outputRules.bannedTerms.length
+                      ? `${p.outputRules.bannedTerms.length} phrase${p.outputRules.bannedTerms.length === 1 ? '' : 's'} · ${p.outputRules.action === 'MASK' ? 'mask' : 'replace'}`
+                      : 'Off'}
+                  </Fact>
                 </dl>
               </Card>
             ))
@@ -254,6 +265,7 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
   const { toast } = useToast()
   const [form, setForm] = useState<PolicyInput>(initial)
   const [termsText, setTermsText] = useState(initial.customTerms.join('\n'))
+  const [bannedText, setBannedText] = useState(initial.outputRules.bannedTerms.join('\n'))
   const models = useQuery({ queryKey: ['demo-models'], queryFn: () => api.get('/api/v1/demo/models', z.array(DemoModelSchema)) })
   const piiStatus = useQuery({ queryKey: ['pii-status'], queryFn: () => api.get('/api/v1/pii/status', PiiStatusSchema) })
   const namesStatus = piiStatus.data?.names
@@ -274,7 +286,12 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
   })
 
   const termsValid = form.customTerms.length <= 100 && form.customTerms.every((t) => t.length >= 2 && t.length <= 64)
-  const valid = form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60 && termsValid && !namesBlocked
+  const out = form.outputRules
+  const setOut = (patch: Partial<PolicyInput['outputRules']>) => set('outputRules', { ...out, ...patch })
+  const bannedValid = out.bannedTerms.length <= 50 && out.bannedTerms.every((t) => t.length >= 2 && t.length <= 80)
+  const replacementValid = (out.replacement ?? '').length <= 500
+  const valid =
+    form.name.trim().length > 0 && form.rpmLimit >= 1 && form.tpmLimit >= 100 && form.cacheTtlSeconds >= 60 && termsValid && bannedValid && replacementValid && !namesBlocked
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -381,6 +398,68 @@ function PolicyDialog({ id, initial, onClose }: { id: string | null; initial: Po
               />
               {!termsValid && <p className="text-xs text-rose-600">Each term needs 2 to 64 characters, and a policy can have at most 100.</p>}
             </div>
+          )}
+        </fieldset>
+
+        <fieldset className="space-y-3">
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-zinc-500">Output guard</legend>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="policy-banned"
+              hint="Phrases the model must never say to your users, such as a competitor or “guaranteed returns”. One per line or comma; whole words, any case."
+            >
+              Banned phrases in answers
+            </Label>
+            <Textarea
+              id="policy-banned"
+              rows={3}
+              value={bannedText}
+              onChange={(e) => {
+                setBannedText(e.target.value)
+                setOut({ bannedTerms: parseTerms(e.target.value) })
+              }}
+              aria-invalid={!bannedValid}
+              placeholder={'guaranteed returns\nrisk-free'}
+            />
+            {!bannedValid && <p className="text-xs text-rose-600">Each phrase needs 2 to 80 characters, and a policy can have at most 50.</p>}
+          </div>
+          {out.bannedTerms.length > 0 && (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {outputActions.map((a) => (
+                  <label
+                    key={a.value}
+                    className={cn(
+                      'flex cursor-pointer gap-3 rounded-xl border p-3 text-sm transition-all',
+                      out.action === a.value
+                        ? 'border-brand-500 bg-brand-50/70 ring-4 ring-brand-500/10 dark:bg-brand-500/10'
+                        : 'border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/50',
+                    )}
+                  >
+                    <input type="radio" name="outputAction" className="mt-0.5 accent-brand-600" checked={out.action === a.value} onChange={() => setOut({ action: a.value })} />
+                    <span>
+                      <span className="font-medium">{a.title}</span>
+                      <span className="block text-zinc-500">{a.body}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {out.action === 'REPLACE' && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="policy-replacement" hint="Leave empty for a short default. Up to 500 characters.">
+                    Safe reply
+                  </Label>
+                  <Textarea
+                    id="policy-replacement"
+                    rows={2}
+                    value={out.replacement ?? ''}
+                    onChange={(e) => setOut({ replacement: e.target.value || null })}
+                    aria-invalid={!replacementValid}
+                    placeholder="I can't advise on that. Please speak to a licensed advisor."
+                  />
+                </div>
+              )}
+            </>
           )}
         </fieldset>
 

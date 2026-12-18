@@ -96,6 +96,21 @@ describe('PoliciesPage', () => {
     expect(body.customTerms).toEqual(['Project Orion', 'Acme'])
   })
 
+  it('sends banned answer phrases with the chosen action and safe reply', async () => {
+    const { calls } = setup(true)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('radio', { name: /replace the answer/i })).not.toBeInTheDocument()
+
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /banned phrases in answers/i }), 'guaranteed returns, risk-free')
+    await userEvent.click(within(dialog).getByRole('radio', { name: /replace the answer/i }))
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /safe reply/i }), 'Please speak to an advisor.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save policy' }))
+
+    const body = JSON.parse(calls.find((c) => c.method === 'PUT')!.body!)
+    expect(body.outputRules).toEqual({ bannedTerms: ['guaranteed returns', 'risk-free'], action: 'REPLACE', replacement: 'Please speak to an advisor.' })
+  })
+
   it('purges the cache after confirmation', async () => {
     setup(true)
     await userEvent.click(await screen.findByRole('button', { name: /purge cache/i }))

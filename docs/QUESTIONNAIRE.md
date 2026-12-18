@@ -107,6 +107,12 @@ Open the files in this order.
 
     It also runs at zero hosting cost, with the embedding and name models in-process. Someone choosing a gateway for production today should look at the tools above first; Prahari shows how the hard parts work and how to measure them.
 
+39. **Does Prahari check what the model says, or only the request?** Both, in different ways. Personal data is masked in every message before the call, so the model never sees real values and cannot leak them; Prahari restores them for the user. On top of that, each policy can ban phrases from answers, such as a competitor's name or "guaranteed returns". The output guard masks each one as `[REMOVED]`, or replaces the whole answer with the policy's safe reply and sets `finish_reason: content_filter`. It runs before restore, so a user's own data is never matched, and after the cache store, so each policy guards its own cache hits (ADR-0016).
+
+40. **Why not scan answers for personal data too?** Because input masking already stops the real leak: the model only ever sees placeholders. An answer scan would mostly catch numbers the model invented. Phrases are different: the model can produce a competitor's name or a regulated claim that no user typed.
+
+41. **How does the guard work on a stream if a phrase is split across chunks?** The same way placeholders are restored: it holds back the longest possible match plus one character for the whole-word check, then releases text once it cannot be part of a phrase. A randomised test splits answers at random points and checks the stream gives exactly the same result as guarding the whole answer. Under `REPLACE` the text before the phrase has already gone out, so the stream ends with the safe reply, as OpenAI does with `content_filter`.
+
 ## 4. Known limitations
 
 - Rate-limit and budget rows are hot spots for a single very busy key.
@@ -116,6 +122,7 @@ Open the files in this order.
 - Request logs can be lost on a crash; they are not used for billing.
 - Tokens-per-minute limits are charged with an estimate at admission.
 - No OpenTelemetry tracing, no row-level security, no SSO yet.
+- The output guard matches the phrases it is given, not paraphrases: "returns are certain" passes a "guaranteed returns" rule. Under `REPLACE`, a streamed answer may show a few sentences before the safe reply.
 - Load-test numbers use the simulated provider, so they measure gateway overhead, not end-to-end provider latency.
 - Ask Prahari's question sets are small (44 dev and 30 held-out questions) and written by the same author as the docs; written answers need a real model, so they are measured against the deployed backend, not in CI.
 

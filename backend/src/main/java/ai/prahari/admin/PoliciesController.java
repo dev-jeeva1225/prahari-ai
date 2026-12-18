@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ai.prahari.admin.auth.AdminPrincipal;
 import ai.prahari.cache.ResponseCache;
+import ai.prahari.guard.OutputRules;
 import ai.prahari.pii.NameFinder;
 import ai.prahari.pii.PiiType;
 import ai.prahari.tenancy.ApiKeyService;
@@ -52,13 +53,27 @@ public class PoliciesController {
             @Min(1) @Max(100_000) int rpmLimit,
             @Min(100) @Max(100_000_000) int tpmLimit,
             boolean storeContent,
-            @Size(max = 100) List<@NotBlank @Size(min = 2, max = 64) String> customTerms) {
+            @Size(max = 100) List<@NotBlank @Size(min = 2, max = 64) String> customTerms,
+            @Valid OutputRulesInput outputRules) {
 
         Policy toPolicy(UUID id, UUID tenantId) {
             return new Policy(id, tenantId, name, piiMode, piiTypes, cacheEnabled, semanticCacheEnabled,
                     similarityThreshold, cacheTtlSeconds, allowedModels, rpmLimit, tpmLimit, storeContent,
-                    customTerms == null ? List.of() : customTerms.stream().map(String::strip).distinct().toList());
+                    cleaned(customTerms),
+                    outputRules == null ? OutputRules.NONE
+                            : new OutputRules(cleaned(outputRules.bannedTerms()), outputRules.action(), outputRules.replacement()));
         }
+
+        private static List<String> cleaned(List<String> terms) {
+            return terms == null ? List.of() : terms.stream().map(String::strip).distinct().toList();
+        }
+    }
+
+    /** Phrases the model may not say, and MASK or REPLACE when it does. Absent means no output guard. */
+    public record OutputRulesInput(
+            @Size(max = 50) List<@NotBlank @Size(min = 2, max = 80) String> bannedTerms,
+            OutputRules.Action action,
+            @Size(max = 500) String replacement) {
     }
 
     /** What the dashboard needs to offer {@link PiiType#PERSON}: the name model's status. */
@@ -109,7 +124,9 @@ public class PoliciesController {
             throw new AdminExceptionHandler.NotFoundException("Policy not found");
         }
         apiKeys.invalidateAll(); // keys pick up the change immediately
-        audit.record(me, "policy.updated", "policy", id, Map.of("name", body.name(), "piiMode", body.piiMode().name()));
+        audit.record(me, "policy.updated", "policy", id, Map.of("name", body.name(), "piiMode", body.piiMode().name(),
+                "outputBannedTerms", body.outputRules() == null || body.outputRules().bannedTerms() == null ? 0
+                        : body.outputRules().bannedTerms().size()));
         return policies.findById(me.tenantId(), id).orElseThrow();
     }
 
