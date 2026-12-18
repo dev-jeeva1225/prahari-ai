@@ -29,7 +29,7 @@
         <springdoc.version>3.3.0</springdoc.version>
         <uuid-creator.version>6.1.1</uuid-creator.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <onnxruntime.version>1.21.1</onnxruntime.version>
+        <onnxruntime.version>1.32.0</onnxruntime.version>
         <djl.version>0.41.0</djl.version>
         <lucene.version>10.6.1</lucene.version>
         <archunit.version>1.5.1</archunit.version>
