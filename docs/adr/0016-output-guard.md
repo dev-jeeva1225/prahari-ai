@@ -26,7 +26,7 @@ The input deny-list (ADR-0013) cannot stop these: the words are not in the reque
 
 **Where it runs.** After the cache store and before PII restore:
 
-- *Before restore*, so the guard sees placeholders, never the caller's own restored values. A user's own data is never masked by an output rule.
+- *Before restore*, so the guard sees placeholders, never the caller's own restored values. A user's own data is never masked by an output rule. A word followed by `_` and a digit never matches, so a phrase such as "phone" cannot break a placeholder like `[PHONE_1]` and stop it being restored.
 - *After the cache store*, so the cache keeps the provider's text. Keys with different policies in one tenant share cache entries; storing one policy's guarded text would apply its rules to the others, and a later policy change would not reach old entries. The guard runs on every cache hit instead, and costs microseconds.
 
 **Streaming.** `StreamingOutputGuard` sits in front of each `StreamingRestorer`. It holds back the longest possible match (a phrase plus its whitespace gaps) and one character of context for the whole-word check, so a phrase split across chunks is still caught. A randomised test checks that the streamed result equals guarding the whole answer for any split. Under `REPLACE` the text before the phrase has already been sent; the stream ends with the safe reply and `content_filter`, and the upstream stream is closed. Tokens for that request are estimated.

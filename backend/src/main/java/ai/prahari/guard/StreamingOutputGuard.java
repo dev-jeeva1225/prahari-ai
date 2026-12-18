@@ -5,8 +5,9 @@ import java.util.regex.Matcher;
 /**
  * Applies the output guard to a token stream. A phrase can be split across chunks ("guaran" then
  * "teed returns"), so the last {@link OutputGuard#maxMatchLength()} characters are held back until
- * the next chunk shows whether they complete a phrase. One more character is kept as context, so
- * the whole-word check still works at a chunk boundary. The text it emits is the same as running
+ * the next chunk shows whether they complete a phrase, plus {@link OutputGuard#LOOKAHEAD} characters
+ * for the checks after a match. One emitted character is kept as context, so the whole-word check
+ * still works at a chunk boundary. The text it emits is the same as running
  * {@link OutputGuard#apply} on the whole reply, however the reply was split.
  *
  * <p>With {@link OutputRules.Action#MASK} each phrase is replaced as it completes. With
@@ -53,7 +54,7 @@ public final class StreamingOutputGuard {
     }
 
     private String drain(boolean end) {
-        int holdFrom = end ? pending.length() : Math.max(0, pending.length() - guard.maxMatchLength());
+        int holdFrom = end ? pending.length() : Math.max(0, pending.length() - guard.maxMatchLength() - OutputGuard.LOOKAHEAD + 1);
         if (holdFrom > 0 && !end && Character.isHighSurrogate(pending.charAt(holdFrom - 1))) {
             holdFrom--; // never split an emoji or other surrogate pair across two chunks
         }
@@ -69,8 +70,8 @@ public final class StreamingOutputGuard {
         StringBuilder out = new StringBuilder();
         int cursor = 0;
         int emitEnd = holdFrom;
-        // A match that starts before holdFrom is complete: it is at most maxMatchLength long, and
-        // at least that many characters follow holdFrom, plus one for the whole-word check.
+        // A match that starts before holdFrom is final: it is at most maxMatchLength long, and enough
+        // characters follow it for the whole-word and placeholder checks.
         while (m.find() && m.start() - offset < emitEnd) {
             int start = m.start() - offset;
             int stop = m.end() - offset;

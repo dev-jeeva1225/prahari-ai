@@ -56,6 +56,29 @@ class OutputGuardTest {
     }
 
     @Test
+    void aPhraseThatIsAPlaceholderTypeNeverBreaksThePlaceholder() {
+        OutputRules rules = new OutputRules(List.of("phone", "UPI"), OutputRules.Action.MASK, null);
+        OutputGuard.Result r = OutputGuard.apply(rules, "Your phone [PHONE_1] and UPI [UPI_12] are saved.");
+        assertThat(r.text()).isEqualTo("Your [REMOVED] [PHONE_1] and [REMOVED] [UPI_12] are saved.");
+        assertThat(r.hits()).isEqualTo(2);
+    }
+
+    @Test
+    void phrasesAreFoundAtTheVeryStartAndEndAndNextToPunctuation() {
+        assertThat(mask("RivalPay, (RivalPay) \"RivalPay\". RivalPay").text())
+                .isEqualTo("[REMOVED], ([REMOVED]) \"[REMOVED]\". [REMOVED]");
+    }
+
+    @Test
+    void nullAndEmptyRepliesAndRulesPassThrough() {
+        assertThat(OutputGuard.apply(OutputRules.NONE, "RivalPay").hits()).isZero();
+        assertThat(OutputGuard.apply(null, "RivalPay").text()).isEqualTo("RivalPay");
+        assertThat(mask("").text()).isEmpty();
+        assertThat(mask(null).text()).isNull();
+        assertThat(OutputGuard.streaming(OutputRules.NONE)).isNull();
+    }
+
+    @Test
     void replaceSwapsTheWholeReply() {
         OutputRules rules = new OutputRules(List.of("guaranteed returns"), OutputRules.Action.REPLACE, "Ask an advisor.");
         OutputGuard.Result r = OutputGuard.apply(rules, "Yes, guaranteed returns of 12%.");

@@ -17,12 +17,16 @@ import ai.prahari.pii.PiiDetector;
  * (fullwidth letters, odd spaces and dashes count as plain ones), needs whole words ("risk-free"
  * does not match inside "risk-freely"), and lets the words of a phrase be separated by up to four
  * whitespace characters, so a line break or double space does not slip a phrase through. Longer
- * phrases win when two overlap.
+ * phrases win when two overlap. A word followed by {@code _<digit>} is never a match, so a phrase
+ * such as "phone" cannot break a PII placeholder like {@code [PHONE_1]} before it is restored.
  */
 public final class OutputGuard {
 
     /** Whitespace allowed between the words of a phrase. Bounded, so a match has a known maximum length. */
     private static final int MAX_GAP = 4;
+
+    /** Characters after a match that decide whether it counts: {@code _} and a digit (placeholder). */
+    static final int LOOKAHEAD = 2;
 
     /** Compiled guards per phrase list; policies change rarely, replies are many. */
     private static final Cache<List<String>, OutputGuard> GUARDS = Caffeine.newBuilder().maximumSize(256).build();
@@ -61,7 +65,7 @@ public final class OutputGuard {
             alternatives.append(java.util.Arrays.stream(words).map(Pattern::quote)
                     .collect(Collectors.joining("\\s{1," + MAX_GAP + "}")));
         }
-        Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + alternatives + ")(?![\\p{L}\\p{N}])",
+        Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + alternatives + ")(?![\\p{L}\\p{N}])(?!_\\d)",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         return new OutputGuard(p, max);
     }

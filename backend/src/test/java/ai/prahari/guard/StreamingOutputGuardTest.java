@@ -7,11 +7,12 @@ import java.util.List;
 import java.util.Random;
 
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 
 class StreamingOutputGuardTest {
 
-    private static final List<String> TERMS = List.of("guaranteed returns", "risk-free", "RivalPay", "Project Orion", "Orion");
+    private static final List<String> TERMS = List.of("guaranteed returns", "risk-free", "RivalPay", "Project Orion", "Orion", "phone");
 
     private static final List<String> REPLIES = List.of(
             "Our fund is risk-free and has guaranteed returns.",
@@ -19,6 +20,7 @@ class StreamingOutputGuardTest {
             "RivalPayRivalPay risk-freely guaranteed  returns RivalPay",
             "Nothing to see here, [PHONE_1] stays a placeholder. 🙂 Emoji 🙂 too.",
             "risk-free",
+            "Call [PHONE_12] or phone_ us; phone [PHONE_1] by phone",
             "Ｒｉｖａｌｐａｙ and project   orion at the end Orion");
 
     /** Splits {@code text} at random points, like a provider's token stream. */
@@ -34,8 +36,8 @@ class StreamingOutputGuardTest {
     }
 
     @RepeatedTest(200)
-    void maskedStreamEqualsMaskingTheWholeReply() {
-        Random random = new Random();
+    void maskedStreamEqualsMaskingTheWholeReply(RepetitionInfo info) {
+        Random random = new Random(info.getCurrentRepetition());
         OutputRules rules = new OutputRules(TERMS, OutputRules.Action.MASK, null);
         for (String reply : REPLIES) {
             StreamingOutputGuard guard = OutputGuard.streaming(rules);
@@ -52,8 +54,8 @@ class StreamingOutputGuardTest {
     }
 
     @RepeatedTest(100)
-    void replaceStopsBeforeTheFirstPhrase() {
-        Random random = new Random();
+    void replaceStopsBeforeTheFirstPhrase(RepetitionInfo info) {
+        Random random = new Random(info.getCurrentRepetition());
         OutputRules rules = new OutputRules(TERMS, OutputRules.Action.REPLACE, null);
         String reply = "Our new fund is risk-free and has guaranteed returns.";
         StreamingOutputGuard guard = OutputGuard.streaming(rules);
@@ -89,6 +91,6 @@ class StreamingOutputGuardTest {
     void holdsBackOnlyAFewCharacters() {
         StreamingOutputGuard guard = OutputGuard.streaming(new OutputRules(List.of("risk-free"), OutputRules.Action.MASK, null));
         String long1 = "a".repeat(100);
-        assertThat(guard.push(long1).length()).isGreaterThanOrEqualTo(100 - "risk-free".length());
+        assertThat(guard.push(long1).length()).isEqualTo(100 - "risk-free".length() - OutputGuard.LOOKAHEAD + 1);
     }
 }
