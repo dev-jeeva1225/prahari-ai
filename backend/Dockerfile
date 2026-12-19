@@ -22,18 +22,18 @@ ARG MODEL_BASE=https://media.githubusercontent.com/media/spring-projects/spring-
 ARG TOKENIZER_URL=https://raw.githubusercontent.com/spring-projects/spring-ai/main/models/spring-ai-transformers/src/main/resources/onnx/all-MiniLM-L6-v2/tokenizer.json
 ARG MODEL_SHA256=e3dde332c13808c718680e7bf74a574e7e5d06f55bd6e1527e51509dcb8206f3
 WORKDIR /models/all-MiniLM-L6-v2
-RUN curl -fsSL --retry 3 -o model.onnx "${MODEL_BASE}/model.onnx" \
+RUN curl -fsSL --retry 3 --retry-all-errors -o model.onnx "${MODEL_BASE}/model.onnx" \
     && echo "${MODEL_SHA256}  model.onnx" | sha256sum -c - \
-    && curl -fsSL --retry 3 -o tokenizer.json "${TOKENIZER_URL}"
+    && curl -fsSL --retry 3 --retry-all-errors -o tokenizer.json "${TOKENIZER_URL}"
 
 # ---------- name model (distilbert-NER int8, opt-in, checksums verified) ----------
 # Same pinned revision and checksums as scripts/fetch-name-model.sh. Always in the image; it is
 # loaded only when PRAHARI_PII_NAMES_ENABLED=true (ADR-0015).
 ARG NAMES_BASE=https://huggingface.co/onnx-community/distilbert-NER-ONNX/resolve/3a19fe9404a4469d91aa3d551558a97f68872f67
 WORKDIR /models/distilbert-NER
-RUN curl -fsSL --retry 3 -o model_int8.onnx "${NAMES_BASE}/onnx/model_int8.onnx" \
-    && curl -fsSL --retry 3 -o tokenizer.json "${NAMES_BASE}/tokenizer.json" \
-    && curl -fsSL --retry 3 -o config.json "${NAMES_BASE}/config.json" \
+RUN curl -fsSL --retry 3 --retry-all-errors -o model_int8.onnx "${NAMES_BASE}/onnx/model_int8.onnx" \
+    && curl -fsSL --retry 3 --retry-all-errors -o tokenizer.json "${NAMES_BASE}/tokenizer.json" \
+    && curl -fsSL --retry 3 --retry-all-errors -o config.json "${NAMES_BASE}/config.json" \
     && printf '%s  %s\n' \
         9419a876387ff2bbe5f21ab7429c7bef93eac86c50353390d4d8fca6e4a210d8 model_int8.onnx \
         cb26b43c98e8266ae3e99c2a583cf8315d73b33a17e6b20b4df7ff1f22392d34 tokenizer.json \

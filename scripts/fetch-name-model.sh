@@ -22,7 +22,7 @@ mkdir -p "$DEST"
 for entry in "${FILES[@]}"; do
   read -r name path sum <<<"$entry"
   if [ ! -f "$DEST/$name" ] || ! echo "$sum  $DEST/$name" | $SHA -c - >/dev/null 2>&1; then
-    curl -fsSL --retry 3 -o "$DEST/$name" "$BASE/$path"
+    curl -fsSL --retry 3 --retry-all-errors -o "$DEST/$name" "$BASE/$path"
   fi
   echo "$sum  $DEST/$name" | $SHA -c -
 done
