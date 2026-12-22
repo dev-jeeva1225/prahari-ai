@@ -4,7 +4,7 @@ export type AskAiApi = { open: () => void }
 
 export const AskAiContext = createContext<AskAiApi | null>(null)
 
-/** Opens the Ask AI panel, for example from a button on the docs page. */
+/** Opens the Juno panel, for example from a button on the docs page. */
 export function useAskAi(): AskAiApi {
   const api = use(AskAiContext)
   if (!api) throw new Error('useAskAi must be used inside AskAiProvider')

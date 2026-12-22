@@ -120,7 +120,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
 **Ask Prahari (docs assistant)**
-- **Ask AI** (the Ask Prahari docs assistant), a panel on the public pages opened from the header, a floating button or Cmd/Ctrl+K, answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
+- **Juno**, the assistant's name on the site: a panel on the public pages opened from the header, a floating button or Cmd/Ctrl+K that answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
 - Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
 - Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 

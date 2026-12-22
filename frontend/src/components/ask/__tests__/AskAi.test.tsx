@@ -22,17 +22,17 @@ function stub() {
   return fetchMock
 }
 
-function renderAskAi(showLauncher = true) {
+function renderAskAi(showLauncher = true, launcherOnDesktop = true) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AskAiProvider showLauncher={showLauncher}>
+      <AskAiProvider showLauncher={showLauncher} launcherOnDesktop={launcherOnDesktop}>
         <AskAiButton />
       </AskAiProvider>
     </QueryClientProvider>,
   )
 }
 
-const launcher = () => screen.getAllByRole('button', { name: /Ask AI/ }).at(-1)!
+const launcher = () => screen.getAllByRole('button', { name: /Ask Juno/ }).at(-1)!
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -44,7 +44,7 @@ describe('AskAiProvider', () => {
     expect(fetchMock).not.toHaveBeenCalled()
 
     await userEvent.click(launcher())
-    expect(await screen.findByRole('dialog', { name: 'Ask AI' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Juno' })).toBeInTheDocument()
     const input = await screen.findByLabelText('Ask a question about Prahari')
     await waitFor(() => expect(document.activeElement).toBe(input))
   })
@@ -56,18 +56,18 @@ describe('AskAiProvider', () => {
     await userEvent.type(await screen.findByLabelText('Ask a question about Prahari'), 'what is masked?{Enter}')
     expect(await screen.findByText('what is masked?')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close Juno' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await userEvent.click(launcher())
     await screen.findByLabelText('Ask a question about Prahari')
     expect(screen.queryByText('what is masked?')).toBeNull()
-    expect(screen.getByText('Ask anything about Prahari')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /I'm Juno/ })).toBeInTheDocument()
   })
 
   it('toggles with Ctrl+K, closes on Escape and returns focus', async () => {
     stub()
     renderAskAi()
-    const headerButton = screen.getAllByRole('button', { name: /Ask AI/ })[0]!
+    const headerButton = screen.getAllByRole('button', { name: /Ask Juno/ })[0]!
     await userEvent.click(headerButton)
     await screen.findByRole('dialog')
     await userEvent.keyboard('{Escape}')
@@ -83,6 +83,13 @@ describe('AskAiProvider', () => {
   it('can hide the floating launcher', () => {
     stub()
     renderAskAi(false)
-    expect(screen.getAllByRole('button', { name: /Ask AI/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /Ask Juno/ })).toHaveLength(1)
+  })
+
+  it('says what it answers on the launcher, and can keep it to narrow screens', () => {
+    stub()
+    renderAskAi(true, false)
+    expect(launcher()).toHaveTextContent('Ask Juno about Prahari')
+    expect(launcher()).toHaveClass('lg:hidden')
   })
 })

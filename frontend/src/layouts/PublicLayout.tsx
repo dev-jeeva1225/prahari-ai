@@ -17,6 +17,7 @@ const links = [
 
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false)
+  const [pastHero, setPastHero] = useState(false)
   const { pathname } = useLocation()
   // Signed out, or the backend still waking up: offer sign-in. The login page itself sends a
   // signed-in visitor on to the dashboard, so the label is never a dead end.
@@ -24,7 +25,10 @@ export function PublicLayout() {
   const account = signedIn ? { to: '/app', label: 'Dashboard' } : { to: '/login', label: 'Sign in' }
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8)
+      setPastHero(window.scrollY > window.innerHeight * 0.8)
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -35,8 +39,9 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    // Ask AI is on the public pages, but not on sign-in, where it would only distract.
-    <AskAiProvider showLauncher={pathname !== '/login'}>
+    // Juno is on the public pages, but not on sign-in, where it would only distract. On the
+    // landing page's first screen the header button is enough: "Run the live demo" stays the main action.
+    <AskAiProvider showLauncher={pathname !== '/login'} launcherOnDesktop={pathname !== '/' || pastHero}>
     <div className="flex min-h-screen flex-col bg-paper text-stone-900 dark:bg-night dark:text-stone-100">
       <WakeUpBanner />
       <header
@@ -47,7 +52,7 @@ export function PublicLayout() {
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
-          {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden md:inline-flex" />}
+          {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden lg:inline-flex" />}
           <nav className="flex items-center gap-0 sm:gap-1" aria-label="Main">
             <Link
               to="/#tour"

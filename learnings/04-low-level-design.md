@@ -1653,7 +1653,9 @@ logs out and navigates to `/login?next=<current path>`.
 
 `PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
 and to `/app` ("Dashboard") when signed in. It also wraps every public page in `AskAiProvider`,
-which adds the Ask AI header button, floating launcher and Cmd/Ctrl+K shortcut (all hidden on `/login`).
+which adds the "Ask Juno about Prahari" header button, floating launcher and Cmd/Ctrl+K shortcut (all hidden on
+`/login`). On the landing page the launcher stays hidden on wide screens until the visitor scrolls
+past the first screen, because the sticky header already shows the button.
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
 
