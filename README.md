@@ -4,7 +4,7 @@
 
 An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-data leaks, and survives provider outages. Teams change one line, the base URL, and every LLM call is protected.
 
-![Prahari AI landing page: the gateway masks an Aadhaar number, answers from the semantic cache and restores the value for the user](docs/images/landing.png)
+![Prahari AI landing page: the headline next to an inspection slip that shows an Aadhaar number masked before the model saw it and restored in the reply](docs/images/landing.png)
 
 **Try it live:**
 
@@ -60,7 +60,7 @@ The read-only dashboard then shows those requests: cost, savings, cache outcome,
 Customer ──> PaySetu chatbot (server holds the key) ──> Prahari ──> Gemini / Groq / simulated
 ```
 
-![PaySetu chatbot: an answer from the cache with Aadhaar and PAN masked, and the side panel explaining each step Prahari took](docs/images/chatbot.png)
+![PaySetu chatbot: an answer from Groq with Aadhaar and PAN masked, and the side panel showing each step Prahari took and the message exactly as the AI received it](docs/images/chatbot.png)
 
 ## One-line integration
 
