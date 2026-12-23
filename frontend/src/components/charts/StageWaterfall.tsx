@@ -14,6 +14,7 @@ const stageLabels: Record<string, string> = {
   provider: 'Provider call',
   stream: 'Streaming to client',
   cache_store: 'Cache store',
+  output_guard: 'Output guard',
   restore: 'PII restore',
 }
 

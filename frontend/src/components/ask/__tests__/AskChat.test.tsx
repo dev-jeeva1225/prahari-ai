@@ -52,7 +52,7 @@ describe('AskChat', () => {
   it('starts with suggestions and the cursor in the question box', async () => {
     stub({})
     renderChat()
-    expect(screen.getByText('Ask anything about Prahari')).toBeInTheDocument()
+    expect(screen.getByText(/I'm Juno/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Which personal data is masked/ })).toBeInTheDocument()
     expect(document.activeElement).toBe(input())
     expect(await screen.findByText(/679 sections/)).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('AskChat', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(screen.queryByText('first question')).toBeNull()
-    expect(screen.getByText('Ask anything about Prahari')).toBeInTheDocument()
+    expect(screen.getByText(/I'm Juno/)).toBeInTheDocument()
   })
 
   it('sends on Enter but not on Shift+Enter', async () => {

@@ -52,6 +52,10 @@ A docs assistant solves that, and it is also a fair test of the product: it is a
 
 The first version sat at the top of the docs page, where few visitors look: most land on the home page or the demo. It is now a chat panel on the right of the public pages, labelled **Ask AI** as on most docs sites (kapa.ai, Mintlify, Algolia DocSearch): a header button with the Cmd/Ctrl+K shortcut, a floating launcher, and a card on the docs page all open it. The "written answer" and "sections only" switch is gone: the panel writes an answer when a model is configured and shows the matching sections otherwise, so visitors never pick a mode. Each question is answered on its own (the backend is single-turn), and closing the panel ends the conversation. It never opens by itself, and its code and first API call load only when it opens, so the home page stays as fast as before and a page view does not wake the backend. More visitors means more model calls; the daily cap on written answers (`prahari.ask.answers-per-day`) already bounds the cost.
 
+### Update (2026-12-22): named Juno on the site
+
+"Ask AI" was unclear on a site whose product is an AI gateway: a new visitor could take it for a general chatbot or for the product demo. "Ask Prahari" on the site would read as asking Prahari about itself. The assistant is now named **Juno** there: the header button and the floating launcher both say **Ask Juno about Prahari**, because the name alone tells a new visitor nothing, and the panel subtitle says it is an AI guide that answers from the docs. The feature keeps the name Ask Prahari in the code, configuration and docs. On the landing page's first screen the launcher is hidden on wide screens, so it does not compete with "Run the live demo"; phones and tablets have no header button and always keep it.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

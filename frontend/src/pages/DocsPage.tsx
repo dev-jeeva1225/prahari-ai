@@ -216,7 +216,7 @@ export function DocsPage() {
   )
 }
 
-/** Points docs readers at Ask AI, which answers from these docs and the design notes. */
+/** Points docs readers at Juno, which answers from these docs and the design notes. */
 function AskCallout() {
   const ask = useAskAi()
   return (
@@ -229,8 +229,8 @@ function AskCallout() {
         <Sparkles className="size-4" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">Ask AI about Prahari</span>
-        <span className="block text-xs text-zinc-500">Answers from these docs and the design notes, with every source linked.</span>
+        <span className="block text-sm font-medium">Ask Juno about Prahari</span>
+        <span className="block text-xs text-zinc-500">AI answers from these docs and the design notes, with every source linked.</span>
       </span>
       <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1.5 py-px font-sans text-[11px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800">
         {shortcutLabel()}

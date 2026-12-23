@@ -10,15 +10,15 @@ export function PanelHeader({ onClose, actions }: { onClose: () => void; actions
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="ask-ai-title" className="text-sm leading-tight font-semibold">
-          Ask AI
+          Juno
         </h2>
-        <p className="text-xs text-zinc-500">Answers from the Prahari docs</p>
+        <p className="text-xs text-zinc-500">AI guide to Prahari. Answers from the docs</p>
       </div>
       {actions}
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close Ask AI"
+        aria-label="Close Juno"
         title="Close (Esc)"
         className="grid size-8 cursor-pointer place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white"
       >

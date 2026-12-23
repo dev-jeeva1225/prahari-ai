@@ -52,7 +52,7 @@ type Turn = { id: number; question: string } & (
 )
 
 /**
- * The Ask AI conversation. Each question is answered on its own from the docs: by a written answer
+ * The conversation with Juno. Each question is answered on its own from the docs: by a written answer
  * with numbered citations when a model is configured, or by the matching sections when it is not.
  * State lives only while the panel is open.
  */
@@ -144,7 +144,7 @@ function Welcome({ chunks, onPick }: { chunks: number | undefined; onPick: (q: s
       <span className="grid size-11 place-items-center rounded-2xl bg-linear-to-br from-brand-500 to-accent-500 text-white shadow-glow">
         <Sparkles className="size-5" aria-hidden />
       </span>
-      <h3 className="mt-4 text-lg font-semibold">Ask anything about Prahari</h3>
+      <h3 className="mt-4 text-lg font-semibold">Hey, I&apos;m Juno. Ask me anything about Prahari.</h3>
       <p className="mt-1 text-sm leading-relaxed text-zinc-500">
         I answer from the project&apos;s docs and design notes{chunks ? ` (${chunks} sections)` : ''} and link every source. Answers run
         through Prahari&apos;s own gateway, so they are masked, cached and logged like any app&apos;s.
@@ -410,7 +410,7 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (q: string) => void
           maxLength={MAX_LENGTH}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Ask a question…"
+          placeholder="Ask anything about Prahari…"
           className="max-h-36 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-zinc-400 focus-visible:outline-none"
         />
         <button
