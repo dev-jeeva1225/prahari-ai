@@ -130,7 +130,30 @@ export function RequestsPage() {
             }
           />
         ) : (
-          <div className="max-h-[70vh] overflow-auto">
+          <>
+          {/* Phones: one card per request, so nothing hides behind a sideways scroll. */}
+          <ul className="divide-y divide-zinc-100 md:hidden dark:divide-zinc-800">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <Link to={`/app/requests/${r.id}`} className="block space-y-2.5 px-4 py-4 active:bg-zinc-50 dark:active:bg-zinc-800/40">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-sm font-medium">{r.modelAlias}</span>
+                    <StatusBadge status={r.status} httpStatus={r.httpStatus} />
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <CacheBadge outcome={r.cacheOutcome} />
+                    {Object.keys(r.redactionCounts).length > 0 && <RedactionBadges counts={r.redactionCounts} />}
+                    {r.attempts > 1 && <Badge tone="amber">{r.attempts} attempts</Badge>}
+                  </span>
+                  <span className="flex justify-between gap-3 text-xs text-zinc-500 tabular-nums">
+                    <span>{relativeTime(r.createdAt)} · {r.provider ?? 'no provider'}</span>
+                    <span>{ms(r.latencyMs)} · {inr(r.costInr)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden max-h-[70vh] overflow-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 border-b border-zinc-200 bg-zinc-50/95 text-[11px] uppercase tracking-wider text-zinc-500 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
                 <tr>
@@ -168,8 +191,8 @@ export function RequestsPage() {
                     <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-zinc-600 dark:text-zinc-400">{r.provider ?? '—'}</td>
                     <td className="px-4 py-3"><CacheBadge outcome={r.cacheOutcome} /></td>
                     <td className="px-4 py-3"><RedactionBadges counts={r.redactionCounts} /></td>
-                    <td className={cn('px-4 py-3 text-right tabular-nums', r.attempts > 1 && 'font-medium text-amber-600 dark:text-amber-400')}>{r.attempts}</td>
-                    <td className={cn('px-4 py-3 text-right tabular-nums', r.latencyMs < 100 && 'text-emerald-600 dark:text-emerald-400')}>{ms(r.latencyMs)}</td>
+                    <td className={cn('px-4 py-3 text-right tabular-nums', r.attempts > 1 && 'font-medium text-amber-700 dark:text-amber-400')}>{r.attempts}</td>
+                    <td className={cn('px-4 py-3 text-right tabular-nums', r.latencyMs < 100 && 'text-emerald-700 dark:text-emerald-400')}>{ms(r.latencyMs)}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-zinc-600 dark:text-zinc-400">{inr(r.costInr)}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.status} httpStatus={r.httpStatus} /></td>
                   </tr>
@@ -177,6 +200,7 @@ export function RequestsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

@@ -3,10 +3,12 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-route
 import { useEffect } from 'react'
 import { useLogout, useMe } from '@/auth/useAuth'
 import { Logo } from '@/components/Logo'
+import { SkipLink } from '@/components/SkipLink'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
 import { Badge, ErrorState, IconButton, Skeleton } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const nav = [
   { to: '/app', label: 'Overview', short: 'Overview', icon: Gauge, end: true },
@@ -21,6 +23,7 @@ export function AppLayout() {
   const logout = useLogout()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  usePageTitle(pathname)
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -71,9 +74,10 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SkipLink />
       <WakeUpBanner />
       <div className="flex flex-1">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/60 px-3 py-5 backdrop-blur md:flex dark:border-zinc-800/80 dark:bg-zinc-950/60">
+        <aside className="sticky top-0 hidden h-screen [view-transition-name:app-sidebar] w-64 shrink-0 flex-col border-r border-zinc-200/80 bg-white/60 px-3 py-5 backdrop-blur md:flex dark:border-zinc-800/80 dark:bg-zinc-950/60">
           <div className="px-2">
             <Logo />
           </div>
@@ -84,6 +88,7 @@ export function AppLayout() {
                 key={to}
                 to={to}
                 end={end}
+                viewTransition
                 className={({ isActive }) =>
                   cn(
                     'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white',
@@ -97,7 +102,8 @@ export function AppLayout() {
                     <span
                       className={cn(
                         'absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand-500 transition-opacity',
-                        isActive ? 'opacity-100' : 'opacity-0',
+                        // The active rail carries a view-transition name, so it slides to the new item on navigation.
+                        isActive ? 'opacity-100 [view-transition-name:app-rail]' : 'opacity-0',
                       )}
                       aria-hidden
                     />
@@ -155,7 +161,7 @@ export function AppLayout() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="glass sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200/70 px-4 py-3 md:hidden dark:border-zinc-800/80">
+          <header className="glass sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200/70 px-4 py-3 [view-transition-name:app-mobile-header] md:hidden dark:border-zinc-800/80">
             <Logo />
             <div className="flex items-center">
               <ThemeToggle />
@@ -165,7 +171,7 @@ export function AppLayout() {
             </div>
           </header>
           {!me.data.canWrite && (
-            <div className="border-b border-amber-200/70 bg-amber-50/80 px-4 py-2 text-sm text-amber-900 sm:px-8 dark:border-amber-500/20 dark:bg-amber-500/[0.07] dark:text-amber-200">
+            <section aria-label="Demo notice" className="border-b border-amber-200/70 bg-amber-50/80 px-4 py-2 text-sm text-amber-900 sm:px-8 dark:border-amber-500/20 dark:bg-amber-500/[0.07] dark:text-amber-200">
               <span className="mr-2 inline-flex items-center gap-1.5 font-medium">
                 <Eye className="size-3.5" aria-hidden /> Read-only demo.
               </span>
@@ -174,7 +180,8 @@ export function AppLayout() {
                 live demo
               </NavLink>{' '}
               to generate traffic and watch it arrive here.{' '}
-              <span className="whitespace-nowrap">
+              {/* From `md` up the sidebar has this button. */}
+              <span className="whitespace-nowrap md:hidden">
                 Admin?{' '}
                 <button
                   type="button"
@@ -185,9 +192,9 @@ export function AppLayout() {
                   Sign in
                 </button>
               </span>
-            </div>
+            </section>
           )}
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-8 sm:px-8 md:pb-12">
+          <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-7xl flex-1 px-4 pb-28 pt-8 sm:px-8 md:pb-12">
             <Outlet />
           </main>
         </div>
@@ -196,17 +203,18 @@ export function AppLayout() {
       {/* Mobile: labelled bottom tab bar, like native apps. */}
       <nav
         aria-label="Dashboard (mobile)"
-        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200/70 pb-[env(safe-area-inset-bottom)] md:hidden dark:border-zinc-800/80"
+        className="[view-transition-name:app-tabbar] glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-zinc-200/70 pb-[env(safe-area-inset-bottom)] md:hidden dark:border-zinc-800/80"
       >
         {nav.map(({ to, short, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
+            viewTransition
             className={({ isActive }) =>
               cn(
                 'flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-zinc-500 transition-colors dark:text-zinc-400',
-                isActive && 'text-brand-600 dark:text-brand-400',
+                isActive && 'text-brand-700 dark:text-brand-300',
               )
             }
           >

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, CheckCircle2, DatabaseZap, FastForward, Fingerprint, Play, RotateCcw, ServerCrash } from 'lucide-react'
 import { useRef, useState, type CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { CircuitMeter, PiiPhase, ResultSummary, StepResult, StepRow, type RowState } from '@/components/demo/DemoViews'
 import { describeStep, PLANS, revealDelay, type Scenario } from '@/components/demo/story'
 import { usePlayback } from '@/components/demo/usePlayback'
@@ -40,7 +40,9 @@ const scenarios: { id: Scenario; icon: typeof DatabaseZap; title: string; body: 
 ]
 
 export function DemoPage() {
-  const [active, setActive] = useState<Scenario>('cache')
+  // /demo?scenario=pii opens with that scenario selected; it still waits for the visitor to run it.
+  const [params] = useSearchParams()
+  const [active, setActive] = useState<Scenario>(() => scenarios.find((s) => s.id === params.get('scenario'))?.id ?? 'cache')
   const run = useMutation({
     mutationFn: (s: Scenario) => api.post(`/api/v1/demo/scenarios/${s}/run`, DemoTraceSchema, {}),
   })
@@ -62,7 +64,7 @@ export function DemoPage() {
       <div className="bg-lanes pointer-events-none absolute inset-x-0 top-0 -z-10 h-96" aria-hidden />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 sm:py-16">
         <p className="label-mono animate-in text-brand-700 dark:text-brand-300">Live demo</p>
-        <h1 className="mt-2 animate-in font-display text-4xl tracking-tight sm:text-5xl" style={stagger(1)}>
+        <h1 className="mt-2 animate-in font-display text-5xl leading-none tracking-tight sm:text-7xl" style={stagger(1)}>
           Watch the gateway work
         </h1>
         <p className="mt-3 max-w-3xl animate-in leading-relaxed text-zinc-600 dark:text-zinc-400" style={stagger(2)}>
@@ -200,8 +202,8 @@ function WalkthroughHeader({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-          <p className="mt-0.5 text-sm text-zinc-500" role="status" aria-live="polite">
+          <h2 className="sr-only">{title}</h2>
+          <p className="font-display text-3xl tracking-tight" role="status" aria-live="polite">
             {status}
           </p>
         </div>

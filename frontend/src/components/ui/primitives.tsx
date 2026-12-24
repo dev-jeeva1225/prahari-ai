@@ -137,7 +137,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full border border-zinc-200 bg-zinc-100/70 p-1 dark:border-zinc-800 dark:bg-zinc-900">
       {options.map((o) => (
         <button
           key={o.value}
@@ -146,8 +146,8 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-zinc-600 transition-all duration-150 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white',
-            value === o.value && 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white',
+            'cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium text-zinc-600 transition-all duration-150 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white',
+            value === o.value && 'bg-zinc-950 text-paper hover:text-paper dark:bg-paper dark:text-night dark:hover:text-night',
           )}
         >
           {o.label}
@@ -200,7 +200,7 @@ const statTones = {
   brand: 'bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400',
   sky: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400',
   violet: 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400',
-  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
+  amber: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
   rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400',
   zinc: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
 } as const
@@ -236,7 +236,7 @@ export function Stat({
           </span>
         )}
       </div>
-      <p className={cn('mt-1 text-2xl font-semibold tabular-nums tracking-tight', accent && 'text-brand-600 dark:text-brand-400')}>{value}</p>
+      <p className={cn('mt-1 font-display text-4xl leading-none tabular-nums tracking-tight', accent && 'text-brand-700 dark:text-brand-400')}>{value}</p>
       {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
     </Card>
   )
@@ -246,9 +246,9 @@ export function PageHeader({ title, description, action, eyebrow }: { title: str
   return (
     <div className="mb-8 flex animate-in flex-wrap items-end justify-between gap-4">
       <div>
-        {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">{eyebrow}</p>}
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
+        {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300">{eyebrow}</p>}
+        <h1 className="font-display text-4xl leading-none tracking-tight sm:text-5xl">{title}</h1>
+        {description && <p className="mt-2.5 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
       </div>
       {action}
     </div>
@@ -263,7 +263,7 @@ export function IconButton({ label, className, children, ...props }: ButtonHTMLA
       aria-label={label}
       title={label}
       className={cn(
-        'grid size-9 cursor-pointer place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 active:scale-95 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white',
+        'grid size-10 cursor-pointer place-items-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 active:scale-95 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white',
         className,
       )}
       {...props}

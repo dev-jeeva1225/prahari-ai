@@ -22,17 +22,17 @@ function stub() {
   return fetchMock
 }
 
-function renderAskAi(showLauncher = true, launcherOnDesktop = true) {
+function renderAskAi() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AskAiProvider showLauncher={showLauncher} launcherOnDesktop={launcherOnDesktop}>
+      <AskAiProvider>
         <AskAiButton />
       </AskAiProvider>
     </QueryClientProvider>,
   )
 }
 
-const launcher = () => screen.getAllByRole('button', { name: /Ask Juno/ }).at(-1)!
+const launcher = () => screen.getByRole('button', { name: /Ask Juno/ })
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -78,18 +78,5 @@ describe('AskAiProvider', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     await userEvent.keyboard('{Control>}k{/Control}')
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  it('can hide the floating launcher', () => {
-    stub()
-    renderAskAi(false)
-    expect(screen.getAllByRole('button', { name: /Ask Juno/ })).toHaveLength(1)
-  })
-
-  it('says what it answers on the launcher, and can keep it to narrow screens', () => {
-    stub()
-    renderAskAi(true, false)
-    expect(launcher()).toHaveTextContent('Ask Juno about Prahari')
-    expect(launcher()).toHaveClass('lg:hidden')
   })
 })

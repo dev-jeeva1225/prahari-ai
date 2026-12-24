@@ -47,15 +47,28 @@ export function OverviewPage() {
         </Card>
       ) : summary.isPending ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton className="col-span-2 h-64 rounded-xl lg:row-span-2" />
+          <Skeleton className="col-span-2 h-[7.5rem] rounded-xl" />
+          {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-[7.5rem] rounded-xl" />
           ))}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <Stat style={st(0)} icon={Activity} tone="sky" label="Requests" value={count(summary.data.requests)} hint={`${count(summary.data.errors)} errors`} />
+          {/* The headline figure gets the headline tile; everything else reads around it. */}
+          <Card className="dark col-span-2 flex animate-in flex-col justify-between gap-10 border-0 bg-brand-900 p-6 text-brand-100 lg:row-span-2 dark:bg-brand-900" style={st(0)}>
+            <p className="flex items-center justify-between text-sm font-medium">
+              Saved
+              <PiggyBank className="size-5" aria-hidden />
+            </p>
+            <div>
+              <p className="font-display text-7xl leading-[0.85] tracking-tight text-white tabular-nums sm:text-8xl">{inr(summary.data.savedInr)}</p>
+              <p className="mt-4 text-sm">Estimated at list price</p>
+            </div>
+          </Card>
           <Stat
             style={st(1)}
+            className="col-span-2"
             icon={Zap}
             tone="brand"
             label="Cache hit rate"
@@ -63,7 +76,7 @@ export function OverviewPage() {
             hint={`${count(summary.data.cacheHits)} hits · ${count(summary.data.guardBlocked)} unsafe matches refused`}
             accent
           />
-          <Stat style={st(2)} icon={PiggyBank} tone="brand" label="Saved" value={inr(summary.data.savedInr)} hint="Estimated at list price" accent />
+          <Stat style={st(2)} icon={Activity} tone="sky" label="Requests" value={count(summary.data.requests)} hint={`${count(summary.data.errors)} errors`} />
           <Stat style={st(3)} icon={IndianRupee} tone="rose" label="Spent" value={inr(summary.data.costInr)} hint="Estimated at list price" />
           <Stat style={st(4)} icon={Timer} tone="zinc" label="p95 latency" value={ms(summary.data.p95LatencyMs)} hint={`p50 ${ms(summary.data.p50LatencyMs)}`} />
           <Stat
@@ -98,7 +111,7 @@ export function OverviewPage() {
           </div>
         </Card>
         <Card className="animate-in" style={st(9)}>
-          <CardHeader title="Cost and savings (₹)" description="Estimated at list price per model." />
+          <CardHeader title="Cost and savings (₹)" />
           <div className="p-4">
             <ChartBody query={series} render={(data) => (
               <TimeSeriesChart

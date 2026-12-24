@@ -1,6 +1,6 @@
 import { ArrowRight, DatabaseZap, Eye, Fingerprint, ServerCrash } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useDemoLogin, useLogin, useMe } from '@/auth/useAuth'
 import { Button } from '@/components/ui/button'
 import { Card, Input, Label } from '@/components/ui/primitives'
@@ -47,13 +47,11 @@ export function LoginPage() {
   const error = login.error ?? demo.error
 
   return (
-    <div className="mx-auto grid max-w-7xl items-stretch gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-2 lg:px-8">
-      <aside className="relative hidden overflow-hidden rounded-3xl bg-zinc-950 p-10 text-white ring-1 ring-zinc-800 lg:flex lg:flex-col">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-2 lg:px-8">
+      <aside className="dark relative hidden overflow-hidden rounded-3xl bg-brand-900 p-10 text-white lg:flex lg:flex-col">
         <div className="bg-lanes pointer-events-none absolute inset-0 opacity-40" aria-hidden />
-        <div className="pointer-events-none absolute -top-24 -left-24 size-80 rounded-full bg-brand-500/30 blur-3xl" aria-hidden />
-        <div className="pointer-events-none absolute -right-24 -bottom-24 size-72 rounded-full bg-accent-500/20 blur-3xl" aria-hidden />
         <p className="label-mono relative text-brand-300">Prahari AI dashboard</p>
-        <h2 className="relative mt-3 text-3xl font-semibold tracking-tight">Every request, cache hit and masked value in one place.</h2>
+        <h2 className="relative mt-3 font-display text-5xl leading-[1.02] tracking-tight">Every request, cache hit and masked value in one place.</h2>
         <ul className="relative mt-10 space-y-5">
           {[
             { icon: DatabaseZap, title: 'Spend and savings', body: 'Cost per request and rupees saved by the cache.' },
@@ -77,22 +75,21 @@ export function LoginPage() {
       </aside>
 
       <div className="mx-auto flex w-full max-w-md flex-col justify-center">
-        <h1 className="animate-in font-display text-4xl tracking-tight">Sign in to the dashboard</h1>
+        <h1 className="animate-in font-display text-5xl leading-none tracking-tight">Sign in to the dashboard</h1>
         <p className="mt-2 animate-in text-sm text-zinc-500" style={{ '--i': 1 } as CSSProperties}>
-          Visitors can explore the shared demo tenant without an account.
+          Just visiting? The demo needs no account.
         </p>
 
         <div className="mt-6 animate-in rounded-2xl border border-brand-500/25 bg-brand-50/60 p-4 dark:bg-brand-500/10" style={{ '--i': 2 } as CSSProperties}>
           <Button
             size="lg"
-            className="group w-full"
+            className="group h-auto min-h-12 w-full px-4 py-2.5 whitespace-normal"
             loading={demo.isPending}
             onClick={() => demo.mutate(undefined, { onSuccess: () => navigate(next, { replace: true }) })}
           >
             <Eye className="size-4" aria-hidden /> Continue as demo viewer (read-only)
             <ArrowRight className="size-4 group-hover:translate-x-0.5" aria-hidden />
           </Button>
-          <p className="mt-2.5 text-center text-xs text-zinc-600 dark:text-zinc-400">No sign-up. You can look at everything but change nothing.</p>
         </div>
 
         <div className="my-6 flex items-center gap-3 text-xs text-zinc-400">
@@ -127,13 +124,6 @@ export function LoginPage() {
             </Button>
           </form>
         </Card>
-        <p className="mt-6 text-center text-sm text-zinc-500">
-          Just looking?{' '}
-          <Link to="/demo" className="font-medium text-brand-700 underline-offset-4 hover:underline dark:text-brand-400">
-            Run the live demo
-          </Link>{' '}
-          instead.
-        </p>
       </div>
     </div>
   )

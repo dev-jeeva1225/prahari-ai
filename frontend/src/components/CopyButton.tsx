@@ -26,7 +26,7 @@ export function CopyButton({ value, label = 'Copy', className }: { value: string
       }}
     >
       <span className="relative grid size-4 place-items-center" aria-hidden>
-        {copied ? <Check key="c" className="size-4 animate-scale-in text-emerald-600 dark:text-emerald-400" /> : <Copy key="p" className="size-4 animate-scale-in" />}
+        {copied ? <Check key="c" className="size-4 animate-scale-in text-emerald-700 dark:text-emerald-400" /> : <Copy key="p" className="size-4 animate-scale-in" />}
       </span>
       {copied ? 'Copied' : label}
     </Button>

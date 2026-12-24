@@ -1630,7 +1630,7 @@ Stack: React 19, React Router, TanStack Query, Zod, Tailwind 4, Recharts, Vite, 
 
 | Path | Layout | Page | Notes |
 |---|---|---|---|
-| `/` | `PublicLayout` | `LandingPage` | Loaded eagerly |
+| `/` | `PublicLayout` | `LandingPage` | Loaded eagerly. Entrances replay on every pass (`components/motion/`). `GateJourney` moves one request through the eight gates as the page scrolls past, and each gate can be clicked. With reduced motion, content shows at once |
 | `/demo` | `PublicLayout` | `DemoPage` | Runs the three scenarios |
 | `/docs` | `PublicLayout` | `DocsPage` | |
 | `/login` | `PublicLayout` | `LoginPage` | Supports `?demo=1` (auto demo sign-in) and `?next=/app/...` (validated against `^/app(/[\w-]*)*$`) |
@@ -1653,9 +1653,9 @@ logs out and navigates to `/login?next=<current path>`.
 
 `PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
 and to `/app` ("Dashboard") when signed in. It also wraps every public page in `AskAiProvider`,
-which adds the "Ask Juno about Prahari" header button, floating launcher and Cmd/Ctrl+K shortcut (all hidden on
-`/login`). On the landing page the launcher stays hidden on wide screens until the visitor scrolls
-past the first screen, because the sticky header already shows the button.
+which adds the "Ask Juno about Prahari" header button, mobile dock button and Cmd/Ctrl+K shortcut (all hidden on
+`/login`). Below the `lg` width the header links move to `MobileDock`, a floating bar at the bottom.
+Both layouts set the tab title per page (`usePageTitle`) and start with a "Skip to content" link.
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
 
@@ -1737,7 +1737,7 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
 | `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
-| `AskAiProvider` (in `PublicLayout`) | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/ask/AskAi`: header button (`AskAiButton`), floating launcher and Cmd/Ctrl+K open a right-side panel (full screen on phones, page scroll locked there). `AskChat`, its content, is a lazy chunk mounted only while open, so closing ends the conversation; Escape or the close button returns focus. `useAskAi().open` lets `DocsPage` open it from a card. The chat: suggested questions, a thread of turns each answered on its own, client-timed "searching / writing" steps, the answer rendered as text (never HTML) with numbered citation buttons that scroll to their source, cited sources first and the rest behind "more related sections", a copy button and the gateway trace pill. When `/status` says written answers are off it calls `/search` instead and says so. Without a written answer (no model, quota, unavailable, uncited) it quotes the top source's excerpt as the best match; not for off-topic or not-in-docs replies, where the closest passage would mislead |
+| `AskAiProvider` (in `PublicLayout`) | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/ask/AskAi`: header button (`AskAiButton`), the `MobileDock` button below `lg` and Cmd/Ctrl+K open a right-side panel (full screen on phones, page scroll locked there). `AskChat`, its content, is a lazy chunk mounted only while open, so closing ends the conversation; Escape or the close button returns focus. The chat: suggested questions, a thread of turns each answered on its own, client-timed "searching / writing" steps, the answer rendered as text (never HTML) with numbered citation buttons that scroll to their source, cited sources first and the rest behind "more related sections", a copy button and the gateway trace pill. When `/status` says written answers are off it calls `/search` instead and says so. Without a written answer (no model, quota, unavailable, uncited) it quotes the top source's excerpt as the best match; not for off-topic or not-in-docs replies, where the closest passage would mislead |
 
 ### Key takeaways
 

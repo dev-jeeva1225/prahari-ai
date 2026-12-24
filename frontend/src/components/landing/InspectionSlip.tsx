@@ -1,12 +1,14 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { Shuffle } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { prefersReducedMotion, useInView } from '@/components/motion/motion'
 import { cn } from '@/lib/cn'
 
 /**
  * A small deck of printed inspection slips, one per thing the guard does: refuse an unsafe cache
- * match, mask personal data, reroute around a failing provider. Every few seconds the top slip is
- * shuffled to the back and the next one gets its stamp. Hover pauses; a click shuffles. Figures come
- * from the evals and the live outage demo. Reduced motion: no auto-shuffle, no stamp animation.
+ * match, mask personal data, reroute around a failing provider. The visitor moves
+ * through it with the arrows, a swipe or a tap on the deck. It moves itself once when first seen, to
+ * show that it can; it never loops, so it needs no pause control. Figures come from the evals and the live outage demo.
+ * Reduced motion: no self-move, no stamp animation.
  */
 
 type Slip = {
@@ -70,7 +72,11 @@ const SLIPS: Slip[] = [
   },
 ]
 
-const TICK_MS = 4200
+/** Wait before the one self-move. With the move itself it ends within 5 seconds (WCAG 2.2.2). */
+const HINT_MS = 2200
+
+/** Sideways finger travel, in pixels, that counts as a swipe. */
+const SWIPE_PX = 40
 
 const toneText: Record<Slip['tone'], string> = {
   refuse: 'text-refuse-700',
@@ -85,29 +91,50 @@ const SPOTS: CSSProperties[] = [
   { transform: 'translate(-12px, 22px) rotate(4.5deg) scale(0.94)', zIndex: 10 },
 ]
 
+const arrow =
+  'grid size-11 cursor-pointer place-items-center rounded-full bg-brand-500/15 text-brand-800 ring-1 ring-brand-500/40 transition-colors hover:bg-brand-500 hover:text-night active:scale-95 dark:text-brand-200 dark:hover:text-night'
+
 export function InspectionSlip() {
-  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const [top, setTop] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const reduced = prefersReducedMotion()
+  const [{ top, back, byVisitor }, setDeck] = useState({ top: 0, back: false, byVisitor: false })
+  const touchX = useRef<number | null>(null)
+  const deck = useRef<HTMLDivElement>(null)
+  const hint = useRef<number | undefined>(undefined)
+  const hinted = useRef(false)
 
-  const next = () => setTop((t) => (t + 1) % SLIPS.length)
+  const move = (step: 1 | -1, visitor = true) => {
+    // The deck moves itself at most once, and never after the visitor has.
+    hinted.current = true
+    clearTimeout(hint.current)
+    setDeck((d) => ({ top: (d.top + step + SLIPS.length) % SLIPS.length, back: step < 0, byVisitor: visitor }))
+  }
 
-  useEffect(() => {
-    if (reduced || paused) return
-    const id = setTimeout(() => setTop((t) => (t + 1) % SLIPS.length), TICK_MS)
-    return () => clearTimeout(id)
-  }, [top, paused, reduced])
+  useInView(
+    deck,
+    () => {
+      if (!reduced && !hinted.current) hint.current = window.setTimeout(() => move(1, false), HINT_MS)
+    },
+    () => clearTimeout(hint.current),
+  )
+  useEffect(() => () => clearTimeout(hint.current), [])
+
+  const slip = SLIPS[top]
 
   return (
-    <div className="mx-auto w-full max-w-[23.5rem]">
+    <div ref={deck} className="mx-auto w-full max-w-[23.5rem]">
       <button
         type="button"
-        onClick={next}
+        onClick={() => move(1)}
+        onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
+        onTouchEnd={(e) => {
+          const end = e.changedTouches[0]?.clientX
+          const dx = touchX.current === null || end === undefined ? 0 : end - touchX.current
+          touchX.current = null
+          if (Math.abs(dx) > SWIPE_PX) move(dx < 0 ? 1 : -1)
+        }}
         tabIndex={-1}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
         aria-hidden
-        className="relative block h-[26.5rem] w-full cursor-pointer text-left [perspective:1200px]"
+        className="relative block touch-pan-y h-[26.5rem] w-full cursor-pointer text-left [perspective:1200px]"
       >
         {SLIPS.map((slip, i) => {
           const spot = (i - top + SLIPS.length) % SLIPS.length
@@ -117,7 +144,8 @@ export function InspectionSlip() {
               className={cn(
                 'absolute inset-x-0 top-0 transition-[transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]',
                 spot !== 0 && 'brightness-[0.92] dark:brightness-[0.7]',
-                spot === SLIPS.length - 1 && !reduced && 'animate-[shuffle-back_0.8s_cubic-bezier(0.16,1,0.3,1)]',
+                !back && spot === SLIPS.length - 1 && !reduced && 'animate-[shuffle-back_0.8s_cubic-bezier(0.16,1,0.3,1)]',
+                back && spot === 0 && !reduced && 'animate-[shuffle-front_0.8s_cubic-bezier(0.16,1,0.3,1)]',
               )}
               style={SPOTS[spot]}
               aria-hidden
@@ -127,27 +155,29 @@ export function InspectionSlip() {
           )
         })}
       </button>
-      <div className="mt-4 flex items-center justify-center gap-2" aria-hidden>
-        {SLIPS.map((s, i) => (
-          <span
-            key={s.gate}
-            className={cn(
-              'h-1 rounded-full transition-all duration-500',
-              i === top ? 'w-6 bg-brand-500' : 'w-1.5 bg-stone-300 dark:bg-white/20',
-            )}
-          />
-        ))}
-      </div>
-      <div className="mt-3 flex justify-center">
-        <button
-          type="button"
-          onClick={next}
-          className="group label-mono inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-500/15 px-3.5 py-1.5 text-[10.5px] text-brand-800 ring-1 ring-brand-500/40 transition-colors hover:bg-brand-500 hover:text-white dark:text-brand-200 dark:hover:text-night"
-        >
-          <Shuffle className="size-3.5 transition-transform duration-500 group-hover:rotate-180" aria-hidden />
-          Click to shuffle
+      <div className="mt-4 flex items-center justify-center gap-4">
+        <button type="button" onClick={() => move(-1)} aria-label="Previous slip" className={arrow}>
+          <ArrowLeft className="size-4" aria-hidden />
+        </button>
+        <div className="flex items-center gap-2" aria-hidden>
+          {SLIPS.map((s, i) => (
+            <span
+              key={s.gate}
+              className={cn(
+                'h-1 rounded-full transition-all duration-500',
+                i === top ? 'w-6 bg-brand-500' : 'w-1.5 bg-stone-300 dark:bg-white/20',
+              )}
+            />
+          ))}
+        </div>
+        <button type="button" onClick={() => move(1)} aria-label="Next slip" className={arrow}>
+          <ArrowRight className="size-4" aria-hidden />
         </button>
       </div>
+      {/* The drawn slips are hidden from screen readers; say which one is on top once the visitor moves. */}
+      <p className="sr-only" role="status">
+        {byVisitor && slip && `Slip ${top + 1} of ${SLIPS.length}. ${slip.stamp}: ${slip.verdict.join(' ')}`}
+      </p>
     </div>
   )
 }
@@ -155,7 +185,7 @@ export function InspectionSlip() {
 function SlipCard({ slip, front, animateStamp }: { slip: Slip; front: boolean; animateStamp: boolean }) {
   return (
     <div
-      className="bg-white px-6 pt-7 pb-5 font-mono text-[12px] leading-relaxed text-stone-700 shadow-[0_1px_0_rgb(0_0_0/0.04),0_28px_50px_-24px_rgb(28_25_23/0.45)] ring-1 ring-stone-300/70 dark:bg-paper dark:shadow-[0_30px_60px_-24px_rgb(0_0_0/0.9)] dark:ring-0"
+      className="on-paper bg-white px-6 pt-7 pb-5 font-mono text-[12px] leading-relaxed text-stone-700 shadow-[0_1px_0_rgb(0_0_0/0.04),0_28px_50px_-24px_rgb(28_25_23/0.45)] ring-1 ring-stone-300/70 dark:bg-paper dark:shadow-[0_30px_60px_-24px_rgb(0_0_0/0.9)] dark:ring-0"
       style={{
         // A perforated top edge, like a slip torn from a printer.
         maskImage: 'radial-gradient(circle at 6px 0, transparent 4px, #000 4.5px) top left / 12px 100% repeat-x',
@@ -163,13 +193,13 @@ function SlipCard({ slip, front, animateStamp }: { slip: Slip; front: boolean; a
       }}
     >
       <div className="flex items-baseline justify-between">
-        <span className="label-mono text-[10px] text-stone-900">Inspection slip</span>
-        <span className="text-[10.5px] text-stone-400">{slip.gate}</span>
+        <span className="label-mono text-[11px] text-stone-900">Inspection slip</span>
+        <span className="text-[11px] text-stone-400">{slip.gate}</span>
       </div>
       <Rule />
       {slip.fields.map((f) => (
         <div key={f.label} className="mt-1.5">
-          <p className="label-mono text-[9.5px] text-stone-400">{f.label}</p>
+          <p className="label-mono text-[11px] text-stone-400">{f.label}</p>
           <p className="truncate text-stone-900">{f.value}</p>
         </div>
       ))}
@@ -184,7 +214,7 @@ function SlipCard({ slip, front, animateStamp }: { slip: Slip; front: boolean; a
       <Rule />
       <div className="flex min-h-[3.25rem] items-end justify-between gap-4">
         <div>
-          <p className="label-mono text-[9.5px] text-stone-400">Verdict</p>
+          <p className="label-mono text-[11px] text-stone-400">Verdict</p>
           <p className="mt-1 text-[11.5px] text-stone-600">
             {slip.verdict[0]}
             <br />
@@ -203,7 +233,7 @@ function SlipCard({ slip, front, animateStamp }: { slip: Slip; front: boolean; a
           </span>
         )}
       </div>
-      <p className="mt-4 border-t border-dashed border-stone-300 pt-3 text-center text-[10px] tracking-wider text-stone-400">{slip.footer}</p>
+      <p className="mt-4 border-t border-dashed border-stone-300 pt-3 text-center text-[11px] tracking-wider text-stone-400">{slip.footer}</p>
     </div>
   )
 }

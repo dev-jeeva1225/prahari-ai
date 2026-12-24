@@ -1,15 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cacheTrace, outageTrace } from '@/components/demo/__tests__/fixtures'
 import { DemoPage } from '../DemoPage'
 
-function renderPage() {
+function renderPage(route = '/demo') {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>
         <DemoPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -37,6 +37,14 @@ describe('DemoPage', () => {
     expect(screen.getByText('What will happen when you run it')).toBeInTheDocument()
     expect(screen.getByText('Ask the exact same question')).toBeInTheDocument()
     expect(screen.getByText(/A plain cache would reuse the ₹500 answer/)).toBeInTheDocument()
+  })
+
+  it('opens the scenario named in the link, and ignores unknown ones', () => {
+    renderPage('/demo?scenario=pii')
+    expect(screen.getByRole('tab', { name: /Personal data never leaves/ })).toHaveAttribute('aria-selected', 'true')
+    cleanup()
+    renderPage('/demo?scenario=nope')
+    expect(screen.getByRole('tab', { name: /Cache that knows/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('turns the plan into measured results and a summary', async () => {
