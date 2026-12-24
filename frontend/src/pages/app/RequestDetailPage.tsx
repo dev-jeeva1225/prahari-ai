@@ -59,7 +59,7 @@ export function RequestDetailPage() {
       {back}
       <header className="flex animate-in flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">Request</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300">Request</p>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="break-all font-mono text-xl font-semibold tracking-tight sm:text-2xl">{s.requestId}</h1>
             <CopyButton value={s.requestId} label="Copy ID" />
@@ -86,7 +86,7 @@ export function RequestDetailPage() {
           </Field>
           <Field icon={Coins} label="Cost">{inr(s.costInr)}</Field>
           <Field icon={PiggyBank} label="Saved by cache">
-            <span className={cn(s.savedInr > 0 && 'text-brand-600 dark:text-brand-400')}>{inr(s.savedInr)}</span>
+            <span className={cn(s.savedInr > 0 && 'text-brand-700 dark:text-brand-300')}>{inr(s.savedInr)}</span>
           </Field>
           <Field icon={ShieldCheck} label="PII masked"><RedactionBadges counts={s.redactionCounts} /></Field>
           {outputGuardAction && (

@@ -5,10 +5,10 @@ import { TOUR_POSTER, TOUR_VIDEO, chapters } from './tour'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
+export function VideoTour() {
   const video = useRef<HTMLVideoElement>(null)
   const [current, setCurrent] = useState(0)
-  const [started, setStarted] = useState(autoPlay)
+  const [started, setStarted] = useState(false)
 
   const jump = (at: number) => {
     const v = video.current
@@ -32,8 +32,7 @@ export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
           poster={TOUR_POSTER}
           controls
           playsInline
-          preload={autoPlay ? 'auto' : 'none'}
-          autoPlay={autoPlay}
+          preload="none"
           onTimeUpdate={onTime}
           onPlay={() => setStarted(true)}
           aria-label="Prahari AI product tour, 5 minutes, with captions"
@@ -75,7 +74,7 @@ export function VideoTour({ autoPlay = false }: { autoPlay?: boolean }) {
         </ol>
         <p className="mt-4 flex items-start gap-1.5 text-xs leading-relaxed text-zinc-400">
           <PlayCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Recorded on the live site. Narrated by a computer voice, with captions.
+          Narrated by a computer voice, with captions.
         </p>
       </nav>
     </div>

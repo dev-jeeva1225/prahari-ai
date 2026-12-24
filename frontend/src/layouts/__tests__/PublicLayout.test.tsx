@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicLayout } from '../PublicLayout'
@@ -39,13 +40,26 @@ describe('PublicLayout header', () => {
   it('offers sign-in to a signed-out visitor', async () => {
     renderWithMe(json({ title: 'Unauthorized' }, 401))
     const nav = await screen.findByRole('navigation', { name: 'Main' })
-    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    // Once in the header, once in the mobile dock; CSS shows one of them.
+    const links = await screen.findAllByRole('link', { name: 'Sign in' })
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link).toHaveAttribute('href', '/login')
     expect(nav).not.toHaveTextContent('Dashboard')
   })
 
   it('links a signed-in visitor straight to the dashboard', async () => {
     renderWithMe(json({ userId: 'u1', tenantId: 't1', email: 'viewer@demo.prahari', role: 'VIEWER', canWrite: false }))
-    expect(await screen.findByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/app')
+    for (const link of await screen.findAllByRole('link', { name: 'Dashboard' })) expect(link).toHaveAttribute('href', '/app')
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('lets keyboard users skip to the content, and opens Juno from the dock', async () => {
+    renderWithMe(json({ title: 'Unauthorized' }, 401))
+    await userEvent.click(screen.getByRole('link', { name: 'Skip to content' }))
+    expect(screen.getByRole('main')).toHaveFocus()
+
+    const dock = screen.getByRole('navigation', { name: 'Quick' })
+    await userEvent.click(within(dock).getByRole('button', { name: 'Ask Juno about Prahari' }))
+    expect(await screen.findByRole('dialog', { name: 'Juno' })).toBeInTheDocument()
   })
 })

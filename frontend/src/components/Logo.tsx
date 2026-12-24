@@ -8,7 +8,7 @@ export function Logo({ to = '/' }: { to?: string }) {
         <ShieldCheck className="size-[18px]" aria-hidden />
       </span>
       <span className="text-[15px]">
-        Prahari <span className="text-brand-600 dark:text-brand-400">AI</span>
+        Prahari <span className="text-brand-700 dark:text-brand-400">AI</span>
       </span>
     </Link>
   )

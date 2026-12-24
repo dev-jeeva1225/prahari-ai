@@ -15,7 +15,3 @@ export const chapters = [
   { at: 288, title: 'Ask Prahari, the docs assistant' },
   { at: 306, title: 'Wrap-up' },
 ]
-
-/** A silent 11-second highlight loop for the hover preview (90 KB). */
-export const TOUR_PREVIEW = '/media/prahari-tour-v1-preview.mp4'
-export const TOUR_LENGTH = '5:35'

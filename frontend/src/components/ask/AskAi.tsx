@@ -9,23 +9,11 @@ const AskChat = lazy(() => import('./AskChat').then((m) => ({ default: m.AskChat
 
 /**
  * Juno, the docs assistant (Ask Prahari in the backend and docs): AI answers about Prahari from its own docs, in a panel on the right of the public pages
- * (full screen on phones). Opened from the header button, the floating launcher, the docs page or
+ * (full screen on phones). Opened from the header button, the mobile dock or
  * Cmd/Ctrl+K. It never opens by itself. Closing it ends the conversation; the next open starts fresh.
- *
- * `launcherOnDesktop={false}` hides the floating launcher from `lg` up, where the sticky header
- * already shows its own button. Narrower screens have no header button, so they always keep the launcher.
  */
-export function AskAiProvider({
-  children,
-  showLauncher = true,
-  launcherOnDesktop = true,
-}: {
-  children: ReactNode
-  showLauncher?: boolean
-  launcherOnDesktop?: boolean
-}) {
+export function AskAiProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const launcherRef = useRef<HTMLButtonElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(false)
 
@@ -39,12 +27,11 @@ export function AskAiProvider({
     setOpen(false)
   }, [])
 
-  // After the panel closes, focus goes back to whatever opened it, or to the launcher.
+  // After the panel closes, focus goes back to whatever opened it.
   useEffect(() => {
     if (open || !restoreFocus.current) return
     restoreFocus.current = false
-    const target = returnFocus.current?.isConnected ? returnFocus.current : launcherRef.current
-    target?.focus()
+    if (returnFocus.current?.isConnected) returnFocus.current.focus()
   }, [open])
 
   // On phones the panel covers the page, so the page behind it should not scroll.
@@ -76,23 +63,6 @@ export function AskAiProvider({
   return (
     <AskAiContext value={api}>
       {children}
-      {showLauncher && (
-        <button
-          ref={launcherRef}
-          type="button"
-          onClick={show}
-          hidden={open}
-          aria-haspopup="dialog"
-          className={cn(
-            'group fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-2 rounded-full bg-linear-to-r from-brand-600 to-accent-500 py-2.5 pr-3 pl-3.5 text-sm font-medium text-white shadow-glow transition-transform hover:-translate-y-0.5 active:scale-95 sm:right-6 sm:bottom-6',
-            !launcherOnDesktop && 'lg:hidden',
-          )}
-        >
-          <Sparkles className="size-4 transition-transform group-hover:rotate-12" aria-hidden />
-          Ask Juno about Prahari
-          <kbd className="hidden rounded-md bg-white/20 px-1.5 py-0.5 font-sans text-[11px] font-medium sm:inline">{shortcutLabel()}</kbd>
-        </button>
-      )}
       {open && (
         <div
           role="dialog"
@@ -123,7 +93,7 @@ export function AskAiButton({ className }: { className?: string }) {
       onClick={ask.open}
       aria-haspopup="dialog"
       className={cn(
-        'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-zinc-200 bg-white/60 py-1.5 pr-1.5 pl-2.5 text-sm text-zinc-600 transition-colors hover:border-brand-400 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:text-white',
+        'inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-zinc-200 bg-white/60 py-2 pr-2.5 pl-3 text-sm text-zinc-600 transition-colors hover:border-brand-400 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:text-white',
         className,
       )}
     >

@@ -56,6 +56,10 @@ The first version sat at the top of the docs page, where few visitors look: most
 
 "Ask AI" was unclear on a site whose product is an AI gateway: a new visitor could take it for a general chatbot or for the product demo. "Ask Prahari" on the site would read as asking Prahari about itself. The assistant is now named **Juno** there: the header button and the floating launcher both say **Ask Juno about Prahari**, because the name alone tells a new visitor nothing, and the panel subtitle says it is an AI guide that answers from the docs. The feature keeps the name Ask Prahari in the code, configuration and docs. On the landing page's first screen the launcher is hidden on wide screens, so it does not compete with "Run the live demo"; phones and tablets have no header button and always keep it.
 
+### Update (2026-12-24): dock instead of a floating launcher
+
+The floating launcher covered page content and, on wide screens, repeated the header button. It is removed. From the `lg` width up the header button opens Juno; below it, **Ask Juno** sits in the bottom navigation dock, with "Ask Juno about Prahari" as its accessible name. The card on the docs page is removed too: the header button is always in view there.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

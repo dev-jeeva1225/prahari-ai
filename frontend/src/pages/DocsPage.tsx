@@ -1,7 +1,8 @@
-import { Hash, Sparkles } from 'lucide-react'
+import { Hash } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { shortcutLabel, useAskAi } from '@/components/ask/askAiContext'
 import { CodeBlock } from '@/components/landing/CodeBlock'
+import { Reveal } from '@/components/motion/Reveal'
+import { stagger } from '@/components/motion/motion'
 import { Card } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 
@@ -166,8 +167,7 @@ export function DocsPage() {
 
       <article className="min-w-0 max-w-3xl">
         <p className="label-mono animate-in text-brand-700 dark:text-brand-300">Docs</p>
-        <AskCallout />
-        <h1 id="quickstart" className="mt-12 scroll-mt-24 font-display text-4xl tracking-tight sm:text-5xl">
+        <h1 id="quickstart" className="mt-2 scroll-mt-24 font-display text-5xl tracking-tight sm:text-6xl">
           Quickstart
         </h1>
         <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -175,16 +175,16 @@ export function DocsPage() {
           key. Create keys in the dashboard under API keys.
         </p>
 
-        <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+        <Reveal as="ol" className="mt-6 grid gap-3 sm:grid-cols-3">
           {['Create a key in the dashboard', 'Point base_url at Prahari', 'Use a prahari/* model alias'].map((step, i) => (
-            <li key={step} className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
+            <li key={step} style={stagger(i)} className="reveal flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900/60">
               <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 ring-1 ring-brand-500/25 dark:bg-brand-500/10 dark:text-brand-300">
                 {i + 1}
               </span>
               {step}
             </li>
           ))}
-        </ol>
+        </Reveal>
 
         <CodeBlock tabs={tabs} title="Language" className="mt-6" />
 
@@ -216,43 +216,22 @@ export function DocsPage() {
   )
 }
 
-/** Points docs readers at Juno, which answers from these docs and the design notes. */
-function AskCallout() {
-  const ask = useAskAi()
-  return (
-    <button
-      type="button"
-      onClick={ask.open}
-      className="group mt-4 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left transition-colors hover:border-brand-400 dark:border-zinc-800 dark:bg-zinc-900/60"
-    >
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-brand-500 to-accent-500 text-white">
-        <Sparkles className="size-4" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">Ask Juno about Prahari</span>
-        <span className="block text-xs text-zinc-500">AI answers from these docs and the design notes, with every source linked.</span>
-      </span>
-      <kbd className="hidden rounded border border-zinc-200 bg-zinc-50 px-1.5 py-px font-sans text-[11px] text-zinc-500 sm:inline dark:border-zinc-700 dark:bg-zinc-800">
-        {shortcutLabel()}
-      </kbd>
-    </button>
-  )
-}
-
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="mt-14 scroll-mt-24">
-      <h2 className="group mb-4 flex items-center gap-2 text-xl font-semibold tracking-tight">
+      <Reveal>
+      <h2 className="reveal reveal-left group mb-4 flex items-center gap-2 font-display text-3xl tracking-tight">
         {title}
         <a
           href={`#${id}`}
           aria-label={`Link to ${title}`}
           className="text-zinc-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-brand-500 focus-visible:opacity-100 dark:text-zinc-600"
         >
-          <Hash className="size-4" aria-hidden />
+          <Hash className="size-5" aria-hidden />
         </a>
       </h2>
-      {children}
+      <div className="reveal" style={stagger(1)}>{children}</div>
+      </Reveal>
     </section>
   )
 }
@@ -265,7 +244,7 @@ function statusTone(code: string): string {
 
 function Table({ head, rows, mono, status }: { head: string[]; rows: string[][]; mono: number; status?: number }) {
   return (
-    <Card className="overflow-x-auto">
+    <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label={`Table: ${head.join(', ')}`}>
       <table className="w-full text-left text-sm">
         <thead className="border-b border-zinc-200 bg-zinc-50/80 text-xs text-zinc-500 uppercase dark:border-zinc-800 dark:bg-zinc-900">
           <tr>
@@ -280,7 +259,7 @@ function Table({ head, rows, mono, status }: { head: string[]; rows: string[][];
           {rows.map((row) => (
             <tr key={row.join('|')} className="transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
               {row.map((cell, i) => (
-                <td key={i} className={cn('px-4 py-3 align-top leading-relaxed', i === mono && 'whitespace-nowrap')}>
+                <td key={i} className={cn('px-4 py-3 align-top leading-relaxed', i === mono && 'max-sm:min-w-40 max-sm:[overflow-wrap:anywhere] sm:whitespace-nowrap')}>
                   {i === status ? (
                     <span className={cn('rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold ring-1 ring-inset', statusTone(cell))}>{cell}</span>
                   ) : i === mono ? (

@@ -45,13 +45,13 @@ export function TimeSeriesChart({ data, series, xKey, range, valueFormatter, ari
             <XAxis
               dataKey={xKey}
               tickFormatter={(v: string) => tickLabel(v, range)}
-              tick={{ fontSize: 11, fill: '#71717a' }}
+              tick={{ fontSize: 11, fill: 'var(--color-zinc-500)' }}
               tickLine={false}
               axisLine={false}
               minTickGap={32}
               tickMargin={8}
             />
-            <YAxis tick={{ fontSize: 11, fill: '#71717a' }} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => fmt(v)} />
+            <YAxis tick={{ fontSize: 11, fill: 'var(--color-zinc-500)' }} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => fmt(v)} />
             <Tooltip
               cursor={{ stroke: '#a1a1aa', strokeDasharray: '3 3', strokeOpacity: 0.6 }}
               content={(p) => (

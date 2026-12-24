@@ -8,7 +8,8 @@
 
 /*
  * Prahari design tokens.
- * Dashboard: a calm teal "guard" accent on cool zinc neutrals, Geist type, hairline borders.
+ * One system for the public pages and the dashboard. The zinc and stone scales are redefined here, so
+ * every surface sits on the same paper and night, and secondary text meets WCAG AA (4.5:1) in both themes.
  * Public pages: the "checkpoint". Warm paper by day, night watch by dark; Instrument Serif
  * headlines, Geist Mono labels, inspection lanes and rubber stamps instead of grids and glows.
  */
@@ -24,9 +25,31 @@
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  /* Instrument Serif has no ₹; Geist supplies it, so the sign looks the same on every system. */
+  --font-display: "Instrument Serif", "Geist Variable", ui-serif, Georgia, serif;
 
-  /* Checkpoint surfaces and signals (public pages). */
+  --color-zinc-50: #f4f1ea;
+  --color-zinc-100: #ece8de;
+  --color-zinc-200: #dcd6c9;
+  --color-zinc-300: #c4bdae;
+  --color-zinc-400: #666b63;
+  --color-zinc-500: #5d625a;
+  --color-zinc-600: #4b5049;
+  --color-zinc-700: #333c37;
+  --color-zinc-800: #1d2724;
+  --color-zinc-900: #0e1513;
+  --color-zinc-950: #070b0a;
+  --color-stone-400: #6b665e;
+  --color-stone-500: #625d56;
+
+  /* Softer, rounder corners than Tailwind's defaults. */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2.25rem;
+
+  /* Checkpoint surfaces and signals. */
   --color-paper: #f4f1ea;
   --color-paper-2: #ebe6db;
   --color-night: #070b0a;
@@ -34,7 +57,7 @@
   --color-signal-300: #f8d38a;
   --color-signal-400: #f2b84b;
   --color-signal-500: #e39a1f;
-  --color-signal-700: #9a5d0b;
+  --color-signal-700: #8a5208;
   --color-refuse-400: #f2877a;
   --color-refuse-500: #e2564a;
   --color-refuse-700: #a8312a;
@@ -67,9 +90,6 @@
   --animate-slide-in-right: slide-in-right 0.35s var(--ease-out-expo) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-ping-slow: ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-gradient-x: gradient-x 6s ease infinite;
-  --animate-scan: scan 2.4s ease-in-out infinite;
   --animate-stamp-in: stamp-in 0.45s var(--ease-out-expo) both;
 
   @keyframes fade-up {
@@ -125,29 +145,6 @@
       opacity: 0;
     }
   }
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-6px);
-    }
-  }
-  @keyframes scan {
-    0%,
-    100% {
-      transform: translateY(-40%);
-      opacity: 0;
-    }
-    15%,
-    85% {
-      opacity: 1;
-    }
-    50% {
-      transform: translateY(40%);
-    }
-  }
   /* The front inspection slip is pulled out to the right, then tucked in at the back of the deck. */
   @keyframes shuffle-back {
     0% {
@@ -166,6 +163,21 @@
       z-index: 5;
     }
   }
+  /* The same path in reverse: the last slip swings out from behind and lands on top. */
+  @keyframes shuffle-front {
+    0% {
+      transform: translate(-12px, 22px) rotate(4.5deg) scale(0.94);
+      z-index: 10;
+    }
+    45% {
+      transform: translate(-24%, -10px) rotate(-8deg) scale(0.98);
+      z-index: 40;
+    }
+    100% {
+      transform: translate(0, 0) rotate(1.25deg);
+      z-index: 40;
+    }
+  }
   @keyframes stamp-in {
     0% {
       opacity: 0;
@@ -180,19 +192,26 @@
       transform: rotate(-2.5deg) scale(1);
     }
   }
-  @keyframes gradient-x {
-    0%,
-    100% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
-  }
+}
+
+/* The dark theme, and any panel that is dark in both themes (`class="dark"`). */
+.dark {
+  color-scheme: dark;
+  --color-zinc-400: #a9b3ad;
+  --color-zinc-500: #939d97;
+  --color-stone-400: #aaa49c;
+  --color-stone-500: #9c968e;
+}
+/* Printed paper stays light in both themes. */
+.on-paper {
+  color-scheme: light;
+  --color-stone-400: #6b665e;
+  --color-stone-500: #625d56;
 }
 
 @layer base {
   html {
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -241,7 +260,7 @@
   border-radius: 3px;
   padding: 0.15rem 0.45rem;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -284,7 +303,255 @@
   }
 }
 
+/*
+ * Scroll motion (public pages). A `[data-reveal]` group gets `data-shown` when it scrolls into view
+ * (see components/motion/Reveal.tsx); its `.reveal` children then play their entrance, staggered by
+ * `--i`. Off screen the group is re-armed, so entrances replay on every pass; `--dir` flips them when
+ * the group returns from above. Entrances are animations, not transitions, so they never fight an element's own hover
+ * transitions. Content is hidden only for users who accept motion.
+ */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--dir, 1) * 36px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+  }
+}
+@keyframes reveal-left {
+  from {
+    opacity: 0;
+    translate: -28px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes reveal-scale {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 calc(var(--dir, 1) * 24px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+/* Rubber stamp pressed onto the page: drops from above, overshoots, settles. Uses `scale` only, so
+   each stamp keeps its own rotation. */
+@keyframes stamp-thump {
+  0% {
+    opacity: 0;
+    scale: 1.9;
+  }
+  55% {
+    opacity: 1;
+    scale: 0.9;
+  }
+  75% {
+    scale: 1.04;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes word-rise {
+  from {
+    translate: 0 calc(var(--dir, 1) * 110%);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* Words of a split headline sit in a mask; padding keeps descenders and italic overhangs (g, p, y) unclipped. */
+.word {
+  display: inline-block;
+  overflow: clip;
+  padding: 0 0.14em 0.14em;
+  margin: 0 -0.14em -0.14em;
+  vertical-align: top;
+}
+.word > span {
+  display: inline-block;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-from="above"] {
+    --dir: -1;
+  }
+  [data-reveal]:not([data-shown]) :is(.reveal, .word > span) {
+    opacity: 0;
+  }
+  [data-shown] .reveal {
+    animation: reveal-up 0.9s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 80ms);
+  }
+  [data-shown] .reveal-left {
+    animation-name: reveal-left;
+  }
+  [data-shown] .reveal-scale {
+    animation-name: reveal-scale;
+  }
+  [data-shown] .reveal-stamp {
+    animation: stamp-thump 0.6s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 80ms + 350ms);
+  }
+  [data-shown] .word > span {
+    animation: word-rise 0.85s var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+
+  /* Scroll-linked effects where the browser supports scroll timelines; elsewhere they are simply static. */
+  @supports (animation-timeline: view()) {
+    /* Hero lanes drift up and fade as the page scrolls, a touch of depth behind the headline. */
+    .scroll-drift {
+      animation: scroll-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90vh;
+    }
+    /* The closing card opens out from a narrower, rounder frame. */
+    .scroll-open {
+      animation: scroll-open linear both;
+      animation-timeline: view();
+      /* Ends as soon as the card is fully on screen: it sits near the page end and may rise no further. */
+      animation-range: entry 0% entry 100%;
+    }
+    /* The hero copy steps back as the reader moves on. */
+    .scroll-recede {
+      animation: scroll-recede linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 90%;
+      transform-origin: left top;
+    }
+    /* The tour screen tips up to face the reader. */
+    .scroll-tilt {
+      animation: scroll-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+      transform-origin: center bottom;
+    }
+  }
+}
+
+@keyframes scroll-recede {
+  to {
+    scale: 0.94;
+    opacity: 0.1;
+  }
+}
+@keyframes scroll-tilt {
+  from {
+    transform: perspective(1200px) rotateX(16deg) scale(0.88);
+  }
+  to {
+    transform: perspective(1200px) rotateX(0) scale(1);
+  }
+}
+@keyframes scroll-drift {
+  to {
+    translate: 0 140px;
+    opacity: 0.2;
+  }
+}
+@keyframes scroll-open {
+  from {
+    clip-path: inset(0 7% round 2.5rem);
+    scale: 0.97;
+  }
+  to {
+    clip-path: inset(0 0 round 2.25rem);
+    scale: 1;
+  }
+}
+
+/* A light sweep across a pill button on hover. */
+@utility shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+    translate: -120% 0;
+    transition: translate 700ms var(--ease-out-expo);
+  }
+  &:hover::after {
+    translate: 120% 0;
+  }
+}
+
+/*
+ * Page transitions (View Transitions API, via React Router's `viewTransition` links). The page
+ * cross-fades with a short rise; the header and sidebar stay put; the active nav marker glides to
+ * its new place. Browsers without the API navigate instantly, as before.
+ */
+::view-transition-old(root) {
+  animation: vt-out 220ms ease-in both;
+}
+::view-transition-new(root) {
+  animation: vt-in 420ms var(--ease-out-expo) both;
+}
+::view-transition-group(nav-marker),
+::view-transition-group(app-rail) {
+  z-index: 1;
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-group(*.nav-label) {
+  z-index: 2;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+/* Theme switch: the new theme opens as a circle from the toggle. Named parts are folded into the page. */
+.theme-wipe * {
+  view-transition-name: none !important;
+}
+.theme-wipe::view-transition-old(root) {
+  animation: none;
+}
+.theme-wipe::view-transition-new(root) {
+  animation: theme-wipe 600ms var(--ease-out-expo) both;
+}
+@keyframes theme-wipe {
+  from {
+    clip-path: circle(0 at var(--wipe-x) var(--wipe-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--wipe-x) var(--wipe-y));
+  }
+}
+
 /* Respect users who prefer less motion. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useMe } from '@/auth/useAuth'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { ArrowUpRight, PlayCircle } from 'lucide-react'
+import { PlayCircle } from 'lucide-react'
 import { GithubIcon } from '@/components/icons'
 import { Logo } from '@/components/Logo'
+import { MobileDock } from '@/components/MobileDock'
+import { SiteFooter } from '@/components/SiteFooter'
+import { SkipLink } from '@/components/SkipLink'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { WakeUpBanner } from '@/components/WakeUpBanner'
 import { AskAiButton, AskAiProvider } from '@/components/ask/AskAi'
 import { cn } from '@/lib/cn'
 import { REPO_URL } from '@/lib/links'
+import { usePageTitle } from '@/lib/usePageTitle'
 
 const links = [
   { to: '/demo', label: 'Live demo' },
@@ -17,8 +21,9 @@ const links = [
 
 export function PublicLayout() {
   const [scrolled, setScrolled] = useState(false)
-  const [pastHero, setPastHero] = useState(false)
+  const progress = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
+  usePageTitle(pathname)
   // Signed out, or the backend still waking up: offer sign-in. The login page itself sends a
   // signed-in visitor on to the dashboard, so the label is never a dead end.
   const signedIn = Boolean(useMe().data)
@@ -27,7 +32,9 @@ export function PublicLayout() {
   useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 8)
-      setPastHero(window.scrollY > window.innerHeight * 0.8)
+      // Reading progress: written straight to the bar's style, so scrolling never re-renders the page.
+      const room = document.documentElement.scrollHeight - window.innerHeight
+      progress.current?.style.setProperty('scale', `${room > 0 ? Math.min(1, window.scrollY / room) : 0} 1`)
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -39,39 +46,57 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    // Juno is on the public pages, but not on sign-in, where it would only distract. On the
-    // landing page's first screen the header button is enough: "Run the live demo" stays the main action.
-    <AskAiProvider showLauncher={pathname !== '/login'} launcherOnDesktop={pathname !== '/' || pastHero}>
+    // Juno is on the public pages, but not on sign-in, where it would only distract.
+    <AskAiProvider>
     <div className="flex min-h-screen flex-col bg-paper text-stone-900 dark:bg-night dark:text-stone-100">
+      <SkipLink />
       <WakeUpBanner />
       <header
         className={cn(
-          'sticky top-0 z-30 border-b transition-[background-color,border-color,box-shadow] duration-300',
+          'sticky top-0 z-30 border-b transition-[background-color,border-color,box-shadow] duration-300 [view-transition-name:site-header]',
           scrolled ? 'border-stone-300/80 bg-paper/85 backdrop-blur-md dark:border-white/10 dark:bg-night/85' : 'border-transparent bg-transparent',
         )}
       >
+        <div
+          ref={progress}
+          className={cn(
+            'pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left bg-gradient-to-r from-brand-500 via-brand-400 to-signal-400 transition-opacity duration-300',
+            scrolled ? 'opacity-100' : 'opacity-0',
+          )}
+          style={{ scale: '0 1' }}
+          aria-hidden
+        />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
           {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden lg:inline-flex" />}
           <nav className="flex items-center gap-0 sm:gap-1" aria-label="Main">
             <Link
               to="/#tour"
-              className="label-mono mr-2 hidden items-center gap-1.5 whitespace-nowrap border-b border-brand-600/60 pb-0.5 text-[11px] text-brand-700 transition-colors hover:border-brand-800 hover:text-brand-900 sm:inline-flex dark:border-brand-300/60 dark:text-brand-300 dark:hover:text-brand-200"
+              viewTransition
+              className="label-mono mr-2 hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2.5 text-[11px] text-brand-700 transition-colors hover:text-brand-900 lg:inline-flex dark:text-brand-300 dark:hover:text-brand-200"
             >
               <PlayCircle className="size-3.5" aria-hidden /> Watch the tour
             </Link>
-            {[...links, account].map((l) => (
+            {[...links, account].map((l, i) => (
               <NavLink
                 key={l.to}
                 to={l.to}
+                viewTransition
                 className={({ isActive }) =>
                   cn(
-                    'label-mono whitespace-nowrap rounded-full px-2 py-1.5 text-[10.5px] tracking-[0.06em] sm:px-3 sm:text-[11px] sm:tracking-[0.16em] text-stone-600 transition-colors hover:text-stone-950 sm:px-3 dark:text-stone-400 dark:hover:text-white',
-                    isActive && 'bg-stone-900 text-paper hover:text-paper dark:bg-paper dark:text-night dark:hover:text-night',
+                    'label-mono relative isolate hidden whitespace-nowrap rounded-full px-3.5 py-2.5 text-[11px] text-stone-600 transition-colors hover:text-stone-950 lg:inline-flex dark:text-stone-400 dark:hover:text-white',
+                    isActive && 'text-paper hover:text-paper dark:text-night dark:hover:text-night',
                   )
                 }
               >
-                {l.label}
+                {({ isActive }) => (
+                  <>
+                    {/* The active pill is its own element with a view-transition name, so it glides from link to link. */}
+                    {isActive && <span className="absolute inset-0 -z-10 rounded-full bg-stone-900 [view-transition-name:nav-marker] dark:bg-paper" aria-hidden />}
+                    {/* Labels get names too, and a class that paints them above the gliding pill. */}
+                    <span style={{ viewTransitionName: `nav-label-${i}`, viewTransitionClass: 'nav-label' } as CSSProperties}>{l.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
             <a
@@ -80,7 +105,7 @@ export function PublicLayout() {
               rel="noreferrer"
               aria-label="Source code on GitHub"
               title="Source code on GitHub"
-              className="ml-1 hidden size-9 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-stone-200/70 hover:text-stone-900 sm:grid dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-white"
+              className="ml-1 grid size-10 place-items-center rounded-full text-stone-500 transition-colors hover:bg-stone-200/70 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <GithubIcon className="size-4" />
             </a>
@@ -88,25 +113,11 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <Outlet />
       </main>
-      <footer className="border-t border-stone-300/80 dark:border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-stone-500 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="hidden text-stone-400 sm:inline">·</span>
-            <span>Open source under MIT. Built by Jeevan Allu.</span>
-          </div>
-          <div className="flex items-center gap-5">
-            <NavLink to="/demo" className="transition-colors hover:text-stone-900 dark:hover:text-white">Demo</NavLink>
-            <NavLink to="/docs" className="transition-colors hover:text-stone-900 dark:hover:text-white">Docs</NavLink>
-            <a href={REPO_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 transition-colors hover:text-stone-900 dark:hover:text-white">
-              GitHub <ArrowUpRight className="size-3.5" aria-hidden />
-            </a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
+      <MobileDock signedIn={signedIn} showJuno={pathname !== '/login'} />
     </div>
     </AskAiProvider>
   )

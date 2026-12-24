@@ -52,7 +52,7 @@ export function CodeBlock({ tabs, className, title }: { tabs: CodeTab[]; classNa
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-lift ring-1 ring-white/5 dark:shadow-none',
+        'dark overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-lift ring-1 ring-white/5 dark:shadow-none',
         className,
       )}
     >
@@ -73,7 +73,7 @@ export function CodeBlock({ tabs, className, title }: { tabs: CodeTab[]; classNa
                   aria-selected={t.id === current.id}
                   onClick={() => setActive(t.id)}
                   className={cn(
-                    'relative cursor-pointer whitespace-nowrap px-3 py-3 text-[13px] font-medium transition-colors',
+                    'relative cursor-pointer whitespace-nowrap px-3 py-3.5 text-[13px] font-medium transition-colors',
                     t.id === current.id ? 'text-white' : 'text-zinc-500 hover:text-zinc-300',
                   )}
                 >
