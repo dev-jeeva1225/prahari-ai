@@ -1,4 +1,4 @@
-import { ArrowRight, DatabaseZap, Eye, Fingerprint, ServerCrash } from 'lucide-react'
+import { ArrowRight, DatabaseZap, Eye, EyeOff, Fingerprint, ServerCrash } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useDemoLogin, useLogin, useMe } from '@/auth/useAuth'
@@ -23,6 +23,7 @@ export function LoginPage() {
   const [params] = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const autoDemoStarted = useRef(false)
 
   const wantsDemo = params.get('demo') === '1'
@@ -41,6 +42,8 @@ export function LoginPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    // Hide it again, so the browser treats the field as a password and it does not stay on screen.
+    setShowPassword(false)
     login.mutate({ email, password }, { onSuccess: () => navigate(next, { replace: true }) })
   }
 
@@ -105,14 +108,29 @@ export function LoginPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  className="pr-11 [&::-ms-reveal]:hidden"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-controls="password"
+                  onClick={() => setShowPassword((shown) => !shown)}
+                  className="absolute inset-y-0 right-0 grid w-10 cursor-pointer place-items-center rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                </button>
+              </div>
             </div>
             {error && (
               <p role="alert" className="animate-scale-in rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-600/15 ring-inset dark:bg-rose-950 dark:text-rose-300">
