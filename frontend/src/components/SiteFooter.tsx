@@ -23,7 +23,7 @@ export function SiteFooter() {
           </Column>
           <Column title="Learn">
             <li><Link to="/docs" viewTransition className={item}>Quickstart</Link></li>
-            <li><Link to="/#tour" viewTransition className={item}>5-minute tour</Link></li>
+            <li><Link to="/#tour" viewTransition className={item}>6-minute tour</Link></li>
             <li><External href={repoDocUrl('docs/ARCHITECTURE.md')}>Architecture</External></li>
           </Column>
           <Column title="Code">
