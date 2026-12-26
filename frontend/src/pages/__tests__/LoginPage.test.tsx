@@ -69,6 +69,25 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password.')
   })
 
+  it('shows and hides the password, and hides it again on submit', async () => {
+    setup()
+    const password = await screen.findByLabelText('Password')
+    await userEvent.type(screen.getByLabelText('Email'), 'admin@example.com')
+    await userEvent.type(password, 'secret-123')
+    expect(password).toHaveAttribute('type', 'password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('secret-123')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
   it('explains rate limiting on too many attempts', async () => {
     setup('/login', (url) => {
       if (url.endsWith('/auth/me')) return json(401, {})
