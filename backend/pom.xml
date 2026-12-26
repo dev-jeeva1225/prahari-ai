@@ -33,7 +33,7 @@
         <djl.version>0.41.0</djl.version>
         <lucene.version>10.6.1</lucene.version>
         <archunit.version>1.5.1</archunit.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <jqwik.version>1.10.2</jqwik.version>
         <jacoco.version>0.8.16</jacoco.version>
     </properties>
