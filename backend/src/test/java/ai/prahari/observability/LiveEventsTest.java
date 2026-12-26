@@ -85,6 +85,14 @@ class LiveEventsTest {
     }
 
     @Test
+    void sendsTheFirstEventOnTheCallingThread() {
+        // The headers must be committed before a second thread writes to the response.
+        Recording sub = new Recording();
+        live.subscribe(UUID.randomUUID(), sub);
+        assertThat(sub.firstSender).isSameAs(Thread.currentThread());
+    }
+
+    @Test
     void capsStreamsPerTenant() {
         UUID tenant = UUID.randomUUID();
         for (int i = 0; i < LiveEvents.MAX_PER_TENANT; i++) {
@@ -137,13 +145,16 @@ class LiveEventsTest {
         final List<Object> sent = new CopyOnWriteArrayList<>();
         final java.util.concurrent.atomic.AtomicInteger sends = new java.util.concurrent.atomic.AtomicInteger();
         volatile boolean failNextSend;
+        volatile Thread firstSender;
 
         @Override
         public void send(SseEventBuilder builder) throws IOException {
             if (failNextSend) {
                 throw new IOException("Broken pipe");
             }
-            sends.incrementAndGet();
+            if (sends.getAndIncrement() == 0) {
+                firstSender = Thread.currentThread();
+            }
             builder.build().forEach(d -> sent.add(d.getData()));
         }
 
@@ -170,9 +181,10 @@ class LiveEventsTest {
         }
     }
 
-    /** A browser that stopped reading: every write blocks until the test ends. */
+    /** A browser that stopped reading after the first event: every later write blocks until the test ends. */
     static class StalledEmitter extends SseEmitter {
         private final CountDownLatch release;
+        private boolean ready;
 
         StalledEmitter(CountDownLatch release) {
             this.release = release;
@@ -180,6 +192,10 @@ class LiveEventsTest {
 
         @Override
         public void send(SseEventBuilder builder) throws IOException {
+            if (!ready) {
+                ready = true;
+                return;
+            }
             try {
                 release.await();
             } catch (InterruptedException e) {

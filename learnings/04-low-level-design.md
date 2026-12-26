@@ -1263,7 +1263,8 @@ subscribers: Map<tenantId, Set<Subscriber>>
 subscribe(tenant):
     synchronized(set): if set.size >= 20: throw TooManySubscribersException (429)
     sub = Subscriber(SseEmitter(timeout 10 min), queue = ArrayBlockingQueue(64))
-    queue.offer(READY); start virtual thread "live-events-<tenant>"
+    send event "ready" {}              // on the request thread: commits the headers
+    start virtual thread "live-events-<tenant>"
 
 publish(tenant, entry):               // called from GatewayService.finish; never touches the network
     event = LiveEvent.of(entry)        // no text, no key id or prefix
@@ -1273,7 +1274,6 @@ subscriber thread:
     loop while open:
         next = queue.poll(25 s)
         none  → send SSE comment "keep-alive"      // detects dead connections
-        READY → send event "ready" {}
         event → send event "request" <json>
     on IOException/IllegalStateException/interrupt: close (remove from set)
 
@@ -1285,6 +1285,11 @@ A slow or stalled browser only fills its own 64-slot queue and loses its own eve
 and other dashboards are unaffected (`LiveEventsTest.stalledSubscriberDoesNotBlockPublish`).
 Ending the streams first matters because graceful shutdown would otherwise wait for these
 long-lived requests. Gauge `prahari_live_subscribers` counts open streams.
+
+`subscribe` sends `ready` itself, before it starts the virtual thread. Spring writes that event on the
+request thread, which commits the headers. Without this, the virtual thread could commit them while
+Spring Security was still adding its own, and Tomcat's header list is not thread-safe: a stream then
+failed now and then with `ArrayIndexOutOfBoundsException`.
 
 ### Key takeaways
 
@@ -1835,7 +1840,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `embedding/LocalOnnxEmbeddingProviderTest` | unit | Mean pooling uses only the tokens the mask keeps; all-padding input gives zero, not NaN |
 | `gateway/StoredContentLimitsTest` | unit | Stored text cut at 8,000 characters and marked; never splits a surrogate pair; masking before truncation |
 | `tenancy/MaskEmailTest` | unit | Logged admin email keeps the first letter and the domain |
-| `observability/LiveEventsTest` | unit | Stalled subscriber does not block; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
+| `observability/LiveEventsTest` | unit | Stalled subscriber does not block; first event on the calling thread; tenant isolation; content-free payload; per-tenant cap; heartbeats and dead connections; stop ends streams |
 | `arch/ArchitectureTest` | ArchUnit | Rules in section 1 |
 | `integration/PiiNeverLeavesIntegrationTest` | Testcontainers + WireMock provider | The exact HTTP body the provider receives (JSON and streaming, history included) holds placeholders and no raw Aadhaar, labelled Aadhaar, PAN, card, phone, UPI or email; the caller gets values back; `x-prahari-redacted-prompt` equals what was sent and only appears when asked; a bank account, an address and a deny-listed term never reach the provider either; a policy with `PERSON` while name detection is off gets `503 pii_detector_unavailable` and the provider receives nothing |
 | `integration/GatewayIntegrationTest` | Testcontainers | Exact hit; `no-store`; PII restored but never stored; streaming restore and `[DONE]`; streamed answer cached and replayed; 401 before body; revoked key; OpenAI-shape 4xx; 429 + Retry-After; budget exhausted; actual-cost charge; BLOCK; client can only tighten PII mode; `/v1/models` |
