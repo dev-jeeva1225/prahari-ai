@@ -1,6 +1,6 @@
 import { Activity, BookOpen, Eye, Gauge, KeyRound, LogIn, LogOut, MessagesSquare, ShieldHalf } from 'lucide-react'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useEffect } from 'react'
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
 import { useLogout, useMe } from '@/auth/useAuth'
 import { Logo } from '@/components/Logo'
 import { SkipLink } from '@/components/SkipLink'
@@ -21,7 +21,9 @@ const nav = [
 export function AppLayout() {
   const me = useMe()
   const logout = useLogout()
-  const navigate = useNavigate()
+  // Where a signed-out visitor goes. One redirect below reads it: clearing the user re-renders this
+  // layout at once, so a separate navigate() after sign-out could lose the race and never run.
+  const [exitTo, setExitTo] = useState('/login')
   const { pathname } = useLocation()
   usePageTitle(pathname)
 
@@ -62,14 +64,19 @@ export function AppLayout() {
       </div>
     )
   }
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <Navigate to={exitTo} replace />
 
   const initials = me.data.email.slice(0, 2).toUpperCase()
 
   // The login page sends signed-in users straight back, so the demo session ends first. The
   // admin then returns to the page they were on.
   function switchToAdmin() {
-    logout.mutate(undefined, { onSuccess: () => navigate(`/login?next=${encodeURIComponent(pathname)}`, { replace: true }) })
+    signOut(`/login?next=${encodeURIComponent(pathname)}`)
+  }
+
+  function signOut(to: string) {
+    setExitTo(to)
+    logout.mutate(undefined, { onError: () => setExitTo('/login') })
   }
 
   return (
@@ -153,7 +160,7 @@ export function AppLayout() {
             )}
             <div className="mt-2 flex justify-end gap-0.5 border-t border-zinc-100 pt-2 dark:border-zinc-800">
               <ThemeToggle />
-              <IconButton label="Sign out" onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/') })}>
+              <IconButton label="Sign out" onClick={() => signOut('/')}>
                 <LogOut className="size-4" aria-hidden />
               </IconButton>
             </div>
@@ -165,7 +172,7 @@ export function AppLayout() {
             <Logo />
             <div className="flex items-center">
               <ThemeToggle />
-              <IconButton label="Sign out" onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/') })}>
+              <IconButton label="Sign out" onClick={() => signOut('/')}>
                 <LogOut className="size-4" aria-hidden />
               </IconButton>
             </div>

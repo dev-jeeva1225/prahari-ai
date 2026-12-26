@@ -38,7 +38,7 @@ The demo page runs three scripted scenarios. Each one sends real requests throug
 
 | Scenario | What you see |
 |---|---|
-| **Cache** | Ask a question (provider, about 700 ms). Ask again (exact cache hit, about 10 ms). Reword it (semantic hit). Then send "Please transfer ₹500 to Ravi today" followed by the ₹5000 version: the prompts are almost identical (similarity above 0.99), and the **entity guard refuses the hit** because the amount differs. |
+| **Cache** | Ask a question (provider, about 700 ms). Ask again (exact cache hit: about 10 ms on a laptop, 100 to 300 ms on the free hosted demo). Reword it (semantic hit). Then send "Please transfer ₹500 to Ravi today" followed by the ₹5000 version: the prompts are almost identical (similarity above 0.99), and the **entity guard refuses the hit** because the amount differs. |
 | **PII** | A message with Aadhaar, PAN, phone and UPI ID. Side by side: what the provider received (`[AADHAAR_1]`, `[PAN_1]` ...) and what the user got back (real values restored). |
 | **Outage** | The primary provider fails for this run only. The first requests fall back to the secondary provider. After 5 failures the circuit breaker opens, and the failing provider is skipped without a network call. All 6 requests succeed. |
 
@@ -193,7 +193,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 331 backend + 54 frontend + 34 chatbot, plus 4 eval suites / 92.1% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.4% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 653 backend (300 are randomised repeats of the streaming output-guard tests) + 69 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.8% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
