@@ -244,12 +244,12 @@ export function LandingPage() {
       {/* Video tour */}
       <section id="tour" aria-labelledby="tour-title" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6 lg:px-8">
         <Reveal className="mb-8 max-w-3xl">
-          <Eyebrow>Product tour · 5 minutes</Eyebrow>
+          <Eyebrow>Product tour · 6 minutes</Eyebrow>
           <h2 id="tour-title" className="mt-3 font-display text-5xl leading-[0.98] tracking-tight sm:text-6xl lg:text-7xl">
             <SplitWords text="Three ways to break an AI app, and how Prahari stops each." start={1} />
           </h2>
           <p className="reveal mt-3 leading-relaxed text-stone-600 dark:text-stone-400" style={stagger(4)}>
-            Recorded on the live site. Jump to any part from the list.
+            Recorded in the real product with made-up data. Jump to any part from the list.
           </p>
         </Reveal>
         <div className="scroll-tilt">

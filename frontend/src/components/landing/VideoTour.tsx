@@ -35,7 +35,7 @@ export function VideoTour() {
           preload="none"
           onTimeUpdate={onTime}
           onPlay={() => setStarted(true)}
-          aria-label="Prahari AI product tour, 5 minutes, with captions"
+          aria-label="Prahari AI product tour, 6 minutes, with captions"
         />
         {!started && (
           <button
