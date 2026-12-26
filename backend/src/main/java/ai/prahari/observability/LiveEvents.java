@@ -1,6 +1,7 @@
 package ai.prahari.observability;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +25,7 @@ import io.micrometer.core.instrument.MeterRegistry;
  *
  * <p>{@link #publish} never touches the network. It offers a content-free {@link LiveEvent} to
  * each subscriber's small bounded queue and returns. One virtual thread per subscriber does the
- * blocking write, so a slow or stalled browser delays only its own feed. When a subscriber's
+ * blocking write (all but the first event, see {@link #subscribe}), so a slow or stalled browser delays only its own feed. When a subscriber's
  * queue is full, the event is dropped for that subscriber and counted. A comment line every
  * {@link #HEARTBEAT} detects dead connections. Each tenant may hold at most
  * {@link #MAX_PER_TENANT} streams; beyond that {@link #subscribe} answers 429.
@@ -72,7 +73,15 @@ public class LiveEvents implements SmartLifecycle {
         emitter.onCompletion(sub::close);
         emitter.onTimeout(sub::close);
         emitter.onError(e -> sub.close());
-        sub.queue.offer(Ready.INSTANCE);
+        try {
+            // Send the first event here, before the writer thread starts. Spring writes it on the request
+            // thread, which commits the headers. Otherwise the writer thread could commit them while
+            // Spring Security still adds its own, and Tomcat's header list is not thread-safe.
+            emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON));
+        } catch (IOException e) {
+            sub.close();
+            throw new UncheckedIOException(e);
+        }
         sub.start(tenantId);
         return emitter;
     }
@@ -123,11 +132,9 @@ public class LiveEvents implements SmartLifecycle {
         return SmartLifecycle.DEFAULT_PHASE;
     }
 
-    private enum Ready { INSTANCE }
-
     private static final class Subscriber {
         final SseEmitter emitter;
-        final BlockingQueue<Object> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
+        final BlockingQueue<LiveEvent> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
         final Set<Subscriber> owner;
         final Duration heartbeat;
         volatile boolean open = true;
@@ -146,14 +153,12 @@ public class LiveEvents implements SmartLifecycle {
         private void run() {
             try {
                 while (open) {
-                    Object next = queue.poll(heartbeat.toMillis(), TimeUnit.MILLISECONDS);
+                    LiveEvent next = queue.poll(heartbeat.toMillis(), TimeUnit.MILLISECONDS);
                     if (!open) {
                         return;
                     }
                     if (next == null) {
                         emitter.send(SseEmitter.event().comment("keep-alive"));
-                    } else if (next == Ready.INSTANCE) {
-                        emitter.send(SseEmitter.event().name("ready").data("{}", MediaType.APPLICATION_JSON));
                     } else {
                         emitter.send(SseEmitter.event().name("request").data(next, MediaType.APPLICATION_JSON));
                     }
