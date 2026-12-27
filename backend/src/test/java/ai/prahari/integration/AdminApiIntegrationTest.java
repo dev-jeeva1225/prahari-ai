@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import ai.prahari.common.Ids;
+import ai.prahari.tenancy.TenantBootstrap;
 
 class AdminApiIntegrationTest extends IntegrationTestBase {
 
@@ -408,5 +409,76 @@ class AdminApiIntegrationTest extends IntegrationTestBase {
         assertThat(outage.get("steps").get(5).get("attempts").get(0).get("outcome").stringValue()).isEqualTo("skipped");
         var pii = json(s.post("/api/v1/demo/scenarios/pii/run", "{}", false));
         assertThat(pii.at("/steps/0/providerSaw").stringValue()).contains("[AADHAAR_1]").doesNotContain("2345");
+    }
+
+    @Test
+    void builtInKeyNamesAreReserved() throws Exception {
+        Session admin = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        for (String name : new String[] {"docs-bot", "demo-support-bot", " Docs-Bot "}) {
+            var r = admin.post("/api/v1/keys", createKeyBody().replace("ci-key", name), true);
+            assertThat(r.statusCode()).as(name).isEqualTo(409);
+            assertThat(json(r).get("detail").stringValue()).contains("Choose another name");
+        }
+    }
+
+    @Test
+    void startUpSurvivesDuplicateBuiltInNamesAndKeepsTheOldestKey() {
+        // Earlier versions let an admin create such a key; the next start then failed.
+        UUID policyId = policies.findAll(tenantId()).getFirst().id();
+        UUID docs = bootstrap.demo().docsKeyId();
+        UUID demo = bootstrap.demo().keyId();
+        var docsCopy = apiKeys.issue(tenantId(), policyId, TenantBootstrap.DOCS_KEY_NAME);
+        var demoCopy = apiKeys.issue(tenantId(), policyId, TenantBootstrap.DEMO_KEY_NAME);
+        try {
+            bootstrap.run(null);
+            assertThat(bootstrap.demo().docsKeyId()).isEqualTo(docs);
+            assertThat(bootstrap.demo().keyId()).isEqualTo(demo);
+        } finally {
+            apiKeys.revoke(tenantId(), docsCopy.id());
+            apiKeys.revoke(tenantId(), demoCopy.id());
+        }
+    }
+
+    @Test
+    void aBuiltInKeyCannotBeRevokedButAKeyThatSharesItsNameCan() throws Exception {
+        Session admin = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        for (UUID id : new UUID[] {bootstrap.demo().keyId(), bootstrap.demo().docsKeyId()}) {
+            var r = admin.post("/api/v1/keys/" + id + "/revoke", "{}", true);
+            assertThat(r.statusCode()).isEqualTo(409);
+            assertThat(json(r).get("detail").stringValue()).contains("Rotate it instead");
+        }
+        UUID policyId = policies.findAll(tenantId()).getFirst().id();
+        for (String name : new String[] {"docs-bot", "Docs-Bot", "demo-support-bot"}) {
+            var copy = apiKeys.issue(tenantId(), policyId, name);
+            // While a copy exists, Prahari's own key stays protected.
+            assertThat(admin.post("/api/v1/keys/" + bootstrap.demo().docsKeyId() + "/revoke", "{}", true).statusCode()).isEqualTo(409);
+            assertThat(admin.post("/api/v1/keys/" + copy.id() + "/revoke", "{}", true).statusCode()).as(name).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void thePlaygroundWorksAfterItsKeyIsRotated() throws Exception {
+        UUID original = bootstrap.demo().keyId();
+        Session admin = new Session().login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        var rotated = admin.post("/api/v1/keys/" + original + "/rotate", "{}", true);
+        assertThat(rotated.statusCode()).as(rotated.body()).isEqualTo(200);
+        UUID replacement = UUID.fromString(json(rotated).get("key").get("id").stringValue());
+        try {
+            var r = admin.post("/api/v1/demo/playground", "{\"message\":\"hello " + uniqueText()
+                    + "\",\"model\":\"prahari/fast\",\"bypassCache\":true}", false);
+            assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+            logWriter.drainAll();
+            assertThat(jdbc.sql("SELECT api_key_id FROM request_logs WHERE request_id = ?")
+                    .param(json(r).get("requestId").stringValue()).query(UUID.class).single()).isEqualTo(replacement);
+            assertThat(admin.post("/api/v1/demo/scenarios/pii/run", "{}", false).statusCode()).isEqualTo(200);
+        } finally {
+            jdbc.sql("UPDATE api_keys SET status = 'ACTIVE' WHERE id = ?").param(original).update();
+            apiKeys.revoke(tenantId(), replacement);
+        }
+    }
+
+    @Test
+    void theSignInPageLearnsThatTheDemoIsOn() throws Exception {
+        assertThat(json(new Session().get("/api/v1/auth/options")).get("demoEnabled").booleanValue()).isTrue();
     }
 }

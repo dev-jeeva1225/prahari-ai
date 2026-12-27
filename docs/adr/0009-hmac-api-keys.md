@@ -23,6 +23,10 @@ The principal cache TTL dropped from 30 s to 15 s to shorten the window in which
 - With several instances, a revoked key may work for up to 15 seconds on other instances. Acceptable for this project; a pub/sub invalidation would close the gap.
 - Rotating the pepper invalidates every key, so it must be treated as permanent.
 
+### Update (2026-12-27): reserved built-in names
+
+An admin could create a second active key named `docs-bot` or `demo-support-bot`, and the next start then failed because start-up expected one row. The names are now reserved, start-up takes the oldest active key if duplicates exist, and the key Prahari uses can be rotated but not revoked. The Playground and the hourly budget reset look the key up again after a rotation.
+
 ## Alternatives considered
 
 - **BCrypt/Argon2 per request:** secure but slow on the hot path.

@@ -11,6 +11,8 @@ export const MeSchema = z.object({
 })
 export type Me = z.infer<typeof MeSchema>
 
+export const AuthOptionsSchema = z.object({ demoEnabled: z.boolean() })
+
 export const AttemptSchema = z.object({
   provider: z.string(),
   model: z.string().nullable(),

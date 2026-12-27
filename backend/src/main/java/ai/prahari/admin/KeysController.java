@@ -33,6 +33,7 @@ import ai.prahari.budget.BudgetService;
 import ai.prahari.tenancy.ApiKeyRepository;
 import ai.prahari.tenancy.ApiKeyService;
 import ai.prahari.tenancy.PolicyRepository;
+import ai.prahari.tenancy.TenantBootstrap;
 
 @RestController
 @RequestMapping("/api/v1/keys")
@@ -68,14 +69,16 @@ public class KeysController {
     private final PolicyRepository policies;
     private final BudgetService budgets;
     private final AuditService audit;
+    private final TenantBootstrap bootstrap;
 
     public KeysController(ApiKeyService apiKeys, ApiKeyRepository keyRepository, PolicyRepository policies,
-                          BudgetService budgets, AuditService audit) {
+                          BudgetService budgets, AuditService audit, TenantBootstrap bootstrap) {
         this.apiKeys = apiKeys;
         this.keyRepository = keyRepository;
         this.policies = policies;
         this.budgets = budgets;
         this.audit = audit;
+        this.bootstrap = bootstrap;
     }
 
     @GetMapping
@@ -89,6 +92,9 @@ public class KeysController {
     @Transactional
     public CreatedKey create(@AuthenticationPrincipal AdminPrincipal me, @Valid @RequestBody CreateKey body) {
         requirePolicy(me, body.policyId());
+        if (TenantBootstrap.isBuiltInKeyName(body.name())) {
+            throw new AdminExceptionHandler.ConflictException("Prahari uses this name for its own key. Choose another name.");
+        }
         var issued = apiKeys.issue(me.tenantId(), body.policyId(), body.name());
         if (body.dailyLimitInr() != null || body.monthlyLimitInr() != null) {
             budgets.setLimits(me.tenantId(), issued.id(), body.dailyLimitInr(), body.monthlyLimitInr());
@@ -125,6 +131,7 @@ public class KeysController {
     @PostMapping("/{id}/revoke")
     @PreAuthorize("hasAnyRole('OWNER','ADMIN')")
     public KeyView revoke(@AuthenticationPrincipal AdminPrincipal me, @PathVariable UUID id) {
+        requireNotBuiltInKey(id);
         if (!apiKeys.revoke(me.tenantId(), id)) {
             throw new AdminExceptionHandler.NotFoundException("Active API key not found");
         }
@@ -157,6 +164,19 @@ public class KeysController {
         apiKeys.invalidateAll();
         audit.record(me, "key.policy_changed", "api_key", id, Map.of("policyId", body.policyId().toString()));
         return view(me.tenantId(), keyRepository.findById(me.tenantId(), id).orElseThrow());
+    }
+
+    /**
+     * The Playground, the live demo and the docs assistant stop without their key, so it can only be
+     * rotated. Compared by ID: another key that only shares the name can still be revoked.
+     */
+    private void requireNotBuiltInKey(UUID id) {
+        for (String name : List.of(TenantBootstrap.DEMO_KEY_NAME, TenantBootstrap.DOCS_KEY_NAME)) {
+            if (bootstrap.builtInKeyId(name).filter(id::equals).isPresent()) {
+                throw new AdminExceptionHandler.ConflictException(
+                        "Prahari needs this key for its own features. Rotate it instead.");
+            }
+        }
     }
 
     private void requirePolicy(AdminPrincipal me, UUID policyId) {

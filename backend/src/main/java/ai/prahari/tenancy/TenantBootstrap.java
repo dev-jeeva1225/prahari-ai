@@ -70,9 +70,34 @@ public class TenantBootstrap implements ApplicationRunner {
     }
 
     /** The demo tenant's active key with this name, if any: finds a key again after it was rotated. */
-    public java.util.Optional<UUID> activeDemoKey(String name) {
+    private java.util.Optional<UUID> activeDemoKey(String name) {
         return jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1")
                 .params(demo.tenantId(), name).query(UUID.class).optional();
+    }
+
+    /**
+     * The key Prahari uses now for the Playground and the live demo ({@link #DEMO_KEY_NAME}) or the
+     * docs assistant ({@link #DOCS_KEY_NAME}): the one from start-up, or its replacement after a rotation.
+     */
+    public java.util.Optional<UUID> builtInKeyId(String name) {
+        UUID atStart = DEMO_KEY_NAME.equals(name) ? demo.keyId() : demo.docsKeyId();
+        return jdbc.sql("SELECT id FROM api_keys WHERE id = ? AND status = 'ACTIVE'").param(atStart)
+                .query(UUID.class).optional().or(() -> activeDemoKey(name));
+    }
+
+    /** Names of the keys Prahari uses itself. An admin cannot give them to another key. */
+    public static boolean isBuiltInKeyName(String name) {
+        String n = name.strip();
+        return DEMO_KEY_NAME.equalsIgnoreCase(n) || DOCS_KEY_NAME.equalsIgnoreCase(n);
+    }
+
+    /**
+     * Names were not reserved in earlier versions, so several active keys can share a built-in
+     * name. Start-up must not fail on that: the oldest one is Prahari's own.
+     */
+    private java.util.Optional<UUID> oldestActiveKey(UUID tenantId, String name) {
+        return jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE' ORDER BY created_at, id LIMIT 1")
+                .params(tenantId, name).query(UUID.class).optional();
     }
 
     private DemoTenant ensureDemoTenant() {
@@ -89,8 +114,7 @@ public class TenantBootstrap implements ApplicationRunner {
                         // detector misses must not be stored or shown to other anonymous viewers.
                         PiiType.RULE_BASED, true, true, 0.90, 86_400, Set.of(), 120, 200_000, false, List.of())));
 
-        UUID keyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
-                .params(tenantId, DEMO_KEY_NAME).query(UUID.class).optional()
+        UUID keyId = oldestActiveKey(tenantId, DEMO_KEY_NAME)
                 .orElseGet(() -> {
                     var issued = apiKeys.issue(tenantId, policy.id(), DEMO_KEY_NAME);
                     budgets.setLimits(tenantId, issued.id(), new BigDecimal("50"), new BigDecimal("500"));
@@ -100,8 +124,7 @@ public class TenantBootstrap implements ApplicationRunner {
                     return issued.id();
                 });
 
-        UUID docsKeyId = jdbc.sql("SELECT id FROM api_keys WHERE tenant_id = ? AND name = ? AND status = 'ACTIVE'")
-                .params(tenantId, DOCS_KEY_NAME).query(UUID.class).optional()
+        UUID docsKeyId = oldestActiveKey(tenantId, DOCS_KEY_NAME)
                 .orElseGet(() -> {
                     var issued = apiKeys.issue(tenantId, policy.id(), DOCS_KEY_NAME);
                     budgets.setLimits(tenantId, issued.id(), new BigDecimal("20"), new BigDecimal("200"));

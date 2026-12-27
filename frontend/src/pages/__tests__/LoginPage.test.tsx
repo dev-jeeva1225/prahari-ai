@@ -56,6 +56,15 @@ describe('LoginPage', () => {
     expect(calls.filter((c) => c.url.endsWith('/auth/demo'))).toHaveLength(1)
   })
 
+  it('hides the demo button when the server has the demo turned off', async () => {
+    setup('/login', (url) =>
+      url.endsWith('/auth/options') ? json(200, { demoEnabled: false }) : json(401, { title: 'Unauthorized' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('button', { name: /demo viewer/i })).not.toBeInTheDocument())
+    expect(screen.queryByText(/demo data is synthetic/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
   it('shows a clear message for wrong credentials', async () => {
     setup('/login', (url) => {
       if (url.endsWith('/auth/me')) return json(401, {})

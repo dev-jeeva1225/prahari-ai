@@ -236,14 +236,12 @@ public class AskService {
     }
 
     /**
-     * The docs-bot key. An admin may have rotated or revoked the key created at start-up, so fall
-     * back to the newest active key with that name; none means no written answers until a restart
-     * creates one again.
+     * The docs-bot key, or its replacement after a rotation. None (it was removed in the database)
+     * means no written answers until a restart creates one again.
      */
     private Optional<ApiKeyPrincipal> docsBot() {
         var demo = bootstrap.demo();
-        return apiKeys.principalFor(demo.tenantId(), demo.docsKeyId())
-                .or(() -> bootstrap.activeDemoKey(TenantBootstrap.DOCS_KEY_NAME)
-                        .flatMap(id -> apiKeys.principalFor(demo.tenantId(), id)));
+        return bootstrap.builtInKeyId(TenantBootstrap.DOCS_KEY_NAME)
+                .flatMap(id -> apiKeys.principalFor(demo.tenantId(), id));
     }
 }

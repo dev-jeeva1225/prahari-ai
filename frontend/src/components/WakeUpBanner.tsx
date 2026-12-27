@@ -24,8 +24,9 @@ export function WakeUpBanner() {
     async function ping() {
       while (!cancelled && Date.now() < deadline) {
         try {
-          const res = await fetch('/api/v1/demo/models', { cache: 'no-store' })
-          if (res.ok) {
+          const res = await fetch('/api/v1/auth/options', { cache: 'no-store' })
+          // 401: a backend from before this endpoint existed. It is awake.
+          if (res.ok || res.status === 401) {
             if (cancelled) return
             setState('ready')
             // Queries that failed while the backend slept have given up: load them again.

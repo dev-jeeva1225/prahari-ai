@@ -32,6 +32,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwt, UserSessions sessions,
                                            PrahariProperties props) throws Exception {
+        boolean demo = props.demo().enabled();
         http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Login and demo sign-in need the token too: otherwise another site could post a
@@ -39,21 +40,24 @@ public class SecurityConfig {
                 // sends the header on every POST. The public demo endpoints carry no session.
                 .csrf(c -> c.spa()
                         .csrfTokenRepository(csrfTokens(props))
-                        .ignoringRequestMatchers("/v1/**", "/api/v1/demo/**", "/api/v1/ask/**"))
+                        .ignoringRequestMatchers("/v1/**", demo ? "/api/v1/demo/**" : "/api/v1/demo/scenarios/**",
+                                "/api/v1/ask/**"))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable())
                 .headers(h -> h
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new SessionCookieFilter(jwt, sessions), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new SessionCookieFilter(jwt, sessions, demo), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/v1/**").permitAll()
                         .requestMatchers("/livez", "/readyz").permitAll()
                         // Only reachable on the internal management port (MANAGEMENT_PORT), never publicly.
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers("/api/v1/demo/**", "/api/v1/ask/**").permitAll()
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/demo", "/api/v1/auth/csrf",
+                                "/api/v1/auth/options").permitAll()
+                        // Without the public demo, the model list and the Playground are for signed-in users.
+                        .requestMatchers(demo ? "/api/v1/demo/**" : "/api/v1/demo/scenarios/**", "/api/v1/ask/**").permitAll()
                         .requestMatchers("/api/v1/docs/**", "/api/v1/openapi/**", "/swagger-ui/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated());
