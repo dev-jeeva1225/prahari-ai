@@ -88,7 +88,7 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `ApiKeyPrincipal` | Record `(keyId, tenantId, keyPrefix, keyName, policy)`. |
 | `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null), `outputRules` (banned answer phrases, never null; `OutputRules.NONE` when off). A 14-argument constructor keeps older callers without an output guard. |
 | `PolicyRepository` | SQL for `policies`, including PostgreSQL array literals (`toPgArray`). |
-| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT all types, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. |
+| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT all types, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. `isBuiltInKeyName` reserves `demo-support-bot` and `docs-bot`; if older duplicates exist, start-up takes the oldest active key. |
 
 ### 2.3 `ratelimit`
 
@@ -199,7 +199,7 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 | `auth/SessionCookieFilter` | Skips `/v1/`. Reads `prahari_session`, verifies the JWT, then loads the user's **current** state (`UserSessions.current`): must exist, tenant active, same tenant, same `token_version`. Role and tenant come from the database, not the token. Sets `ROLE_<role>`. |
 | `auth/JwtService` | HS256 JWT with issuer `prahari`, `sub` = user ID, claims `tid`, `email`, `role`, `tv` (token version), TTL from config (8 h). Tokens without `tv` are rejected. Secret must be ≥ 32 bytes. |
 | `auth/UserSessions` | Caffeine cache (10 s) of `UserState`; `revokeAll` bumps `token_version`. |
-| `auth/AuthController` | `login` (per-IP and per-account limits, constant-time BCrypt check with a dummy hash for unknown emails, `$2` prefix check so the viewer's `!disabled` hash can never match), `demo` (viewer session, no password), `logout` (revokes all sessions except for the shared demo viewer), `me`, `csrf`. |
+| `auth/AuthController` | `login` (per-IP and per-account limits, constant-time BCrypt check with a dummy hash for unknown emails, `$2` prefix check so the viewer's `!disabled` hash can never match), `options` (is the demo on?), `demo` (viewer session, no password; 404 when the demo is off), `logout` (revokes all sessions except for the shared demo viewer), `me`, `csrf`. |
 | `auth/AdminPrincipal` | `(userId, tenantId, email, role)`; `canWrite()` = role ≠ VIEWER. |
 | `KeysController` | List, create, rotate, revoke, set budget, assign policy (section 6). |
 | `PoliciesController` | List, create, update policies (update clears cached principals); refuses `PERSON` with 400 while name detection is `OFF` or `FAILED`; `GET /api/v1/pii/status`; purge cache; list audit events (latest 100). |
@@ -1489,7 +1489,8 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 |---|---|---|
 | `GET /api/v1/auth/csrf` | public | Returns `{headerName, token}` and sets `XSRF-TOKEN` |
 | `POST /api/v1/auth/login` | public (CSRF required) | `{email, password}` → `Me`; sets `prahari_session` |
-| `POST /api/v1/auth/demo` | public (CSRF required) | Demo VIEWER session → `Me` |
+| `POST /api/v1/auth/demo` | public (CSRF required) | Demo VIEWER session → `Me`; 404 when `PRAHARI_DEMO_ENABLED=false` |
+| `GET /api/v1/auth/options` | public | `{demoEnabled}`, so the sign-in page can hide the demo button |
 | `POST /api/v1/auth/logout` | signed in | Revokes all the user's sessions (not the shared demo viewer's); 204 |
 | `GET /api/v1/auth/me` | signed in | `{userId, tenantId, email, role, canWrite}` |
 | `GET /api/v1/keys` | any role | Keys with limits and current usage |
@@ -1530,7 +1531,7 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 
 | Method and path | Limit per IP | Purpose |
 |---|---|---|
-| `GET /api/v1/demo/models` | none | `[{id, real}]` (also used by the SPA as a wake-up ping) |
+| `GET /api/v1/demo/models` | none | `[{id, real}]`. Needs a session when the demo is off |
 | `POST /api/v1/demo/scenarios/cache/run` | 6/min | Five-step cache trace |
 | `POST /api/v1/demo/scenarios/pii/run` | 6/min | Optional `{message}` (≤ 2,000 chars) |
 | `POST /api/v1/demo/scenarios/outage/run` | 6/min | Six requests with the primary failing |
@@ -1596,7 +1597,7 @@ Almost all in `backend/src/main/resources/application.yml` (the log-retention de
 | `prahari.providers.gemini/groq.enabled/api-key` (`GEMINI_ENABLED`, `GEMINI_API_KEY`, `GROQ_...`) | off | Real providers |
 | route models (`GEMINI_MODEL`, `GROQ_MODEL`) | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names |
 | `prahari.routes` | see below | Alias chains |
-| `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` (`PRAHARI_DEMO_ENABLED`, `PRAHARI_DEMO_REAL_CALLS_PER_DAY`) | true / 50 / 7 | Demo |
+| `prahari.demo.enabled` / `real-calls-per-day` / `retention-days` (`PRAHARI_DEMO_ENABLED`, `PRAHARI_DEMO_REAL_CALLS_PER_DAY`) | true / 50 / 7 | Demo. `false` closes the demo sign-in and scenarios, and leaves the Playground to signed-in users |
 | `prahari.ask.enabled` / `model` / `answers-per-day` (`PRAHARI_ASK_ENABLED`, `PRAHARI_ASK_MODEL`, `PRAHARI_ASK_ANSWERS_PER_DAY`) | true / `prahari/smart` / 200 | Ask Prahari; without a real provider behind the alias it only searches |
 | `prahari.request-log-retention-days` (`PRAHARI_REQUEST_LOG_RETENTION_DAYS`) | 30 | Log retention |
 | `prahari.audit-retention-days` (`PRAHARI_AUDIT_RETENTION_DAYS`) | 180 | Audit-event retention |
@@ -1652,7 +1653,7 @@ Every page except the landing page is `React.lazy`-loaded and wrapped in `Suspen
 skeleton. `AppLayout` calls `useMe()`; while pending it shows skeletons. Only a 401 (no user)
 redirects to `/login`. A 5xx or network error is retried with backoff for about 3 minutes, so a
 sleeping backend never signs a user out; if it still fails, the page shows an error with a retry
-button. `AppLayout` also renders `WakeUpBanner`, which pings `/api/v1/demo/models`, shows "The
+button. `AppLayout` also renders `WakeUpBanner`, which pings `/api/v1/auth/options`, shows "The
 free-tier backend is waking up" after 2.5 s, retries for up to 180 s, and reloads every query
 once the backend answers after a slow start. A VIEWER sees a "Sign in as admin" button: it
 logs out and navigates to `/login?next=<current path>`.
@@ -1742,7 +1743,7 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 | `PoliciesPage` | `/api/v1/policies`, `/api/v1/audit-events`, `/api/v1/demo/models` | Create/edit policies, purge cache, audit list |
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
-| `LoginPage` | `useLogin`, `useDemoLogin` | Email/password or "Continue as demo viewer (read-only)" |
+| `LoginPage` | `useLogin`, `useDemoLogin`, `useDemoEnabled` | Email/password or "Continue as demo viewer (read-only)", hidden when the demo is off |
 | `AskAiProvider` (in `PublicLayout`) | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/ask/AskAi`: header button (`AskAiButton`), the `MobileDock` button below `lg` and Cmd/Ctrl+K open a right-side panel (full screen on phones, page scroll locked there). `AskChat`, its content, is a lazy chunk mounted only while open, so closing ends the conversation; Escape or the close button returns focus. The chat: suggested questions, a thread of turns each answered on its own, client-timed "searching / writing" steps, the answer rendered as text (never HTML) with numbered citation buttons that scroll to their source, cited sources first and the rest behind "more related sections", a copy button and the gateway trace pill. When `/status` says written answers are off it calls `/search` instead and says so. Without a written answer (no model, quota, unavailable, uncited) it quotes the top source's excerpt as the best match; not for off-topic or not-in-docs replies, where the closest passage would mislead |
 
 ### Key takeaways

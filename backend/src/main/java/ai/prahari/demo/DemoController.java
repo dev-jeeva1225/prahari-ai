@@ -19,15 +19,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ai.prahari.common.ClientIpResolver;
 import ai.prahari.common.GatewayException;
+import ai.prahari.common.PrahariProperties;
 import ai.prahari.ratelimit.RateLimiter;
 
 /**
  * Public endpoints behind the live demo page. Every call is limited per IP and globally, runs against the
  * demo tenant, and uses simulated providers unless a real model is explicitly chosen.
+ *
+ * <p>With {@code prahari.demo.enabled=false} the scenarios answer 404. The model list and the
+ * Playground stay, because the dashboard needs them, but only for signed-in users (SecurityConfig).
  */
 @RestController
 @RequestMapping("/api/v1/demo")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "prahari.demo.enabled", havingValue = "true", matchIfMissing = true)
 public class DemoController {
 
     public record PiiInput(@Size(max = 2000) String message) {
@@ -43,11 +46,14 @@ public class DemoController {
     private final DemoScenarios scenarios;
     private final RateLimiter rateLimiter;
     private final ClientIpResolver clientIp;
+    private final PrahariProperties props;
 
-    public DemoController(DemoScenarios scenarios, RateLimiter rateLimiter, ClientIpResolver clientIp) {
+    public DemoController(DemoScenarios scenarios, RateLimiter rateLimiter, ClientIpResolver clientIp,
+                          PrahariProperties props) {
         this.scenarios = scenarios;
         this.rateLimiter = rateLimiter;
         this.clientIp = clientIp;
+        this.props = props;
     }
 
     @GetMapping("/models")
@@ -57,19 +63,19 @@ public class DemoController {
 
     @PostMapping("/scenarios/cache/run")
     public DemoScenarios.Trace cache(HttpServletRequest request) {
-        limit(request, 6);
+        scenarioLimit(request);
         return scenarios.runCache();
     }
 
     @PostMapping("/scenarios/pii/run")
     public DemoScenarios.Trace pii(HttpServletRequest request, @Valid @RequestBody(required = false) PiiInput body) {
-        limit(request, 6);
+        scenarioLimit(request);
         return scenarios.runPii(body != null ? body.message() : null);
     }
 
     @PostMapping("/scenarios/outage/run")
     public DemoScenarios.Trace outage(HttpServletRequest request) {
-        limit(request, 6);
+        scenarioLimit(request);
         return scenarios.runOutage();
     }
 
@@ -86,6 +92,14 @@ public class DemoController {
             builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, e.retryAfter().toSeconds())));
         }
         return builder.body(Map.of("title", e.getMessage(), "code", e.code()));
+    }
+
+    private void scenarioLimit(HttpServletRequest request) {
+        if (!props.demo().enabled()) {
+            throw new GatewayException(404, "invalid_request_error", "demo_disabled",
+                    "The live demo is turned off on this server.");
+        }
+        limit(request, 6);
     }
 
     private void limit(HttpServletRequest request, int perMinute) {

@@ -170,7 +170,7 @@ An app needs a key to call Prahari. Give each app its own key. Then you can stop
 
 Two keys are there from the start. `demo-support-bot` runs the Playground and the live demo. `docs-bot` runs Juno, the help assistant. Do not use either for your own app. The spend of `demo-support-bot` goes back to zero every hour, so its budget does not protect you.
 
-> **Important** Never name your own key `demo-support-bot` or `docs-bot`. With two active keys of the same built-in name, Prahari does not start again after a restart. If you made one, revoke it before you restart.
+You cannot give these two names to your own key, and you cannot revoke these two keys. You can rotate them.
 
 ### Keep a key safe
 
@@ -628,7 +628,7 @@ If every provider fails, the app gets `503 all_providers_failed`, or `502` if th
 
 > **Important** Rotate has no confirmation and no overlap. The old key stops as soon as you click. For a change without a break, create a second key, move your app to it, then revoke the old one.
 
-> **Important** Do not rotate or revoke `demo-support-bot`. The Playground and the live demo use it. If you did, restart the backend. It uses the rotated key, or makes a new one if you revoked it. Revoking `docs-bot` stops Juno's written answers until a restart.
+The built-in keys `demo-support-bot` and `docs-bot` can be rotated at any time. The Playground, the live demo and Juno use the new key at once. They cannot be revoked, because these features stop without them.
 
 **To revoke:** click **Revoke**, then **Revoke key**. Apps that use it get `401`.
 
@@ -739,6 +739,9 @@ The dashboard can also show `499 client_disconnected`. Your app closed the conne
 | You see | Why | What to do |
 |---|---|---|
 | **The free-tier backend is waking up** | The public site slept | Wait up to three minutes |
+| **The live demo is turned off on this server** | The server runs with `PRAHARI_DEMO_ENABLED=false` | Sign in and use the Playground |
+| **Prahari uses this name for its own key** | `demo-support-bot` and `docs-bot` are reserved | Choose another name |
+| **Prahari needs this key for its own features** | You tried to revoke a built-in key | Rotate it instead |
 | No **Create key** or **Edit** button | You are a viewer | Sign in as an admin |
 | **Content storage disabled by policy** | The policy does not keep text, or there was no text to keep | Turn on storing in the policy |
 | **Too many demo runs right now** | More than about 6 scenarios in a minute, or many visitors at once | Wait a few seconds |
@@ -808,7 +811,8 @@ The [deployment guide](https://github.com/dev-jeeva1225/prahari-ai/blob/main/doc
 
 - Set `PRAHARI_SECURITY_JWT_SECRET` and `PRAHARI_SECURITY_KEY_PEPPER` to two different random values. Make each one with `openssl rand -base64 48`. Do not change the pepper later: every API key would stop working.
 - Set `PRAHARI_SECURE_COOKIES=true`. The dashboard then needs HTTPS. Prahari does not start if the two values above are missing, short, equal or the samples.
-- Know that **Continue as demo viewer** works on your installation too, and you cannot turn it off yet. Anyone who can reach the dashboard, or the `/api` addresses of the backend, can see your requests, any stored masked text, your keys without the secrets, and your policies with their deny-list words. The live demo, the Playground and Juno need no account either. The Playground and Juno can use your provider key. If this is private, let the internet reach only `/v1`, and keep the dashboard and `/api` inside your network or behind a VPN.
+- Decide about the public demo. It is on at the start. Anyone who can reach the dashboard, or the `/api` addresses of the backend, can then sign in as the demo viewer and see your requests, any stored masked text, your keys without the secrets, and your policies with their deny-list words. The live demo, the Playground and Juno need no account either. The Playground and Juno can use your provider key.
+- To close it, set `PRAHARI_DEMO_ENABLED=false` and restart. The demo viewer cannot sign in any more, open demo sessions end, and the live demo stops. The Playground then works only for people who are signed in. Set `PRAHARI_ASK_ENABLED=false` to turn Juno off too. For the most protection, let the internet reach only `/v1`.
 - Give every key a budget.
 
 To change the admin password, change it in the settings and restart. Everyone signed in with the old one is signed out. A password shorter than 12 characters is ignored and the old one stays. Do not change the email to replace an admin: that adds a second admin, and the old one can still sign in.
@@ -831,7 +835,7 @@ Your app cannot reach the AI through it. On free hosting, Prahari also sleeps wh
 Messages in any language go through. Number-based types such as Aadhaar are found in any text, also with Devanagari digits. The semantic cache and name finding work best in English.
 
 **Can I add more people to the dashboard?**
-Not from the dashboard yet. The admin account comes from the settings, and the demo viewer is shared.
+Not from the dashboard yet. The admin account comes from the settings, and the demo viewer is shared. You can [turn the demo viewer off](#put-it-on-the-internet).
 
 **Does Prahari stop prompt attacks?**
 No. It does not detect messages that try to trick the AI. It controls personal data, cost, limits and banned phrases.

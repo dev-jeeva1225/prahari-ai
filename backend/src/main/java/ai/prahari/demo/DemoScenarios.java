@@ -197,7 +197,8 @@ public class DemoScenarios {
 
     private ApiKeyPrincipal demoPrincipal() {
         var demo = bootstrap.demo();
-        return apiKeys.principalFor(demo.tenantId(), demo.keyId())
+        return bootstrap.builtInKeyId(TenantBootstrap.DEMO_KEY_NAME)
+                .flatMap(id -> apiKeys.principalFor(demo.tenantId(), id))
                 .orElseThrow(() -> new IllegalStateException("Demo key is missing or revoked"));
     }
 

@@ -74,7 +74,9 @@ public class MaintenanceJobs {
         if (bootstrap.demo() == null) {
             return;
         }
-        jdbc.sql("UPDATE budget_periods SET spent_inr = 0, updated_at = now() WHERE api_key_id = ?")
-                .param(bootstrap.demo().keyId()).update();
+        // Looked up each time, because an admin may have rotated the key since start-up.
+        bootstrap.builtInKeyId(TenantBootstrap.DEMO_KEY_NAME).ifPresent(keyId ->
+                jdbc.sql("UPDATE budget_periods SET spent_inr = 0, updated_at = now() WHERE api_key_id = ?")
+                        .param(keyId).update());
     }
 }

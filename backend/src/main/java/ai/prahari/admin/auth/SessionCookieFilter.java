@@ -15,6 +15,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import ai.prahari.tenancy.TenantBootstrap;
+
 /**
  * Reads the session cookie and, if the token is valid and not revoked, sets the authenticated
  * dashboard user. Role and tenant come from the database, not the token, so demotions and tenant
@@ -26,10 +28,12 @@ public class SessionCookieFilter extends OncePerRequestFilter {
 
     private final JwtService jwt;
     private final UserSessions sessions;
+    private final boolean demoEnabled;
 
-    public SessionCookieFilter(JwtService jwt, UserSessions sessions) {
+    public SessionCookieFilter(JwtService jwt, UserSessions sessions, boolean demoEnabled) {
         this.jwt = jwt;
         this.sessions = sessions;
+        this.demoEnabled = demoEnabled;
     }
 
     @Override
@@ -58,6 +62,8 @@ public class SessionCookieFilter extends OncePerRequestFilter {
     private Optional<AdminPrincipal> currentPrincipal(JwtService.Session session) {
         AdminPrincipal claimed = session.principal();
         return sessions.current(claimed.userId())
+                // A demo session issued before the demo was turned off must stop working too.
+                .filter(u -> demoEnabled || !TenantBootstrap.DEMO_VIEWER_EMAIL.equals(u.email()))
                 .filter(u -> u.tenantActive()
                         && u.tokenVersion() == session.tokenVersion()
                         && u.tenantId().equals(claimed.tenantId()))

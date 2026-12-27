@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { api, ApiError } from '@/lib/api'
-import { MeSchema } from '@/lib/schemas'
+import { AuthOptionsSchema, MeSchema } from '@/lib/schemas'
 
 export function useMe() {
   return useQuery({
@@ -28,6 +28,16 @@ export function useLogin() {
     mutationFn: (input: { email: string; password: string }) => api.post('/api/v1/auth/login', MeSchema, input),
     onSuccess: (me) => qc.setQueryData(['me'], me),
   })
+}
+
+/** False only when the server says so, so the button does not disappear while the backend wakes up. */
+export function useDemoEnabled() {
+  const options = useQuery({
+    queryKey: ['auth-options'],
+    queryFn: () => api.get('/api/v1/auth/options', AuthOptionsSchema),
+    staleTime: Infinity,
+  })
+  return options.data?.demoEnabled ?? true
 }
 
 export function useDemoLogin() {

@@ -114,9 +114,23 @@ public class AuthController {
         return withSession(principal, u.tokenVersion());
     }
 
+    /** What the sign-in page may offer. Public. */
+    public record Options(boolean demoEnabled) {
+    }
+
+    @GetMapping("/options")
+    public Options options() {
+        return new Options(props.demo().enabled());
+    }
+
     /** One-click read-only access to the demo tenant for visitors. */
     @PostMapping("/demo")
     public ResponseEntity<?> demo() {
+        if (!props.demo().enabled()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(problemBody(HttpStatus.NOT_FOUND, "Demo sign-in is off",
+                            "The demo viewer is turned off on this server."));
+        }
         var demo = bootstrap.demo();
         AdminPrincipal principal = new AdminPrincipal(demo.viewerUserId(), demo.tenantId(),
                 TenantBootstrap.DEMO_VIEWER_EMAIL, AdminPrincipal.Role.VIEWER);

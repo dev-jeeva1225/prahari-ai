@@ -24,6 +24,10 @@ Vercel rewrites `/api/*` and `/v1/*` to the backend, so the browser sees one ori
 - Mostly stateless sessions: the JWT is verified without a session store, but each request also checks a per-user token version (since PR #15), so logout and password changes revoke every copy of the cookie.
 - Long SSE streams through Vercel's rewrite must be verified on deploy; if they are buffered or cut, the browser can open SSE directly to the backend with a strict CORS allowlist.
 
+### Update (2026-12-27): the demo switch covers the demo viewer
+
+`PRAHARI_DEMO_ENABLED=false` used to turn off the demo endpoints but not the demo sign-in, so anyone who could reach a private installation could read its dashboard. It now also closes the sign-in and rejects demo sessions issued earlier. The model list and the Playground stay for signed-in users.
+
 ## Alternatives considered
 
 - **Bearer token in localStorage:** simple, but readable by XSS.
