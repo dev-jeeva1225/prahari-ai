@@ -60,6 +60,10 @@ The first version sat at the top of the docs page, where few visitors look: most
 
 The floating launcher covered page content and, on wide screens, repeated the header button. It is removed. From the `lg` width up the header button opens Juno; below it, **Ask Juno** sits in the bottom navigation dock, with "Ask Juno about Prahari" as its accessible name. The card on the docs page is removed too: the header button is always in view there.
 
+### Update (2026-12-27): the user guide joins the corpus
+
+The user guide (`frontend/src/content/user-guide.md`, shown at `/guide`) is now a source, so Juno can answer how-to questions. Its citations open the guide on the site; other sources still open on GitHub. The held-out Hit@5 stayed at 86.7% and the MRR@10 went from 0.658 to 0.644. On the dev set the Hit@5 went from 90.9% to 88.6% (one question) and the MRR@10 from 0.633 to 0.703. Nothing in the search was tuned for it.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

@@ -562,3 +562,32 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing: only the page itself, on white. The user guide PDF is made this way. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 15mm 18mm;
+    @bottom-center {
+      content: counter(page);
+      font: 9pt sans-serif;
+      color: #78716c;
+    }
+  }
+  body > #root * {
+    print-color-adjust: exact;
+  }
+  header,
+  footer,
+  [role='status'],
+  [role='alert'],
+  nav[aria-label='Quick'],
+  a[href='#main'] {
+    display: none !important;
+  }
+  html,
+  body,
+  .bg-paper {
+    background: #fff !important;
+  }
+}

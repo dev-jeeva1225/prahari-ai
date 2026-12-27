@@ -16,6 +16,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 const links = [
   { to: '/demo', label: 'Live demo' },
+  { to: '/guide', label: 'Guide' },
   { to: '/docs', label: 'Docs' },
 ]
 

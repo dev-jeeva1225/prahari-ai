@@ -12,6 +12,7 @@ An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-
 |---|---|
 | Landing page, live demo and docs | https://prahari-ai-sigma.vercel.app |
 | 6-minute video tour, with chapters | https://prahari-ai-sigma.vercel.app/#tour |
+| User guide: every screen, setting and error, step by step | https://prahari-ai-sigma.vercel.app/guide ([PDF](https://prahari-ai-sigma.vercel.app/prahari-ai-user-guide.pdf)) |
 | Live demo (three scripted scenarios) | https://prahari-ai-sigma.vercel.app/demo |
 | Dashboard (read-only demo viewer, one click) | https://prahari-ai-sigma.vercel.app/login |
 | PaySetu, an example support chatbot that calls the LLM through Prahari | https://paysetu-support.vercel.app |
@@ -189,11 +190,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
 | Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
-| Ask Prahari search: a section holding the answer in the top 5 | 86.7% (26 of 30) on a held-out set written before the search code, MRR@10 0.658; 90.9% on the dev set | `evals/` docs questions |
+| Ask Prahari search: a section holding the answer in the top 5 | 86.7% (26 of 30) on a held-out set written before the search code, MRR@10 0.644; 88.6% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 653 backend (300 are randomised repeats of the streaming output-guard tests) + 70 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.8% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 653 backend (300 are randomised repeats of the streaming output-guard tests) + 75 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.8% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -266,7 +267,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `GEMINI_ENABLED` / `GEMINI_API_KEY` | `false` / empty | Gemini via its OpenAI-compatible endpoint (free tier works; on a 429 the next provider in the chain answers) |
 | `GROQ_ENABLED` / `GROQ_API_KEY` | `false` / empty | Groq |
 | `GEMINI_MODEL` / `GROQ_MODEL` | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names for the real providers |
-| `PRAHARI_DEMO_ENABLED` | `true` | Public demo scenarios, playground and the read-only demo viewer |
+| `PRAHARI_DEMO_ENABLED` | `true` | Public demo scenarios and the Playground. Does not turn off the read-only demo viewer sign-in |
 | `PRAHARI_DEMO_REAL_CALLS_PER_DAY` | `50` | Real-provider calls from the public playground: a global token bucket of this size that refills over 24 hours (rolling, not reset at midnight) |
 | `PRAHARI_REQUEST_LOG_RETENTION_DAYS` | `30` | Request logs of every tenant older than this are deleted; demo traffic is kept for fewer days |
 | `PRAHARI_AUDIT_RETENTION_DAYS` | `180` | Admin audit events older than this are deleted |
@@ -334,6 +335,7 @@ Not in v1, by design: prompt-injection classifier, MCP server, SSO, Kubernetes d
 
 ## Documentation
 
+- [User guide](https://prahari-ai-sigma.vercel.app/guide): use the product, step by step
 - [Learnings: start here if you are new](learnings/README.md) (functional overview, prerequisites, HLD, LLD)
 - [Run and test locally, end to end](docs/LOCAL_TESTING.md)
 - [Deploy for free (Neon, Render, Vercel)](docs/DEPLOYMENT.md)

@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/primitives'
 import {
   DemoPage,
   DocsPage,
+  GuidePage,
   LoginPage,
   OverviewPage,
   RequestsPage,
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
       { path: '/', element: <LandingPage /> },
       { path: '/demo', element: page(<DemoPage />) },
       { path: '/docs', element: page(<DocsPage />) },
+      { path: '/guide', element: page(<GuidePage />) },
       { path: '/login', element: page(<LoginPage />) },
     ],
   },

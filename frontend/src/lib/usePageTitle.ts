@@ -7,6 +7,7 @@ const HOME = 'Prahari AI · LLM gateway with Indian PII masking and safe caching
 const titles: [RegExp, string][] = [
   [/^\/demo/, 'Live demo'],
   [/^\/docs/, 'Docs'],
+  [/^\/guide/, 'User guide'],
   [/^\/login/, 'Sign in'],
   [/^\/app\/requests\/./, 'Request details'],
   [/^\/app\/requests/, 'Requests'],

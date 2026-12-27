@@ -28,6 +28,7 @@ OUT = ROOT / "backend/src/main/resources/ask/docs-chunks.jsonl"
 # (CLAUDE.md) are left out: they repeat other pages or describe work rather than the product.
 SOURCES = [
     "README.md",
+    "frontend/src/content/user-guide.md",
     "docs/ARCHITECTURE.md",
     "docs/DEPLOYMENT.md",
     "docs/LOCAL_TESTING.md",

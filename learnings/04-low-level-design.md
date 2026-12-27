@@ -1638,6 +1638,7 @@ Stack: React 19, React Router, TanStack Query, Zod, Tailwind 4, Recharts, Vite, 
 | `/` | `PublicLayout` | `LandingPage` | Loaded eagerly. Entrances replay on every pass (`components/motion/`). `GateJourney` moves one request through the eight gates as the page scrolls past, and each gate can be clicked. With reduced motion, content shows at once |
 | `/demo` | `PublicLayout` | `DemoPage` | Runs the three scenarios |
 | `/docs` | `PublicLayout` | `DocsPage` | |
+| `/guide` | `PublicLayout` | `GuidePage` | User guide, rendered from `src/content/user-guide.md`; `?pdf` is the version printed to PDF |
 | `/login` | `PublicLayout` | `LoginPage` | Supports `?demo=1` (auto demo sign-in) and `?next=/app/...` (validated against `^/app(/[\w-]*)*$`) |
 | `/app` | `AppLayout` | `OverviewPage` | |
 | `/app/requests` | `AppLayout` | `RequestsPage` | |
