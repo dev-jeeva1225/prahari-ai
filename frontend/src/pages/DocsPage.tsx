@@ -1,9 +1,11 @@
 import { Hash } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { CodeBlock } from '@/components/landing/CodeBlock'
 import { Reveal } from '@/components/motion/Reveal'
 import { stagger } from '@/components/motion/motion'
 import { Card } from '@/components/ui/primitives'
+import { useActiveSection } from '@/hooks/useActiveSection'
 import { cn } from '@/lib/cn'
 
 type Lang = 'curl' | 'python' | 'node' | 'java'
@@ -110,27 +112,6 @@ const toc = [
 
 const langLabel: Record<Lang, string> = { python: 'Python', node: 'Node.js', java: 'Java', curl: 'curl' }
 
-/** Highlights the section nearest the top of the viewport. */
-function useActiveSection(ids: string[]): string {
-  const [active, setActive] = useState(ids[0] ?? '')
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (visible[0]) setActive(visible[0].target.id)
-      },
-      { rootMargin: '-80px 0px -60% 0px' },
-    )
-    ids.forEach((id) => {
-      const el = document.getElementById(id)
-      if (el) observer.observe(el)
-    })
-    return () => observer.disconnect()
-  }, [ids])
-  return active
-}
-
 const tocIds = toc.map((t) => t.id)
 
 export function DocsPage() {
@@ -173,6 +154,11 @@ export function DocsPage() {
         <p className="mt-3 leading-relaxed text-zinc-600 dark:text-zinc-400">
           Prahari implements the OpenAI chat completions API. Keep your SDK and change two settings: the base URL and the API
           key. Create keys in the dashboard under API keys.
+          New here? The{' '}
+          <Link to="/guide" className="font-medium text-brand-700 underline underline-offset-2 dark:text-brand-300">
+            user guide
+          </Link>{' '}
+          explains every screen step by step.
         </p>
 
         <Reveal as="ol" className="mt-6 grid gap-3 sm:grid-cols-3">

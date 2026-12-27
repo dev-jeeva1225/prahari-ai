@@ -28,7 +28,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 | Path | What |
 |---|---|
 | `backend/` | Java 21, Spring Boot 4.2 (MVC + virtual threads, Security, JdbcClient), Postgres 16 + pgvector, Flyway |
-| `frontend/` | Dashboard + public pages (landing, live demo, docs, login). React 19, Vite 8, TS 7 strict, Tailwind v4, TanStack Query, Zod, Recharts |
+| `frontend/` | Dashboard + public pages (landing, live demo, user guide, docs, login). React 19, Vite 8, TS 7 strict, Tailwind v4, TanStack Query, Zod, Recharts |
 | `examples/paysetu-support/` | Example customer chatbot (fictional company) calling Prahari via the OpenAI SDK; Vercel Function in `api/`, shared logic in `server/` |
 | `learnings/` | Newcomer guide: `01-functional-overview`, `02-prerequisites` (concepts + every technology), `03-high-level-design`, `04-low-level-design` |
 | `docs/` | `ARCHITECTURE.md` (reference), `adr/` (decisions with dated update notes), `QUESTIONNAIRE.md` (common questions and answers), `LOCAL_TESTING.md` (step-by-step local runbook), `PLAN.md` (original plan + status note) |
@@ -58,7 +58,7 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 657 backend runs (300 are randomised repeats of the streaming output-guard tests; +4 eval suites, skipped unless `PRAHARI_EVALS=true`), 70 frontend, 38 chatbot. Coverage 92.4% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.8% overall; it moves ~0.1–0.2 between runs.
+Current test baseline: 657 backend runs (300 are randomised repeats of the streaming output-guard tests; +4 eval suites, skipped unless `PRAHARI_EVALS=true`), 75 frontend, 38 chatbot. Coverage 92.4% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 89.8% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 
@@ -73,6 +73,7 @@ Current test baseline: 657 backend runs (300 are randomised repeats of the strea
 ## Gotchas
 
 - Docs edits: run `python3 scripts/build-docs-bundle.py` and commit `backend/src/main/resources/ask/docs-chunks.jsonl`; CI fails on a stale bundle.
+- User guide: one source, `frontend/src/content/user-guide.md`, shown at `/guide`, printed to `frontend/public/prahari-ai-user-guide.pdf` and searched by Ask Prahari. After an edit run `scripts/build-user-guide-pdf.sh` and `scripts/build-docs-bundle.py`, and commit both outputs. Update the guide when a screen, setting, limit or error changes.
 - CI's Maven wrapper download sometimes fails transiently: `gh run rerun <id> --failed`.
 - A second Vite dev server for the same project needs `--bypass-lock`.
 - Request detail accepts both the row UUID and the public `req_…` id.

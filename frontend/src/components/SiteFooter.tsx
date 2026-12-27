@@ -22,6 +22,7 @@ export function SiteFooter() {
             <li><External href={PAYSETU_URL}>Example chatbot</External></li>
           </Column>
           <Column title="Learn">
+            <li><Link to="/guide" viewTransition className={item}>User guide</Link></li>
             <li><Link to="/docs" viewTransition className={item}>Quickstart</Link></li>
             <li><Link to="/#tour" viewTransition className={item}>6-minute tour</Link></li>
             <li><External href={repoDocUrl('docs/ARCHITECTURE.md')}>Architecture</External></li>
