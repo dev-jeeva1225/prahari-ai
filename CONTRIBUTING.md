@@ -13,6 +13,7 @@ Follow the Quickstart in [README.md](README.md). You need Java 21, Node 22 or ne
 3. Example chatbot: `cd examples/paysetu-support && npx vitest run && npm run build`.
 4. Add or update tests for behaviour you change. Core packages (`gateway`, `gateway.web`, `pii`, `cache`, `budget`, `ratelimit`, `provider`) should keep their coverage.
 5. If you change a design decision, add or update an ADR in [docs/adr](docs/adr). If behaviour changes, update [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [learnings/](learnings/README.md) in the same pull request.
+6. After editing any documentation, run `python3 scripts/build-docs-bundle.py` and commit the result; CI fails on a stale bundle. After editing the user guide (`frontend/src/content/user-guide.md`), first run `scripts/build-user-guide-pdf.sh` and commit the PDF too.
 
 ## Conventions
 

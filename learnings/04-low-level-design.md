@@ -2,7 +2,7 @@
 
 > This file goes class by class and algorithm by algorithm. It assumes the HLD
 > ([03-high-level-design.md](03-high-level-design.md)). Every class, method, constant and SQL
-> statement named here exists as of PR #39 (the deployed version). Line numbers are avoided on purpose;
+> statement named here exists as of PR #72 (the deployed version). Line numbers are avoided on purpose;
 > search for the class and method name instead.
 >
 > Path shorthand: `…/prahari/` = `backend/src/main/java/ai/prahari/`.
@@ -67,13 +67,13 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 
 | Class | Responsibility |
 |---|---|
-| `web/ChatCompletionsController` | `POST /v1/chat/completions` and `GET /v1/models`. Creates the request ID (`Ids.newRequestId()`), puts it in the MDC and the `x-prahari-request-id` header, authenticates the `Bearer` key **before** reading the body (`ctx.time("auth", ...)`), reads at most `maxRequestBytes + 1` bytes (`readBody`, 413 `request_too_large`), parses JSON (400 if not an object), reads `x-prahari-cache-control` and `x-prahari-pii-mode` into `ClientOptions`, calls `GatewayService.handle` with a `ServletStreamSink`, and writes the JSON result with the gateway headers. |
+| `web/ChatCompletionsController` | `POST /v1/chat/completions` and `GET /v1/models`. Creates the request ID (`Ids.newRequestId()`), puts it in the MDC and the `x-prahari-request-id` header, authenticates the `Bearer` key **before** reading the body (`ctx.time("auth", ...)`), reads at most `maxRequestBytes + 1` bytes (`readBody`, 413 `request_too_large`), parses JSON (400 if not an object), reads `x-prahari-cache-control`, `x-prahari-pii-mode` and `x-prahari-show-redacted` into `ClientOptions`, calls `GatewayService.handle` with a `ServletStreamSink`, and writes the JSON result with the gateway headers. |
 | `web/GatewayExceptionHandler` | `@RestControllerAdvice` for `ChatCompletionsController` only. Turns `GatewayException` into `{"error":{message,type,param,code}}`, adds `Retry-After` when set. `param` is filled only for `InvalidParameterException`. |
 | `web/ServletStreamSink` | `StreamSink` over the servlet response. `begin` sets 200, `text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no` (tells nginx not to buffer), the gateway headers, and flushes. `chunk` writes `data: <json>\n\n` and flushes. `error` writes an error envelope as a data line. `done` writes `data: [DONE]`. Any `IOException` becomes `ClientDisconnectedException`. |
 | `GatewayService` | The pipeline (section 4 and section 11). |
 | `GatewayContext` | Mutable state for one request: request ID, start time, `stageMillis`, `attempts`, `Overrides`, principal, PII mode, alias, stream flags, request JSON, `RedactionSession`, cache keys and lookup, budget reservation, provider, upstream model, usage, cost, savings, redacted prompt/response, error code, HTTP status, `committed`. `time(stage, work)` adds elapsed milliseconds to `stageMillis`. `cacheOutcome()` returns the lookup outcome in lowercase, or `bypass`. |
 | `GatewayContext.Overrides` | Trusted, server-side-only options: a `FaultPlan`, a private `CircuitBreakerRegistry`, and `bypassRateLimit`. Used by the demo. `Overrides.NONE` for real traffic. |
-| `ClientOptions` | Record `(noStore, piiMode)` from the two request headers. |
+| `ClientOptions` | Record `(noStore, piiMode, showRedacted)` from the three `x-prahari-*` request headers. |
 | `GatewayResult` | Record `(body, headers)` for non-streaming answers. |
 | `StreamSink` | Interface: `begin`, `chunk`, `error`, `done`. |
 | `InvalidParameterException` | A 400 that names the bad parameter (used for `n`). |
@@ -88,7 +88,7 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `ApiKeyPrincipal` | Record `(keyId, tenantId, keyPrefix, keyName, policy)`. |
 | `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null), `outputRules` (banned answer phrases, never null; `OutputRules.NONE` when off). A 14-argument constructor keeps older callers without an output guard. |
 | `PolicyRepository` | SQL for `policies`, including PostgreSQL array literals (`toPgArray`). |
-| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT all types, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. `isBuiltInKeyName` reserves `demo-support-bot` and `docs-bot`; if older duplicates exist, start-up takes the oldest active key. |
+| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT every rule-based type, so not `PERSON`, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, the `docs-bot` key with ₹20/day and ₹200/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. `isBuiltInKeyName` reserves `demo-support-bot` and `docs-bot`; if older duplicates exist, start-up takes the oldest active key. `builtInKeyId(name)` returns the key Prahari uses now: the start-up key, or its replacement after a rotation. |
 
 ### 2.3 `ratelimit`
 
@@ -106,6 +106,10 @@ or the wait time. Bucket keys used in the code:
 | `demo-ip:<ip>` | `DemoController.limit` | 6/min for scenarios, 20/min for playground |
 | `demo-global` | same (checked when the per-IP bucket allows) | 120/min |
 | `demo-real-calls` | `DemoScenarios.playground` for real-model aliases | `realCallsPerDay`, refilling over 24 h |
+| `ask-search-ip:<ip>` | `AskController.search` | 30/min |
+| `ask-answer-ip:<ip>` | `AskController.answer` | 6/min |
+| `ask-global` | both (checked when the per-IP bucket allows) | 300/min |
+| `ask-answers` | `AskService.answer` | `answersPerDay`, refilling over 24 h |
 
 ### 2.4 `pii`
 
@@ -133,9 +137,9 @@ or the wait time. Bucket keys used in the code:
 |---|---|
 | `OutputRules` | Record `(bannedTerms, action, replacement)`; `Action { MASK, REPLACE }`; `MASK = "[REMOVED]"` (not a placeholder, so restore ignores it); `replacementText()` falls back to a short default. |
 | `OutputGuard` | `of(terms)` compiles one pattern per phrase list (Caffeine, 256 lists): phrases folded, lowercased, quoted, words joined by `\s{1,4}`, whole-word look-arounds, longest first. `maxMatchLength()` bounds a match. `apply(rules, text)` → `Result(text, hits, replaced)` for a complete answer; `streaming(rules)` → a `StreamingOutputGuard`, or null when there are no phrases. |
-| `StreamingOutputGuard` | `push(chunk)` / `flush()` like `StreamingRestorer`. Holds back `maxMatchLength()` characters (never splitting a surrogate pair) and keeps the last emitted character as look-behind context via a transparent-bounds region, so any split gives the same result as `apply`. Under `REPLACE`, emits the text before the first phrase, then nothing; `tripped()` tells the gateway to end the stream. |
+| `StreamingOutputGuard` | `push(chunk)` / `flush()` like `StreamingRestorer`. Holds back `maxMatchLength()` + 1 characters (never splitting a surrogate pair) and keeps the last emitted character as look-behind context via a transparent-bounds region, so any split gives the same result as `apply`. Under `REPLACE`, emits the text before the first phrase, then nothing; `tripped()` tells the gateway to end the stream. |
 
-The gateway runs the guard after `maybeStore` and before restore, on provider answers and on every cache hit (keys with different policies share cache entries). It records `GatewayContext.outputGuardAction` and `outputGuardHits`, which go to the `x-prahari-output-guard` header (not on streams), the request log columns `output_guard_action` and `output_guard_hits` (V8), and `prahari_output_guard_total{action}`.
+The gateway runs the guard after `maybeStore` and before restore, on provider answers and on every cache hit (keys with different policies share cache entries). It records `GatewayContext.outputGuardAction` and `outputGuardHits`, which go to the `x-prahari-output-guard` header (complete answers and cache hits, not live streams), the request log columns `output_guard_action` and `output_guard_hits` (V8), and `prahari_output_guard_total{action}`.
 
 ### 2.5 `cache`
 
@@ -177,7 +181,7 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 | `CallOptions` | `(timeout, faultPlan, streamIdleTimeout, maxStreamDuration)`. |
 | `FaultPlan` | `(failingProviders, status)`; only the simulated provider honours it. |
 | `Attempt` | `(provider, model, outcome, status, reason, latencyMs)`, outcome ∈ `success`, `failed`, `skipped`, `rejected`. |
-| `Usage` | `(promptTokens, completionTokens, estimated)`; `estimateTokens(text) = max(1, (len+3)/4)`. |
+| `Usage` | `(promptTokens, completionTokens, estimated)`; `estimateTokens(text) = max(1, (len+3)/4)`, or 0 for empty text. |
 | `ProviderResponse`, `ProviderStream` | Non-streaming result; pull-based stream (`next()` returns null at the end). |
 
 ### 2.9 `observability`
@@ -195,8 +199,8 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 
 | Class | Responsibility |
 |---|---|
-| `auth/SecurityConfig` | Stateless security chain: SPA CSRF with a cookie repository (`Secure` follows config, `SameSite=Strict`), CSRF ignored for `/v1/**` and `/api/v1/demo/**`, no basic/form login, `Referrer-Policy: no-referrer`, 401 entry point, `SessionCookieFilter` before the username/password filter, public paths (see section 6), everything else authenticated. BCrypt cost 12. |
-| `auth/SessionCookieFilter` | Skips `/v1/`. Reads `prahari_session`, verifies the JWT, then loads the user's **current** state (`UserSessions.current`): must exist, tenant active, same tenant, same `token_version`. Role and tenant come from the database, not the token. Sets `ROLE_<role>`. |
+| `auth/SecurityConfig` | Stateless security chain: SPA CSRF with a cookie repository (`Secure` follows config, `SameSite=Strict`), CSRF ignored for `/v1/**`, `/api/v1/ask/**` and `/api/v1/demo/**` (only `/api/v1/demo/scenarios/**` when the demo is off), no basic/form login, `Referrer-Policy: no-referrer`, 401 entry point, `SessionCookieFilter` before the username/password filter, public paths (see section 6), everything else authenticated. BCrypt cost 12. |
+| `auth/SessionCookieFilter` | Skips `/v1/`. Reads `prahari_session`, verifies the JWT, then loads the user's **current** state (`UserSessions.current`): must exist, tenant active, same tenant, same `token_version`. When the demo is off, it also refuses sessions of the demo viewer. Role and tenant come from the database, not the token. Sets `ROLE_<role>`. |
 | `auth/JwtService` | HS256 JWT with issuer `prahari`, `sub` = user ID, claims `tid`, `email`, `role`, `tv` (token version), TTL from config (8 h). Tokens without `tv` are rejected. Secret must be ≥ 32 bytes. |
 | `auth/UserSessions` | Caffeine cache (10 s) of `UserState`; `revokeAll` bumps `token_version`. |
 | `auth/AuthController` | `login` (per-IP and per-account limits, constant-time BCrypt check with a dummy hash for unknown emails, `$2` prefix check so the viewer's `!disabled` hash can never match), `options` (is the demo on?), `demo` (viewer session, no password; 404 when the demo is off), `logout` (revokes all sessions except for the shared demo viewer), `me`, `csrf`. |
@@ -212,7 +216,7 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 
 | Class | Responsibility |
 |---|---|
-| `DemoController` | `/api/v1/demo/**`, public, enabled by `prahari.demo.enabled` (default true). Per-IP and global limits. Its own error body `{title, code}`. |
+| `DemoController` | `/api/v1/demo/**`. Public while `prahari.demo.enabled` is true (the default). When it is false, the scenarios answer 404 `demo_disabled`, and the model list and Playground need a signed-in user. Per-IP and global limits. Its own error body `{title, code}`. |
 | `DemoScenarios` | Runs real requests through `GatewayService.handle` as the demo key, always with `bypassRateLimit` and `temperature: 0`, and returns a `Trace` of `Step`s (what the provider saw, what it replied, what the user saw, outcome, similarity, attempts, cost). The cache and PII scenarios use a fresh random system prompt per run ("Demo session <uuid>"), so step 1 is a real miss and visitors never share entries. The outage scenario injects a 503 for `simulated-primary` and uses a private breaker registry. The playground shares one cache scope across visitors, so it never shows another visitor's prompt text. |
 
 ### 2.12 `ask`
@@ -225,7 +229,7 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 | `DocsSearch` | Fuses the top 50 of each ranking by reciprocal rank (K = 60), optionally one chunk per section; reports the best cosine similarity and `onTopic` (MiniLM only, threshold 0.25). Falls back to keywords when the embedder throws. `embedAll` builds a fully embedded search for tests and the eval. |
 | `DocsIndex` | `@Component` when `prahari.ask.enabled`. Builds the indexes at construction; on `ApplicationReadyEvent` a virtual thread loads stored vectors, embeds the missing ones (three gentle retries when the embedder queue is full), stores them and deletes unused rows. `status()` = chunks and embedded count. |
 | `DocEmbeddingRepository` | `doc_embeddings` load, insert (`ON CONFLICT DO NOTHING`) and delete, with vectors as `::vector` text literals. |
-| `AskService` | `search` (8 sections) and `answer` (6 sections): off-topic check, `ProviderRegistry.hasRealProvider`, the `ask-answers` daily bucket, then `GatewayService.handle` as the `docs-bot` key with `Overrides.NONE` (normal rate limits apply). If the start-up key was rotated or revoked it uses the newest active `docs-bot` key (`TenantBootstrap.activeDemoKey`), else answers `UNAVAILABLE`. `interpret` validates citations (dropping a citation also drops the spaces before it) and turns a reply that starts with `NOT_IN_DOCS` (any spelling) or has no valid citation into a reason. |
+| `AskService` | `search` (8 sections) and `answer` (6 sections): off-topic check, `ProviderRegistry.hasRealProvider`, the `ask-answers` daily bucket, then `GatewayService.handle` as the `docs-bot` key with `Overrides.NONE` (normal rate limits apply). It finds its key with `TenantBootstrap.builtInKeyId`: the start-up key, or its replacement after a rotation. With no active `docs-bot` key it answers `UNAVAILABLE`. `interpret` validates citations (dropping a citation also drops the spaces before it) and turns a reply that starts with `NOT_IN_DOCS` (any spelling) or has no valid citation into a reason. |
 | `AskController` | `GET /api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask`; public, per-IP and global limits, `{title, code}` errors like the demo. |
 | `Excerpts`, `Markdown` | Plain-text excerpt of about 280 characters starting near the first question word; Markdown to plain text for indexing. |
 
@@ -256,7 +260,7 @@ The gateway runs the guard after `maybeStore` and before restore, on provider an
 ```mermaid
 classDiagram
   class ChatCompletionsController {
-    +chatCompletions(request, authorization, cacheControl, piiMode, response)
+    +chatCompletions(request, authorization, cacheControl, piiMode, showRedacted, response)
     +models(authorization) ObjectNode
     -readBody(request) bytes
     -parse(raw) ObjectNode
@@ -303,6 +307,7 @@ classDiagram
     <<record>>
     noStore boolean
     piiMode PiiMode
+    showRedacted boolean
   }
   ChatCompletionsController --> ApiKeyService : authenticate
   ChatCompletionsController --> GatewayService : handle
@@ -658,6 +663,7 @@ classDiagram
     +logout(principal)
     +me(principal) Me
     +csrf(token) Map
+    +options() Options
   }
   class AdminPrincipal {
     <<record>>
@@ -696,6 +702,7 @@ classDiagram
 |---|---|---|
 | EMAIL | `local@domain.tld`, not preceded by `[\w.+-]` | none |
 | AADHAAR | `[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}`, no digit run before or after | Verhoeff on the 12 digits |
+| AADHAAR (labelled) | the word `Aadhaar` or `UIDAI`, then within 25 characters 12 or 16 digits with optional separators | none: the label is enough |
 | PAN (GSTIN form) | `\d{2}` + 5 letters + 4 digits + letter + `[1-9A-Z]` + `Z` + check char, 15 total | PAN holder type at position 6 **and** GSTIN mod-36 check |
 | PAN | 5 letters + 4 digits + 1 letter, no letters touching | 4th letter ∈ {A, B, C, F, G, H, L, J, P, T} |
 | CARD | 13–19 digits with optional space/hyphen separators | Luhn |
@@ -746,7 +753,7 @@ folded copy are valid in the original, and the **original** text is reported as 
 
 ```text
 candidates = all (rule matches whose validator passes)
-sort candidates by: length descending, then PiiType order (EMAIL < AADHAAR < ... < PHONE), then start
+sort candidates by: length descending, then PiiType order (EMAIL < ACCOUNT < AADHAAR < ... < ADDRESS < CUSTOM), then start
 accepted = TreeMap<start, match>            // non-overlapping by construction
 for c in candidates:
     before = accepted.floorEntry(c.start)   // nearest accepted starting at or before c
@@ -754,6 +761,7 @@ for c in candidates:
     after = accepted.higherEntry(c.start)   // nearest accepted starting after c
     if after exists and after.start < c.end: skip c
     accepted.put(c.start, c)
+if PERSON is enabled: add the model's names, keeping only the parts outside every accepted match
 return accepted.values()                     // ordered by position
 ```
 
@@ -767,7 +775,7 @@ make it quadratic (`PiiDetectorTest.denseInputStaysFast`).
 redact(text):
     if no enabled types: return text
     safe = neutralizePlaceholders(text)
-    matches = PiiDetector.detect(safe, enabled)
+    matches = PiiDetector.detect(safe, enabled, customTerms, names)
     output = safe with each match replaced by placeholderFor(type, value)
 
 placeholderFor(type, value):
@@ -783,7 +791,7 @@ normalize:
     PHONE        → last 10 digits ("+91 98765 43210" == "09876543210" == "9876543210")
     EMAIL, UPI, PAN, IFSC, CUSTOM → folded, lowercase
     ACCOUNT      → digits only
-    ADDRESS      → folded, lowercase, runs of whitespace collapsed
+    ADDRESS, PERSON → folded, lowercase, runs of whitespace collapsed
 ```
 
 One session is used for the whole request: every message's `content` (string or text parts)
@@ -1185,9 +1193,11 @@ callStreaming(ctx, sink):
         chunk = result.firstChunk
         while chunk != null:
             for each choice c in chunk.choices:
-                restore c.delta.content through restorers[c.index]   (record redacted text for usage and cache)
+                text = guards[c.index].push(c.delta.content)         // output guard; skipped when the policy has no phrases
+                restore text through restorers[c.index]              (record the provider's redacted text for usage and cache)
+                if the guard tripped (REPLACE): append the safe answer, finish_reason = "content_filter", send this chunk, stop reading
                 restore c.delta.tool_calls[].function.arguments through toolRestorers[c.index][tool.index]
-                if c.finish_reason: flush restorers into this delta
+                if c.finish_reason: flush the guard, then the restorers, into this delta
             if chunk has choices, or the caller asked for include_usage: sink.chunk(chunk)
             chunk = stream.next()
         emit tail chunks for anything still held
@@ -1214,7 +1224,8 @@ Rules worth remembering:
 - Gateway always asks upstream for usage, but forwards a usage-only chunk only if the caller set
   `stream_options.include_usage`.
 - A cached answer is replayed as a stream of two chunks (all content with `role`, then an empty
-  delta with the cached `finish_reason`), plus a usage chunk if requested.
+  delta with the cached `finish_reason`), plus a usage chunk if requested. When the
+  output guard replaced the answer, the `finish_reason` is `content_filter`.
 - `stream-max` (5 min) is kept below the 15-minute budget sweeper, so a stream always settles
   before its hold could be swept.
 
@@ -1303,7 +1314,7 @@ failed now and then with `ArrayIndexOutOfBoundsException`.
 ## 5. Database schema, table by table
 
 Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied file; add
-`V8__...sql`.
+`V9__...sql`.
 
 | Migration | What it does |
 |---|---|
@@ -1314,6 +1325,7 @@ Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied fi
 | `V5__cache_hardening.sql` | `cache_entries.embedding_model`; nulls zero-norm vectors; deletes duplicate exact keys; replaces `idx_cache_exact` with the **unique** index `uq_cache_exact (tenant_id, exact_hash)` |
 | `V6__pii_coverage.sql` | `policies.pii_custom_terms TEXT[]`; adds `ACCOUNT`, `ADDRESS` and `CUSTOM` to policies that masked all seven older types and to the column default; deletes all cache entries |
 | `V7__ask_prahari.sql` | `doc_embeddings (model, text_hash, embedding vector(384), created_at)`, primary key `(model, text_hash)` |
+| `V8__output_guard.sql` | `policies.output_banned_terms`, `output_action` and `output_replacement`; `request_logs.output_guard_action` and `output_guard_hits` |
 
 ### `tenants`
 
@@ -1342,13 +1354,17 @@ Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied fi
 |---|---|---|---|
 | `id`, `tenant_id` | UUID | | UNIQUE (`tenant_id`, `name`) |
 | `pii_mode` | TEXT | `REDACT` | CHECK in (`REDACT`, `BLOCK`, `ALLOW`) |
-| `pii_types` | TEXT[] | all 7 | |
+| `pii_types` | TEXT[] | the 10 rule-based types | V6; every type except `PERSON` |
 | `cache_enabled`, `semantic_cache_enabled` | BOOLEAN | true, true | |
 | `similarity_threshold` | DOUBLE | 0.90 | CHECK 0.5–1.0 |
 | `cache_ttl_seconds` | INTEGER | 86400 | CHECK > 0; API allows 60–2,592,000 |
 | `allowed_models` | TEXT[] | empty = all | |
 | `rpm_limit`, `tpm_limit` | INTEGER | 60, 100000 | CHECK > 0 (bootstrap uses 120 / 200,000) |
 | `store_content` | BOOLEAN | false | store redacted text in request logs |
+| `pii_custom_terms` | TEXT[] | empty | V6; the deny-list |
+| `output_banned_terms` | TEXT[] | empty | V8; phrases the model may not say |
+| `output_action` | TEXT | `MASK` | V8; CHECK in (`MASK`, `REPLACE`) |
+| `output_replacement` | TEXT | null | V8; the safe answer for `REPLACE`, at most 500 characters |
 
 ### `api_keys`
 
@@ -1428,6 +1444,7 @@ Indexes: `uq_cache_exact` UNIQUE (`tenant_id`, `exact_hash`) (V5), `idx_cache_sc
 | `redaction_counts` | JSONB | `{"AADHAAR": 1}` |
 | `fallback_chain` | JSONB | list of `Attempt` |
 | `stage_timings` | JSONB | `{"auth": 0.02, "provider": 698.8, ...}` |
+| `output_guard_action`, `output_guard_hits` | TEXT, INTEGER | V8; `MASK` or `REPLACE` (null when nothing matched), and the number of phrases found |
 | `latency_ms` | INTEGER | |
 | `streamed` | BOOLEAN | |
 | `prompt_redacted`, `response_redacted` | TEXT | only with `store_content`; masked first, then cut to 8,000 characters plus `[truncated]` (`GatewayService.truncateForStorage`) |
@@ -1478,6 +1495,7 @@ Indexes: `uq_cache_exact` UNIQUE (`tenant_id`, `exact_hash`) (V5), `idx_cache_sc
 | 4xx (upstream's) | `upstream_error` | provider reason, e.g. `rejected` | provider rejected the request |
 | 502 | `upstream_error` | `all_providers_failed` | every provider failed and the last failure was a provider-config fault |
 | 503 | `upstream_error` | `all_providers_failed` | every provider failed or was skipped; `Retry-After` if known |
+| 503 | `server_error` | `pii_detector_unavailable` | the policy masks names (`PERSON`) and the name model is off, loading or failing; `Retry-After` set |
 | 500 | `server_error` | `internal_error` | unexpected error; message includes the request ID |
 
 In a committed stream, the same envelope is sent as an SSE `data:` line, followed by
@@ -1494,13 +1512,14 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 | `POST /api/v1/auth/logout` | signed in | Revokes all the user's sessions (not the shared demo viewer's); 204 |
 | `GET /api/v1/auth/me` | signed in | `{userId, tenantId, email, role, canWrite}` |
 | `GET /api/v1/keys` | any role | Keys with limits and current usage |
-| `POST /api/v1/keys` | OWNER, ADMIN | `{name, policyId, dailyLimitInr?, monthlyLimitInr?}` → 201 `{key, plaintext}` |
+| `POST /api/v1/keys` | OWNER, ADMIN | `{name, policyId, dailyLimitInr?, monthlyLimitInr?}` → 201 `{key, plaintext}`. 409 for the reserved names `demo-support-bot` and `docs-bot` |
 | `POST /api/v1/keys/{id}/rotate` | OWNER, ADMIN | New key with same name, policy, limits and carried-over spend; old revoked → `{key, plaintext}` |
-| `POST /api/v1/keys/{id}/revoke` | OWNER, ADMIN | 404 if not active |
+| `POST /api/v1/keys/{id}/revoke` | OWNER, ADMIN | 404 if not active; 409 for the keys Prahari uses itself (`demo-support-bot`, `docs-bot`), which can only be rotated |
 | `PUT /api/v1/keys/{id}/budget` | OWNER, ADMIN | `{dailyLimitInr, monthlyLimitInr}` (0 to 1,000,000,000, 6 decimals) |
 | `PUT /api/v1/keys/{id}/policy` | OWNER, ADMIN | `{policyId}` |
 | `GET /api/v1/policies` | any role | List |
 | `POST /api/v1/policies`, `PUT /api/v1/policies/{id}` | OWNER, ADMIN | Validated `PolicyInput` |
+| `GET /api/v1/pii/status` | any role | `{names}`: `OFF`, `LOADING`, `READY` or `FAILED`, the state of the name model |
 | `DELETE /api/v1/cache[?keyId=]` | OWNER, ADMIN | Purge the tenant's or one key's entries → `{purged}` |
 | `GET /api/v1/audit-events` | any role | Latest 100 |
 | `GET /api/v1/requests?limit=&cursor=&model=&status=&cache=` | any role | Keyset pagination: `(created_at, id) < cursor`, `limit` 1–200 (default 50), `nextCursor` is base64url of `time|id` |
@@ -1524,10 +1543,13 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 | 401 | (empty body from the entry point) or `Sign-in failed` | no session; wrong email or password |
 | 403 | `Forbidden` | VIEWER tried to write ("This account is read-only."). A missing or wrong CSRF token is also a 403, raised by Spring Security's filter before any controller runs |
 | 404 | `Not found` | key, policy or request not in this tenant |
-| 409 | `Conflict` | rotating a revoked key; unique-name clash |
+| 409 | `Conflict` | rotating a revoked key; revoking a built-in key; creating a key with a reserved name; policy name already in use |
 | 429 | `Too many login attempts` | login limits, with `Retry-After` |
 
 ### 6.3 Demo (`/api/v1/demo`, public, CSRF-exempt)
+
+With `PRAHARI_DEMO_ENABLED=false` the scenarios answer 404 `demo_disabled`. `/models` and
+`/playground` then need a session, and `/playground` also needs a CSRF token.
 
 | Method and path | Limit per IP | Purpose |
 |---|---|---|
@@ -1537,7 +1559,7 @@ In a committed stream, the same envelope is sent as an SSE `data:` line, followe
 | `POST /api/v1/demo/scenarios/outage/run` | 6/min | Six requests with the primary failing |
 | `POST /api/v1/demo/playground` | 20/min | `{message, model?, bypassCache}`; real models capped per day (`429 demo_quota_exhausted`) |
 
-All demo endpoints also share a global 120/min bucket. Errors are `{title, code}`.
+The scenarios and the playground also share a global 120/min bucket; `/models` is not limited. Errors are `{title, code}`.
 
 ### 6.3a Ask Prahari (`/api/v1/ask`, public, CSRF-exempt)
 
@@ -1547,7 +1569,7 @@ All demo endpoints also share a global 120/min bucket. Errors are `{title, code}
 | `POST /api/v1/ask/search` | 30/min | `{question}` in the body (never in the URL, which proxies log); up to 8 sources, one per section: `{number, path, title, headings, anchor, excerpt}` |
 | `POST /api/v1/ask` | 6/min | `{question}` (1–300 characters); returns `answer` with `[n]` citations or a `reason`, always `sources`, and `trace` when the model was called |
 
-A global 300/min bucket covers all three; written answers also use the `ask-answers` daily bucket.
+A global 300/min bucket covers search and answers, but not `/status`; written answers also use the `ask-answers` daily bucket.
 
 ### 6.4 Probes, metrics and docs
 
@@ -1593,6 +1615,7 @@ Almost all in `backend/src/main/resources/application.yml` (the log-retention de
 | `prahari.cache.eligible-max-temperature` | 0.3 | Above this, bypass |
 | `prahari.embedding.provider` (`PRAHARI_EMBEDDING_PROVIDER`) | `local` | `local` or `hashing` |
 | `prahari.embedding.model-dir` (`PRAHARI_EMBEDDING_MODEL_DIR`) | `models/all-MiniLM-L6-v2` | Pre-fetched model files |
+| `prahari.pii.names.enabled` / `model-dir` (`PRAHARI_PII_NAMES_ENABLED`, `PRAHARI_PII_NAMES_MODEL_DIR`) | false / `models/distilbert-NER` | Person-name detection (ADR-0015); needs `scripts/fetch-name-model.sh` |
 | `springdoc.*.enabled` (`SPRINGDOC_ENABLED`) | true | Swagger UI at `/api/v1/docs` and the OpenAPI spec |
 | `prahari.providers.gemini/groq.enabled/api-key` (`GEMINI_ENABLED`, `GEMINI_API_KEY`, `GROQ_...`) | off | Real providers |
 | route models (`GEMINI_MODEL`, `GROQ_MODEL`) | `gemini-flash-latest` / `openai/gpt-oss-20b` | Upstream model names |
@@ -1636,7 +1659,7 @@ Stack: React 19, React Router, TanStack Query, Zod, Tailwind 4, Recharts, Vite, 
 
 | Path | Layout | Page | Notes |
 |---|---|---|---|
-| `/` | `PublicLayout` | `LandingPage` | Loaded eagerly. Entrances replay on every pass (`components/motion/`). `GateJourney` moves one request through the eight gates as the page scrolls past, and each gate can be clicked. With reduced motion, content shows at once |
+| `/` | `PublicLayout` | `LandingPage` | Loaded eagerly. Entrances replay on every pass (`components/motion/`). `GateJourney` moves one request through the eight gates as the page scrolls past, and each gate can be clicked. With reduced motion, content shows at once. `VideoTour` (`/#tour`) plays the 6-minute tour with clickable chapters |
 | `/demo` | `PublicLayout` | `DemoPage` | Runs the three scenarios |
 | `/docs` | `PublicLayout` | `DocsPage` | |
 | `/guide` | `PublicLayout` | `GuidePage` | User guide, rendered from `src/content/user-guide.md`; `?pdf` is the version printed to PDF |
@@ -1660,8 +1683,10 @@ logs out and navigates to `/login?next=<current path>`.
 
 `PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
 and to `/app` ("Dashboard") when signed in. It also wraps every public page in `AskAiProvider`,
-which adds the "Ask Juno about Prahari" header button, mobile dock button and Cmd/Ctrl+K shortcut (all hidden on
-`/login`). Below the `lg` width the header links move to `MobileDock`, a floating bar at the bottom.
+which adds the "Ask Juno about Prahari" header button, the mobile dock button and the Cmd/Ctrl+K
+shortcut. The two buttons are hidden on `/login`; the shortcut still works there. Below the `lg`
+width the header links are hidden, and `MobileDock`, a floating bar at the bottom, shows Demo,
+Tour, Ask Juno, Docs and Sign in (or Dashboard). The user guide link is then in the footer.
 Both layouts set the tab title per page (`usePageTitle`) and start with a "Skip to content" link.
 
 ### 8.2 API client (`frontend/src/lib/api.ts`)
@@ -1688,7 +1713,8 @@ Zod mirrors of the backend records: `MeSchema`, `AttemptSchema` (outcome enum
 (`exact|semantic|miss|guard_blocked|bypass`), `RequestSummarySchema`, `RequestPageSchema`,
 `RequestDetailSchema`, `MetricsSummarySchema`, `PointSchema`, `PeriodUsageSchema`, `KeySchema`,
 `CreatedKeySchema`, `PolicySchema` (with `PiiTypes`), `AuditEventSchema`, `DemoStepSchema`,
-`DemoTraceSchema`, `DemoModelSchema`. `LiveEventSchema` lives in the live-events hook.
+`DemoTraceSchema`, `DemoModelSchema`, `AuthOptionsSchema`, `PiiStatusSchema`, `AskSourceSchema`, `AskReasonSchema`,
+`AskAnswerSchema`, `AskSearchSchema`, `AskStatusSchema`. `LiveEventSchema` lives in the live-events hook.
 
 ### 8.4 Auth flow with CSRF (`frontend/src/auth/useAuth.ts`)
 
@@ -1710,6 +1736,8 @@ sequenceDiagram
 - `useMe` queries `/api/v1/auth/me`; a 401 resolves to `null` (signed out), not an error.
 - `useLogin` / `useDemoLogin` post and put the returned `Me` into the query cache.
 - `useLogout` posts, then clears the whole query cache.
+- `useDemoEnabled` reads `/api/v1/auth/options`. It is false only when the server says so, so the
+  demo button stays while the backend wakes up.
 - `canWrite` from `Me` hides write buttons for viewers; the server enforces it anyway.
 
 Global query defaults (`main.tsx`): `staleTime` 15 s, no refetch on window focus, retry up to 2
@@ -1738,12 +1766,13 @@ time-series queries at most every 5 s, instead of on every event. `RequestsPage`
 |---|---|---|
 | `OverviewPage` | `metrics/summary`, `metrics/timeseries` for a range (1h/24h/7d), live events | Stat cards, Recharts time series, live feed linking to request details |
 | `RequestsPage` | `useInfiniteQuery` over `/api/v1/requests` with `getNextPageParam = nextCursor`; filters model, status, cache; live events | Table, refreshed within 5 s of new requests; click opens detail |
-| `RequestDetailPage` | `/api/v1/requests/{id}` | Summary, attempts (fallback chain), `StageWaterfall` of `stageTimings`, redacted prompt/response if stored |
+| `RequestDetailPage` | `/api/v1/requests/{id}` | Summary, attempts (fallback chain), `StageWaterfall` of `stageTimings`, redacted prompt/response if stored, and what the output guard did |
 | `KeysPage` | `/api/v1/keys`, `/api/v1/policies` | Create, rotate, revoke, edit budget; shows the plaintext key once in a dialog with a copy button |
-| `PoliciesPage` | `/api/v1/policies`, `/api/v1/audit-events`, `/api/v1/demo/models` | Create/edit policies, purge cache, audit list |
+| `PoliciesPage` | `/api/v1/policies`, `/api/v1/audit-events`, `/api/v1/demo/models`, `/api/v1/pii/status` | Create/edit policies, purge cache, audit list |
 | `PlaygroundPage` | `/api/v1/demo/models`, `POST /api/v1/demo/playground` | Sends a message through the **demo** endpoint (demo tenant's key), shows the step trace |
 | `DemoPage` | `POST /api/v1/demo/scenarios/{cache,pii,outage}/run` | Step-by-step traces. One call runs the whole scenario; `components/demo/` turns the trace into a guided walkthrough: the plan before the run (`story.ts` `PLANS`), then each row revealed after its measured latency (`usePlayback`, skipped with reduced motion), plain-language headlines, routes, and a results summary |
-| `LoginPage` | `useLogin`, `useDemoLogin`, `useDemoEnabled` | Email/password or "Continue as demo viewer (read-only)", hidden when the demo is off |
+| `LoginPage` | `useLogin`, `useDemoLogin`, `useDemoEnabled` | Email/password or "Continue as demo viewer (read-only)", hidden when the demo is off. An eye button shows or hides the password; submitting hides it again |
+| `GuidePage` | `src/content/user-guide.md`, bundled at build time | `lib/guide.ts` splits it into chapters; `hooks/useActiveSection.ts` highlights the current one; a button downloads the PDF |
 | `AskAiProvider` (in `PublicLayout`) | `/api/v1/ask/status`, `POST /api/v1/ask/search`, `POST /api/v1/ask` | `components/ask/AskAi`: header button (`AskAiButton`), the `MobileDock` button below `lg` and Cmd/Ctrl+K open a right-side panel (full screen on phones, page scroll locked there). `AskChat`, its content, is a lazy chunk mounted only while open, so closing ends the conversation; Escape or the close button returns focus. The chat: suggested questions, a thread of turns each answered on its own, client-timed "searching / writing" steps, the answer rendered as text (never HTML) with numbered citation buttons that scroll to their source, cited sources first and the rest behind "more related sections", a copy button and the gateway trace pill. When `/status` says written answers are off it calls `/search` instead and says so. Without a written answer (no model, quota, unavailable, uncited) it quotes the top source's excerpt as the best match; not for off-topic or not-in-docs replies, where the closest passage would mislead |
 
 ### Key takeaways
@@ -1776,7 +1805,8 @@ handleChat(input, env, fetchImpl?):
     client = new OpenAI({ baseURL: PRAHARI_BASE_URL, apiKey: PRAHARI_API_KEY, timeout: 55 s, maxRetries: 0 })
     { data, response } = client.chat.completions.create({
         model: PRAHARI_MODEL or "prahari/smart", temperature: 0.2, max_tokens: 400,
-        messages: [system SYSTEM_PROMPT, ...conversation] }).withResponse()
+        messages: [system SYSTEM_PROMPT, ...conversation] },
+        { headers: { "x-prahari-show-redacted": "true" } }).withResponse()
     reply = first choice content, trimmed (or a fallback sentence)
     return 200 { ok: true, reply, meta: parseMeta(response.headers, latency, env) }
   on OpenAI.APIConnectionTimeoutError: 504 upstream_timeout, "Our assistant is waking up…"
@@ -1790,7 +1820,8 @@ handleChat(input, env, fetchImpl?):
 
 `parseMeta` turns `x-prahari-*` headers into `GatewayMeta` (`requestId`, `cache`, `similarity`,
 `provider`, `redactions`, `redactionTypes` parsed from `AADHAAR=1,PAN=1`, `costInr`,
-`fallbacks`, `latencyMs`, `dashboardUrl`). `friendlyError` maps `insufficient_quota`, 429,
+`fallbacks`, `latencyMs`, `sentToAi` (decoded from `x-prahari-redacted-prompt`),
+`sentToAiTruncated`, `dashboardUrl`). `friendlyError` maps `insufficient_quota`, 429,
 `pii_blocked`, 401/403 and everything else to customer-safe text. `src/describe.ts` turns the
 meta into the side panel's plain-language "stories".
 
@@ -1852,11 +1883,15 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `guard/OutputGuardTest` | unit | Phrases masked in any case and as whole words only; line breaks and up to four spaces between words still match; fullwidth letters folded; the longer phrase wins; placeholders untouched; `REPLACE` swaps the answer (own text or default); phrases are quoted, not regex |
 | `guard/StreamingOutputGuardTest` | unit (randomised) | 200 runs of random chunk splits over tricky answers give exactly the same text and hit count as guarding the whole answer; `REPLACE` stops right before the first phrase; a surrogate pair is never split; hold-back stays small |
 | `integration/OutputGuardIntegrationTest` | Testcontainers + WireMock provider | `MASK` on a complete answer and on a stream with a phrase split across chunks, with the user's phone still restored; `x-prahari-output-guard` and the log columns; `REPLACE` gives the safe reply with `content_filter`, and a stream ends at the phrase; the cache keeps the provider's text, so one policy's hit is guarded and another's is not; a policy without phrases changes nothing |
-| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only; `PERSON` refused while name detection is off, and `/api/v1/pii/status` says `OFF`; output rules stored and cleaned, absent rules mean no guard, too-long safe reply and unknown action refused |
+| `integration/AdminApiIntegrationTest` | Testcontainers | 401s; problem details; CSRF on login and demo sign-in; spoofed X-Forwarded-For; account lock across IPs; logout revokes copied cookies; suspended tenant; key creation needs CSRF; revoke is immediate; rotation keeps spend; viewer read-only; tenant isolation; cursor pagination; demo scenarios end to end; `network-check` for admins only; `PERSON` refused while name detection is off, and `/api/v1/pii/status` says `OFF`; output rules stored and cleaned, absent rules mean no guard, too-long safe reply and unknown action refused; built-in key names reserved, built-in keys rotate but cannot be revoked, start-up survives duplicate names |
 | `integration/LiveEventsIntegrationTest` | Testcontainers | Dashboards get content-free summaries; extra streams get 429 |
-| `integration/MaintenanceJobsIntegrationTest` | Testcontainers | Purges audit events past their retention |
+| `integration/MaintenanceJobsIntegrationTest` | Testcontainers | Purges audit events past their retention; the hourly reset follows a rotated demo key and leaves other keys alone |
+| `integration/DemoDisabledIntegrationTest` | Testcontainers | With the demo off: no demo sign-in or scenarios, old demo sessions stop, an admin keeps the model list and Playground |
+| `integration/NameDetectionIntegrationTest` | Testcontainers + WireMock provider | Names masked and restored, also in streams; policies without `PERSON` never call the model; cache entries with raw and masked names never mix |
+| `integration/AskPrahariIntegrationTest` | Testcontainers + WireMock provider | Status, search and input limits; cited answer through the gateway with the `docs-bot` key; refused and uncited replies; a rotated key is found again; provider failure still returns sources |
+| `ask/DocsSearchTest`, `ask/AskServiceTest`, `ask/ExcerptsTest`, `ask/DocEmbeddingRepositoryTest` | unit | Bundle integrity; keyword and hybrid ranking; off-topic check; citation and refusal handling; excerpts; vector text format |
 | `integration/RequestLogWriterIntegrationTest` | Testcontainers | Bad row does not drop the batch; NUL stripped; stop writes everything accepted; stops after the web server |
-| `evals/CacheEvalTest`, `evals/PiiEvalTest` | eval (tag `eval`, needs `PRAHARI_EVALS=true`) | Write `evals/results/*.md` |
+| `evals/CacheEvalTest`, `evals/PiiEvalTest`, `evals/NameEvalTest`, `evals/AskEvalTest` | eval (tag `eval`, needs `PRAHARI_EVALS=true`) | Write `evals/results/*.md` |
 
 `integration/IntegrationTestBase` starts one shared Spring context on a random port with the
 **hashing** embedder and a pgvector container (`TestcontainersConfiguration`), so all
@@ -1864,20 +1899,21 @@ integration classes reuse it. Synthetic Aadhaar `2345 6789 0124` passes Verhoeff
 
 ### 10.2 Frontend and example tests
 
-- Dashboard (39 tests): `frontend/src/pages/__tests__/` (`LoginPage`, `DemoPage`),
+- Dashboard (76 tests): `frontend/src/pages/__tests__/` (`LoginPage`, `DemoPage`, `GuidePage`),
   `frontend/src/pages/app/__tests__/` (`KeysPage`, `OverviewPage`, `PoliciesPage`,
-  `RequestsPage`), `frontend/src/layouts/__tests__/` (`AppLayout`, `PublicLayout`) and
-  `frontend/src/components/demo/__tests__/story.test.ts`: Vitest + Testing Library with mocked
-  fetch.
-- PaySetu (34 tests) in `examples/paysetu-support/src/__tests__/`: `server.test.ts` (handler
-  with a mocked Prahari), `visitorLimit.test.ts`, `chatStorage.test.ts`, `describe.test.ts` and
-  `App.test.tsx` (UI).
+  `RequestsPage`), `frontend/src/layouts/__tests__/` (`AppLayout`, `PublicLayout`), and under
+  `frontend/src/components/`: `ask/` (`AskAi`, `AskChat`), `demo/` (`story`), `landing/`
+  (`GateJourney`, `InspectionSlip`, `VideoTour`) and `motion/` (`Reveal`). Vitest + Testing
+  Library with mocked fetch.
+- PaySetu (38 tests) in `examples/paysetu-support/src/__tests__/`: `server.test.ts` (handler
+  with a mocked Prahari), `visitorLimit.test.ts`, `chatStorage.test.ts`, `describe.test.ts`,
+  `ReplyText.test.tsx` (bold, code and lists in replies) and `App.test.tsx` (UI).
 
 ### 10.3 CI (`.github/workflows/`)
 
 | Workflow / job | Steps |
 |---|---|
-| `ci.yml` → **Backend (build, tests, coverage)** | JDK 21; fetch the embedding model; `./mvnw -B verify` (unit + Testcontainers integration + JaCoCo); upload reports |
+| `ci.yml` → **Backend (build, tests, coverage)** | JDK 21; check that the Ask Prahari docs bundle is current; fetch the embedding model and the name model; `./mvnw -B verify` (unit + Testcontainers integration + JaCoCo); upload reports |
 | `ci.yml` → **Frontend (types, lint, tests, build)** | Node 22; `npm ci`; `tsc --noEmit`; `oxlint`; Vitest; build |
 | `ci.yml` → **Example chatbot (types, tests, build)** | `npm ci`; Vitest; build |
 | `ci.yml` → **Docker image** | After backend; builds `backend/Dockerfile` without pushing |
@@ -1933,19 +1969,21 @@ curl -s http://localhost:8080/v1/chat/completions \
     deleted first?
 12. **Store.** `GatewayService.maybeStore` → `ResponseCache.store` → `CacheRepository.insert`.
     Which text is stored: the placeholder version or the real one?
-13. **Restore.** The `ctx.time("restore", ...)` block in `callNonStreaming`:
+13. **Output guard.** `GatewayService.guardReply` → `guard/OutputGuard.apply`. Why does it run
+    after the store and before the restore?
+14. **Restore.** The `ctx.time("restore", ...)` block in `callNonStreaming`:
     `RedactionSession.restore` on content and tool-call arguments.
-14. **Headers.** `GatewayService.headers`: predict every `x-prahari-*` header for this request.
-15. **Finish.** `GatewayService.finish`: Micrometer counters, the `RequestLogEntry` (is the prompt
+15. **Headers.** `GatewayService.headers`: predict every `x-prahari-*` header for this request.
+16. **Finish.** `GatewayService.finish`: Micrometer counters, the `RequestLogEntry` (is the prompt
     text included for the demo key? check `storeContent`), `RequestLogWriter.submit`,
     `LiveEvents.publish`.
-16. **Async.** `observability/RequestLogWriter.loop` → `writeSafely` → `write`. Then open the
+17. **Async.** `observability/RequestLogWriter.loop` → `writeSafely` → `write`. Then open the
     dashboard: `frontend/src/pages/app/RequestsPage.tsx` → `RequestDetailPage.tsx` →
     `components/charts/StageWaterfall.tsx`, and match each bar to a `ctx.time` stage.
-17. **Repeat.** Send the same curl again. Which stages are now missing from the waterfall, and
+18. **Repeat.** Send the same curl again. Which stages are now missing from the waterfall, and
     what is `x-prahari-cache`? Now change only the Aadhaar number to another Verhoeff-valid
     value. Why is it still an exact hit, and why does the answer show the *new* number?
-18. **Stream it.** Add `"stream": true` and trace `GatewayService.callStreaming` and
+19. **Stream it.** Add `"stream": true` and trace `GatewayService.callStreaming` and
     `RoutingService.stream` (the `Primed` first chunk). Where would a mid-stream failure be
     reported, and with what HTTP status in the log?
 

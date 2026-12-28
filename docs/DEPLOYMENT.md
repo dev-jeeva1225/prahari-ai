@@ -27,7 +27,7 @@ Before you start:
    - `SPRING_DATASOURCE_USERNAME` = the role name
    - `SPRING_DATASOURCE_PASSWORD` = the role password
 
-You do not need to create tables or the `vector` extension. Migration `V1__baseline.sql` runs `CREATE EXTENSION IF NOT EXISTS vector` and Flyway applies V1 to V5 on the first start.
+You do not need to create tables or the `vector` extension. Migration `V1__baseline.sql` runs `CREATE EXTENSION IF NOT EXISTS vector` and Flyway applies V1 to V8 on the first start.
 
 ## 2. Secrets
 
@@ -60,14 +60,15 @@ Rules:
 
    The blueprint already sets `PRAHARI_SECURE_COOKIES=true`, `LOG_FORMAT=ecs` and `DB_POOL_SIZE=5`. The two `*_ENABLED` switches are `sync: false`, so they live only in the Render dashboard and a later Blueprint sync never turns a provider off.
 
-   With both keys, `prahari/smart` (used by PaySetu and the playground) tries Groq, then Gemini, then the simulated provider. When a free tier hits its rate limit (429), the next provider answers in the same request, and the circuit breaker skips a provider that keeps failing. The public demo scenarios always use the simulated providers, so free-tier limits never affect them.
+   With both keys, `prahari/smart` (used by PaySetu and the playground) tries Groq, then Gemini. The simulated provider is used only when no real provider is configured, so with a single key there is no backup. When a free tier hits its rate limit (429), the next provider answers in the same request, and the circuit breaker skips a provider that keeps failing. The public demo scenarios always use the simulated providers, so free-tier limits never affect them.
 3. Decide on the settings the blueprint does not set:
    - **`SPRINGDOC_ENABLED`** (default `true`). When on, Swagger UI (`/api/v1/docs`) and the OpenAPI spec (`/api/v1/openapi`) are public. That is useful for a portfolio demo: reviewers can browse the API. It also describes every endpoint to anyone. Every endpoint still needs its own authentication, so this is not a hole, but set `false` if you prefer a smaller surface.
    - **`PRAHARI_TRUSTED_PROXY_HOPS`** (default `1`). Start with `1` and set it from evidence in step 7. The live deployment uses `4`.
    - **`PRAHARI_PII_NAMES_ENABLED`** (default `false`). `true` loads the person-name model so policies can mask names ([ADR-0015](adr/0015-opt-in-person-name-detection.md)). On the free plan it raises peak memory from about 366 MB to about 479 MB of the 512 MB limit and adds about 0.4 s per short message (up to 0.9 s measured) to requests whose policy masks names. The model loads in about 40 s after each start; until then those requests get `503 pii_detector_unavailable`. The live deployment leaves it off.
+   - **`PRAHARI_DEMO_ENABLED`** (default `true`). Anyone can then open the dashboard as a read-only viewer and run the demo. Set `false` for a private installation: the demo sign-in and scenarios stop, open demo sessions end, and the Playground works only for signed-in users.
 4. Wait for the first build. The Docker build downloads the embedding model and verifies its SHA-256, so it takes several minutes.
 5. Check the logs for:
-   - Flyway applying migrations V1 to V5.
+   - Flyway applying migrations V1 to V8.
    - `Semantic cache embeddings: local ONNX all-MiniLM-L6-v2`. If you see `falling back to hashing embeddings` instead, the model did not load; the app still runs, but semantic hits are lexical only.
    - No `Refusing to start with weak secrets` error.
 6. Note the service URL. `frontend/vercel.json` sends both rewrites to the live host, `https://prahari-ai-csfx.onrender.com`. If your URL differs, change both rewrite destinations to your host and merge that change through a pull request before step 4.
@@ -84,7 +85,7 @@ Render's health check uses `/livez`, not `/readyz`. A short Neon outage then mak
 
 ## 5. Vercel: the PaySetu chatbot
 
-1. On the live dashboard, signed in as the owner, open **Keys** and create a key for the chatbot. Give it a small daily budget. Copy the key once; it is not shown again.
+1. On the live dashboard, signed in as the owner, open **API keys & budgets** and create a key for the chatbot. Give it a small daily budget. Copy the key once; it is not shown again.
 2. Import the repository again as a second Vercel project. Set the **Root Directory** to `examples/paysetu-support`.
 3. Set the environment variables:
 
@@ -95,7 +96,7 @@ Render's health check uses `/livez`, not `/readyz`. A short Neon outage then mak
    | `PRAHARI_MODEL` | `prahari/smart` |
    | `PRAHARI_DASHBOARD_URL` | `https://<dashboard>` (optional; used for links in the side panel) |
 
-4. Deploy. Ask "How do I reset my UPI PIN?" twice: the second answer is an exact cache hit.
+4. Deploy. Ask "How do I reset my UPI PIN?", click **New chat**, and ask it again: the second answer is an exact cache hit.
 
 The key lives only in the Vercel Function (`api/chat.ts`). The browser never sees it.
 
@@ -131,12 +132,12 @@ Then confirm it as `/deploy-check` describes: hit the per-IP limit from one netw
 - [ ] The dashboard loads; the live demo's cache scenario shows miss, exact, semantic, miss, guard_blocked
 - [ ] The PII scenario masks Aadhaar, PAN, phone and UPI ID; the outage scenario opens the circuit
 - [ ] Owner login works; Keys, Policies, Requests and the live feed load
-- [ ] "Try the demo" signs in as a read-only viewer; write buttons are refused
-- [ ] The Render log shows `Ask Prahari: ... documentation chunks searchable by meaning` about 11 minutes after the first deploy, measured at 0.1 CPU (search works by keywords meanwhile; later deploys reuse the stored vectors and finish in seconds); the docs page's Ask Prahari panel gives a written answer with citations
+- [ ] **Continue as demo viewer (read-only)** on the sign-in page opens the dashboard; the create, edit, rotate, revoke and purge buttons are hidden
+- [ ] The Render log shows `Ask Prahari: ... documentation chunks searchable by meaning` about 11 minutes after the first deploy, measured at 0.1 CPU (search works by keywords meanwhile; later deploys reuse the stored vectors and finish in seconds); Juno (**Ask Juno about Prahari** in the header of a public page) gives a written answer with citations
 - [ ] Optional: measure written answers on the held-out questions with `python3 evals/ask/run_answers.py --set holdout --base https://<render-url>` (about 7 minutes, uses about 36 model calls)
 - [ ] `https://<backend>/actuator/prometheus` is not reachable (metrics stay on port 9091)
 - [ ] Response headers include `content-security-policy`, `strict-transport-security` and `x-content-type-options`
-- [ ] The chatbot answers, its second identical question is a cache hit, and its requests appear in the dashboard
+- [ ] The chatbot answers, the same question in a new chat is a cache hit, and its requests appear in the dashboard
 - [ ] Swagger exposure matches your `SPRINGDOC_ENABLED` choice
 - [ ] Per-IP limits are per visitor (trusted hops checked)
 

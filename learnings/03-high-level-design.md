@@ -78,7 +78,7 @@ and non-goals"). Names and addresses were also out of scope for v1; addresses ca
 | Cost | ₹0 to build, run and demo | Free tiers; simulated providers by default; real calls capped per day in the demo |
 | Privacy | Cache and logs hold only redacted text | Enforced in `GatewayService.lookupCache` (bypass when raw PII could be stored) and `finish` (content only when `store_content`) |
 | Availability | Survive one provider failing | Fallback chain plus circuit breakers |
-| Memory | Fit 512 MB | Heap capped at 45% of RAM; ONNX Runtime loads the model from its file, off the heap (no Spring AI, PR #25). About 335 MB peak at start-up in a 512 MB container (ADR-0008). The comments in `backend/Dockerfile` explain each flag |
+| Memory | Fit 512 MB | Heap capped at 45% of RAM; ONNX Runtime loads the model from its file, off the heap (no Spring AI, PR #25). Start-up peaked at about 335 MB in a 512 MB container (ADR-0008); with Ask Prahari, a first start on an empty database peaks at 366 to 392 MB (ADR-0014, ADR-0015). The comments in `backend/Dockerfile` explain each flag |
 | Security | Hashed keys, secrets only from the environment | `ApiKeyService` (HMAC), `SecretsCheck` |
 | Operability | Probes, structured logs, metrics, graceful shutdown | `application.yml` probes, `LOG_FORMAT`, Micrometer, `server.shutdown: graceful` |
 
@@ -189,12 +189,13 @@ flowchart TB
 
 | Component | Responsibility | Talks to |
 |---|---|---|
-| Dashboard SPA (`frontend/`) | Landing page, public demo, admin dashboard | Admin, demo and live-events APIs (same origin) |
+| Dashboard SPA (`frontend/`) | Landing page, public demo, user guide, docs, sign-in, admin dashboard | Admin, demo and live-events APIs (same origin) |
 | PaySetu (`examples/paysetu-support/`) | Example customer app | Prahari `/v1` through the OpenAI SDK |
 | `ChatCompletionsController` | HTTP edge: request ID, auth before body, size limit, JSON parse, headers | `ApiKeyService`, `GatewayService` |
 | `GatewayService` | The ordered pipeline | Every core service |
 | `RateLimiter` | Token buckets in Postgres | DB |
 | PII package | Detect, mask, restore | Pure Java, no Spring |
+| Guard package | Output guard: masks banned phrases in answers, or replaces the answer | Pure Java |
 | Cache package | Keys, exact + semantic lookup, guards, storage | Embedder, DB |
 | Embedder | MiniLM on ONNX Runtime, in process | None (local files) |
 | Budget package | Reserve/settle/release holds, list-price costs | DB |
@@ -229,14 +230,15 @@ flowchart TD
   BL -- "yes" --> E403["403 pii_blocked"]
   BL -- "no" --> E["5. cache<br/>exact, then semantic + guards"]
   E --> H{"hit?"}
-  H -- "exact or semantic" --> R["10. restore PII<br/>into cached answer"]
+  H -- "exact or semantic" --> OG["10. output_guard<br/>banned phrases: mask or replace"]
   H -- "miss, guard_blocked, bypass" --> F["6. budget<br/>reserve estimated cost"]
   F --> G["7. provider<br/>route + fallback + circuit breakers"]
   G --> S["8. budget settle<br/>actual cost"]
   S --> CS["9. cache_store<br/>redacted answer only"]
-  CS --> R
+  CS --> OG
+  OG --> R["11. restore PII<br/>into the answer"]
   R --> OUT["Response + x-prahari headers"]
-  OUT -.-> LOG["11. finish<br/>metrics (sync), request log + live event (async)"]
+  OUT -.-> LOG["12. finish<br/>metrics (sync), request log + live event (async)"]
 ```
 
 Why this order (from the class comment and ADRs):
@@ -250,6 +252,7 @@ Why this order (from the class comment and ADRs):
 | Budget before provider | Only calls that will spend money take a hold |
 | Settle before cache store | Usage is known only after the call |
 | Store the *redacted* answer, then restore | The stored copy has placeholders; each caller gets their own values |
+| Output guard after cache store, before restore | The cache keeps the provider's text, because keys with different policies share entries. The guard never sees the caller's restored values (ADR-0016) |
 | Log asynchronously | Logging never slows the response |
 
 On any error after the budget hold, the hold is released (`safeRelease`). If a streamed
@@ -470,9 +473,9 @@ sequenceDiagram
 
 ## 7. Data model overview
 
-Twelve tables, created by five Flyway migrations (`backend/src/main/resources/db/migration/`).
-All primary keys except `rate_limit_buckets`, `budget_limits` and `model_pricing` are UUIDv7
-values generated in Java.
+Thirteen tables, created by eight Flyway migrations (`backend/src/main/resources/db/migration/`).
+All primary keys are UUIDv7 values generated in Java, except those of `rate_limit_buckets`,
+`budget_limits`, `model_pricing` and `doc_embeddings`.
 
 ```mermaid
 erDiagram
@@ -506,6 +509,10 @@ erDiagram
     uuid tenant_id FK
     text pii_mode
     textarray pii_types
+    textarray pii_custom_terms "V6, deny-list"
+    textarray output_banned_terms "V8"
+    text output_action "V8, MASK or REPLACE"
+    text output_replacement "V8"
     bool cache_enabled
     bool semantic_cache_enabled
     float similarity_threshold
@@ -563,6 +570,8 @@ erDiagram
     jsonb redaction_counts
     jsonb fallback_chain
     jsonb stage_timings
+    text output_guard_action "V8"
+    int output_guard_hits "V8"
   }
   audit_events {
     uuid id PK
@@ -581,6 +590,11 @@ erDiagram
     text bucket_key PK
     float tokens
     timestamptz updated_at
+  }
+  doc_embeddings {
+    text model PK
+    text text_hash PK
+    vector embedding "384 dims, V7"
   }
 ```
 
@@ -713,7 +727,7 @@ dashboard sees only requests handled by the instance it is connected to.
 | Gateway callers | API key `pk_live_` + 8-char lookup id + 32-char secret; HMAC-SHA-256 with a pepper; constant-time compare; plaintext shown once | `tenancy/ApiKeyService` |
 | Dashboard users | BCrypt (cost 12) passwords; JWT (HS256, 8 h) in `prahari_session` cookie: HttpOnly, SameSite=Strict, Secure in production | `admin/auth/*` |
 | Session revocation | `users.token_version` in every token; logout and password change bump it; role and tenant status re-read from DB on each request (cached 10 s) | `UserSessions`, `SessionCookieFilter` |
-| CSRF | SPA mode: `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; required for login and demo sign-in too; `/v1/**` and `/api/v1/demo/**` exempt (no cookies used) | `SecurityConfig` |
+| CSRF | SPA mode: `XSRF-TOKEN` cookie echoed as `X-XSRF-TOKEN`; required for login and demo sign-in too; `/v1/**`, `/api/v1/ask/**` and `/api/v1/demo/**` are exempt (no session used). With `PRAHARI_DEMO_ENABLED=false` only the demo scenarios stay exempt, so the Playground then needs a session and the token | `SecurityConfig` |
 | Authorization | Writes need `OWNER` or `ADMIN` (`@PreAuthorize`); `VIEWER` is read-only | `admin/*Controller` |
 | Tenant isolation | Tenant ID comes only from the key or session; every query filters by it; cache lookups are per tenant and scope | All repositories, `ResponseCache` |
 | Brute force | Login: 10/min per client IP and 5 failures/min per account; constant-time path for unknown emails | `AuthController` |
@@ -774,7 +788,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Hit rate on true paraphrases at 0.90 | 71.4% with guard (74.6% without); 60.0% on the held-out set | same |
 | PII precision / recall | Dev set: 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes. Held-out set (accounts and addresses): 100% / 96.8%, 0/12 false detections | `evals/results/pii-eval.md` |
 | Person names (opt-in model) | Held-out set: 96.6% precision, 90.3% recall (28 of 31 names), F1 0.933. Dev set: 95.1% / 86.7% | `evals/results/names-eval.md` |
-| Ask Prahari search: a section with the answer in the top 5 | 86.7% (26 of 30) on the held-out set, MRR@10 0.650; 88.6% on the dev set | `evals/results/ask-eval.md` |
+| Ask Prahari search: a section with the answer in the top 5 | 83.3% (25 of 30) on the held-out set, MRR@10 0.666; 88.6% on the dev set | `evals/results/ask-eval.md` |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | `loadtest/results/local-2026-12-10.md` |
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |

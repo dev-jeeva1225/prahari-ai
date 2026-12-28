@@ -121,7 +121,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
 **Ask Prahari (docs assistant)**
-- **Juno**, the assistant's name on the site: a panel on the public pages opened from the header, a floating button or Cmd/Ctrl+K that answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
+- **Juno**, the assistant's name on the site: a panel on the public pages opened from the header, from **Ask Juno** in the bottom bar on phones and tablets, or with Cmd/Ctrl+K that answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
 - Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
 - Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 
@@ -169,7 +169,7 @@ Every chat completion runs the same ordered pipeline:
 flowchart LR
   A[Authenticate key] --> B[Validate] --> C[Rate limit] --> D[Redact PII]
   D --> E{Exact cache}
-  E -- hit --> J[Restore PII]
+  E -- hit --> J[Output guard<br/>Restore PII]
   E -- miss --> F{Semantic cache<br/>+ entity guard}
   F -- hit --> J
   F -- miss --> G[Reserve budget] --> H[Route + fallback<br/>circuit breakers] --> I[Settle budget<br/>store in cache] --> J
@@ -181,7 +181,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Cache eval measured on 2026-12-11, PII and docs-search evals on 2026-12-14, person-name eval on 2026-12-15, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII eval on 2026-12-14, person-name eval on 2026-12-15, docs-search eval on 2026-12-28, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
@@ -190,7 +190,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
 | Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
-| Ask Prahari search: a section holding the answer in the top 5 | 86.7% (26 of 30) on a held-out set written before the search code, MRR@10 0.650; 88.6% on the dev set | `evals/` docs questions |
+| Ask Prahari search: a section holding the answer in the top 5 | 83.3% (25 of 30) on a held-out set written before the search code, MRR@10 0.666; 88.6% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
@@ -273,7 +273,7 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_AUDIT_RETENTION_DAYS` | `180` | Admin audit events older than this are deleted |
 | `PRAHARI_ADMIN_EMAIL` / `PRAHARI_ADMIN_PASSWORD` | empty | Creates or updates the owner account on start (password 12 to 72 chars) |
 | `PRAHARI_PRINT_DEV_KEY` | `false` | Log the demo API key once when it is created (local use only) |
-| `PRAHARI_ASK_ENABLED` | `true` | Ask Prahari, the floating docs assistant on the public pages (`/api/v1/ask`) |
+| `PRAHARI_ASK_ENABLED` | `true` | Ask Prahari, the docs assistant on the public pages, named Juno there (`/api/v1/ask`) |
 | `PRAHARI_ASK_MODEL` | `prahari/smart` | Model alias for written answers. Without a real provider behind it, Ask Prahari only searches |
 | `PRAHARI_ASK_ANSWERS_PER_DAY` | `200` | Written answers per day for all visitors together (rolling); searches are not counted |
 
@@ -289,6 +289,7 @@ prahari-ai/
 │       ├── provider/       adapters, simulated provider, routing + circuit breakers
 │       ├── cache/          exact + semantic cache, entity fingerprint, content guard
 │       ├── pii/            detectors, checksums, redaction, streaming restore
+│       ├── guard/          output guard: banned phrases in answers, also in streams
 │       ├── embedding/      local ONNX and hashing embeddings
 │       ├── ratelimit/      PostgreSQL token bucket
 │       ├── budget/         reserve/settle budgets, pricing
@@ -305,7 +306,7 @@ prahari-ai/
 ├── loadtest/           k6 script and laptop results
 ├── learnings/          newcomer guide: functional overview, prerequisites, HLD, LLD
 ├── deploy/             docker-compose, Render blueprint, nginx, Prometheus/Grafana
-├── scripts/            helper scripts (embedding model fetch, docs bundle for Ask Prahari)
+├── scripts/            helper scripts (model downloads, docs bundle for Ask Prahari, user guide PDF)
 ├── .github/            CI, CodeQL, Dependabot, keepalive workflows
 └── docs/               architecture, ADRs, local testing, deployment, questionnaire, plan
 ```
