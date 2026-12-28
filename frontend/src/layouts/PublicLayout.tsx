@@ -25,6 +25,8 @@ export function PublicLayout() {
   const progress = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
   usePageTitle(pathname)
+  // Juno is on the public pages, but not on sign-in, where it would only distract.
+  const showJuno = pathname !== '/login'
   // Signed out, or the backend still waking up: offer sign-in. The login page itself sends a
   // signed-in visitor on to the dashboard, so the label is never a dead end.
   const signedIn = Boolean(useMe().data)
@@ -47,8 +49,7 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    // Juno is on the public pages, but not on sign-in, where it would only distract.
-    <AskAiProvider>
+    <AskAiProvider enabled={showJuno}>
     <div className="flex min-h-screen flex-col bg-paper text-stone-900 dark:bg-night dark:text-stone-100">
       <SkipLink />
       <WakeUpBanner />
@@ -69,7 +70,7 @@ export function PublicLayout() {
         />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Logo />
-          {pathname !== '/login' && <AskAiButton className="mr-auto ml-6 hidden lg:inline-flex" />}
+          {showJuno && <AskAiButton className="mr-auto ml-6 hidden lg:inline-flex" />}
           <nav className="flex items-center gap-0 sm:gap-1" aria-label="Main">
             <Link
               to="/#tour"
@@ -118,7 +119,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <SiteFooter />
-      <MobileDock signedIn={signedIn} showJuno={pathname !== '/login'} />
+      <MobileDock signedIn={signedIn} showJuno={showJuno} />
     </div>
     </AskAiProvider>
   )

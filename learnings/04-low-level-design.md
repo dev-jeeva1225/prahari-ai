@@ -1684,7 +1684,8 @@ logs out and navigates to `/login?next=<current path>`.
 `PublicLayout` calls `useMe()` too. Its header links to `/login` ("Sign in") when signed out
 and to `/app` ("Dashboard") when signed in. It also wraps every public page in `AskAiProvider`,
 which adds the "Ask Juno about Prahari" header button, the mobile dock button and the Cmd/Ctrl+K
-shortcut. The two buttons are hidden on `/login`; the shortcut still works there. Below the `lg`
+shortcut. On `/login` all three are off (`enabled={false}`), and an
+open panel closes. Below the `lg`
 width the header links are hidden, and `MobileDock`, a floating bar at the bottom, shows Demo,
 Tour, Ask Juno, Docs and Sign in (or Dashboard). The user guide link is then in the footer.
 Both layouts set the tab title per page (`usePageTitle`) and start with a "Skip to content" link.
@@ -1899,7 +1900,7 @@ integration classes reuse it. Synthetic Aadhaar `2345 6789 0124` passes Verhoeff
 
 ### 10.2 Frontend and example tests
 
-- Dashboard (76 tests): `frontend/src/pages/__tests__/` (`LoginPage`, `DemoPage`, `GuidePage`),
+- Dashboard (78 tests): `frontend/src/pages/__tests__/` (`LoginPage`, `DemoPage`, `GuidePage`),
   `frontend/src/pages/app/__tests__/` (`KeysPage`, `OverviewPage`, `PoliciesPage`,
   `RequestsPage`), `frontend/src/layouts/__tests__/` (`AppLayout`, `PublicLayout`), and under
   `frontend/src/components/`: `ask/` (`AskAi`, `AskChat`), `demo/` (`story`), `landing/`

@@ -779,7 +779,7 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest`,
 `evals/PiiEvalTest`, `evals/NameEvalTest` and `evals/AskEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
 results in `loadtest/results/local-2026-12-10.md`. The suite has 664 backend (300 are
-randomised repeats of the streaming output-guard tests), 76 frontend and 38 chatbot tests plus
+randomised repeats of the streaming output-guard tests), 78 frontend and 38 chatbot tests plus
 4 eval suites, and 92.4% line coverage of the core packages (91.3% overall).
 
 ### Key takeaways
@@ -2389,7 +2389,7 @@ robot user that reads the screen and presses buttons.
 **3. Core concepts.** `describe`/`it`/`expect`, `render`, `screen.getByRole`, `findBy...`
 (async), mocking `fetch` with `vi.fn()`.
 
-**4. How Prahari uses it.** Dashboard tests (76) in the `__tests__` folders under
+**4. How Prahari uses it.** Dashboard tests (78) in the `__tests__` folders under
 `frontend/src/pages/`, `pages/app/`, `layouts/` and `components/` (`ask`, `demo`, `landing`,
 `motion`); PaySetu tests in
 `examples/paysetu-support/src/__tests__/` (38 tests: server handler with a fake Prahari,
