@@ -153,7 +153,7 @@ abstract class IntegrationTestBase {
 
     Policy policy(Policy.PiiMode mode, int rpm) {
         return policies.insert(new Policy(null, tenantId(), "test-" + UUID.randomUUID(), mode,
-                PiiType.RULE_BASED, true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true, List.of()));
+                PiiType.STANDARD, true, true, 0.9, 3600, Set.of(), rpm, 1_000_000, true, List.of()));
     }
 
     ApiKeyService.IssuedKey key(Policy policy, BigDecimal dailyLimit) {

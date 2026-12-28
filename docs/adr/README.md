@@ -18,3 +18,4 @@
 | [0014](0014-ask-prahari-docs-assistant.md) | Ask Prahari, a documentation assistant that runs through the gateway |
 | [0015](0015-opt-in-person-name-detection.md) | Opt-in person-name detection with a local NER model |
 | [0016](0016-output-guard.md) | Output guard for banned phrases in answers |
+| [0017](0017-opt-in-secret-detection.md) | Opt-in secret detection and masking without the server |

@@ -84,7 +84,8 @@ those values are sent to an external model provider and may be stored in logs an
   text labels the number an Aadhaar, including 16-digit Virtual IDs), PAN and GSTIN (which
   embeds a PAN; masked as `PAN`), payment cards (Luhn checksum), UPI IDs, IFSC codes, Indian
   mobile numbers and emails. It also detects bank account numbers with a label, postal addresses
-  with a PIN code, and the terms on the policy's own deny-list. Person names are opt-in.
+  with a PIN code, and the terms on the policy's own deny-list. Passwords and keys, and
+  person names, are opt-in.
 - Replaces each value with a **placeholder** such as `[AADHAAR_1]` before the provider sees
   the request.
 - Puts the real values back into the answer for the customer (**restore**), even when the
@@ -181,7 +182,7 @@ The scenarios below use the default setup: the model alias `prahari/fast`, whose
 
 | Policy field | Default value |
 |---|---|
-| PII mode | `REDACT`, all 10 rule-based types (person names are opt-in and off) |
+| PII mode | `REDACT`, all 10 standard types (secrets and person names are opt-in and off) |
 | Exact cache / semantic cache | on / on |
 | Similarity threshold | 0.90 |
 | Cache time-to-live | 86,400 s (24 h) |
@@ -602,7 +603,7 @@ and the docs:
 
 | Not done | Why it matters |
 |---|---|
-| Detect every kind of free-text personal data | Rules cover 10 types (IDs, cards, phones, emails, labelled accounts, addresses with a PIN code, deny-list terms). Names are masked only when the operator turns on the name model and the policy includes `PERSON` (ADR-0015); it found 28 of 31 names on the held-out set. Otherwise a name typed in a prompt goes to the provider, as does a date of birth or a medical condition written in words. |
+| Detect every kind of free-text personal data | Rules cover 10 types (IDs, cards, phones, emails, labelled accounts, addresses with a PIN code, deny-list terms), plus passwords and keys when the policy includes `SECRET` (ADR-0017). Names are masked only when the operator turns on the name model and the policy includes `PERSON` (ADR-0015); it found 28 of 31 names on the held-out set. Otherwise a name typed in a prompt goes to the provider, as does a date of birth or a medical condition written in words. |
 | Prompt-injection detection | No classifier for malicious prompts. |
 | Cache tool-using, high-temperature, multi-choice or image requests | These are bypassed on purpose: their answers vary or depend on live data. |
 | Guarantee zero false semantic hits | The guard is heuristic. The held-out eval still found 1 false hit in 21 ("Mark the invoice as paid" vs "as unpaid"). |

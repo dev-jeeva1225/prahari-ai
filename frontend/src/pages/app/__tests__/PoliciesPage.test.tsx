@@ -57,7 +57,7 @@ describe('PoliciesPage', () => {
     setup(false)
     expect(await screen.findByText('default')).toBeInTheDocument()
     expect(screen.getByText('Exact + semantic')).toBeInTheDocument()
-    expect(screen.getByText('All except names')).toBeInTheDocument()
+    expect(screen.getByText('All except passwords and keys, names')).toBeInTheDocument()
     expect(await screen.findByText('key.created')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })
@@ -117,6 +117,19 @@ describe('PoliciesPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: /purge cache/i }))
     expect(await screen.findByText(/purged 7 cache entries/i)).toBeInTheDocument()
+  })
+
+  it('offers passwords and keys as an opt-in type', async () => {
+    const { calls } = setup(true)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    const secrets = within(dialog).getByRole('checkbox', { name: 'Passwords and keys' })
+    expect(secrets).not.toBeChecked()
+    await userEvent.click(secrets)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save policy' }))
+
+    const body = JSON.parse(calls.find((c) => c.method === 'PUT')!.body!)
+    expect(body.piiTypes).toContain('SECRET')
   })
 
   it('keeps person names unavailable while the server has them off', async () => {

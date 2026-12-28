@@ -79,7 +79,7 @@ class NameDetectionIntegrationTest extends IntegrationTestBase {
     }
 
     private String keyWithNames() {
-        Set<PiiType> types = EnumSet.copyOf(PiiType.RULE_BASED);
+        Set<PiiType> types = EnumSet.copyOf(PiiType.STANDARD);
         types.add(PiiType.PERSON);
         Policy policy = policies.insert(new Policy(null, tenantId(), "names-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
                 types, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of()));

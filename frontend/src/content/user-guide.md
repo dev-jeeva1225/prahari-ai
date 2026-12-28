@@ -319,7 +319,7 @@ A key's policy is chosen when you create the key. The dashboard cannot move a ke
 |---|---|---|
 | **Name** | Up to 60 characters | Empty |
 | **Personal data** | Redact, Block or Allow | Redact |
-| **Types to hide** | Which kinds of personal data to look for | All except person names |
+| **Types to hide** | Which kinds of personal data to look for | All except passwords and keys, and person names |
 | **Deny-list terms** | Your own words to hide, such as a client name | None |
 | **Banned phrases in answers** | Words the AI must not say to your customers | None |
 | **Cache responses** | Use stored answers again | On |
@@ -343,7 +343,7 @@ The ready-made `default` policy allows 120 requests and 200,000 tokens a minute.
 
 **Before you choose Block:** Prahari checks the whole request, not only the new message. A phone number in your system instructions blocks every request. A refused message that stays in the chat history blocks the next one too, so remove it before you send again.
 
-**Before you choose Allow:** your deny-list and name hiding are not used. Prahari does not cache a request in which it finds one of the pattern types, such as a PAN or a phone number. Deny-list words and names can reach the cache and the request log as typed.
+**Before you choose Allow:** your deny-list and name hiding are not used. Prahari does not cache a request in which it finds one of the pattern types, such as a PAN or a phone number. Deny-list words, names, passwords and keys can reach the cache and the request log as typed.
 
 ![The policy form with the three personal data modes and the types to hide](/guide-images/policy-pii.webp)
 
@@ -361,6 +361,7 @@ The ready-made `default` policy allows 120 requests and 200,000 tokens a minute.
 | Bank account | `a/c no 123456789012` | 9 to 18 digits, right after words such as "a/c no" or "account number is" |
 | Postal address | `Flat 302, MG Road, Pune 411001` | Needs a word such as road, nagar, sector or flat, and must end with a 6-digit PIN code |
 | Deny-list terms | `Project Orion` | Words you add yourself |
+| Passwords and keys | `password: Rain@2020` | Off by default: tick **Passwords and keys** in the policy. Finds passwords, API keys, tokens and private keys that have a label or a known format |
 | Person names | `Priya Sharma` | Off by default. See below |
 
 Prahari does not find everything. Dates of birth, passport, voter ID and driving licence numbers, and an illness described in words all go through. Names go through unless you turn them on. Add your own important words to the deny-list.

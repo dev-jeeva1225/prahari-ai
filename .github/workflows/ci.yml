@@ -115,6 +115,21 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  benchmark:
+    name: Masking image and benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build -f benchmark/Dockerfile -t prahari-mask .
+      - name: Mask one line with the network off
+        run: |
+          out=$(echo "PAN ABCPE1234F, password is Rain@2020" | docker run --rm -i --network none prahari-mask)
+          test "$out" = "PAN [PAN_1], password is [SECRET_1]"
+      - name: Run the public benchmark cases with the network off
+        run: docker run --rm --network none prahari-mask benchmark
+
   secrets-scan:
     name: Secret scan
     runs-on: ubuntu-latest

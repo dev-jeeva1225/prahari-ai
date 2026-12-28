@@ -51,7 +51,7 @@ class NameRedactionTest {
     @Test
     void theModelIsNotCalledUnlessThePolicyAsksForNames() {
         FakeNameFinder model = new FakeNameFinder("Ravi");
-        new RedactionSession(PiiType.RULE_BASED, List.of(), model).redact("Ravi paid 9876543210");
+        new RedactionSession(PiiType.STANDARD, List.of(), model).redact("Ravi paid 9876543210");
         assertThat(model.calls.get()).isZero();
     }
 

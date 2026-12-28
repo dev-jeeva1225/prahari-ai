@@ -128,6 +128,8 @@ public final class RedactionSession {
                 String d = PiiDetector.digitsOnly(value);
                 yield d.length() > 10 ? d.substring(d.length() - 10) : d;
             }
+            // Case matters in a password or key, so two values are the same only when identical.
+            case SECRET -> value;
             case EMAIL, UPI, PAN, IFSC, CUSTOM -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
             // "Flat 3,  MG Road" and "flat 3, mg road" are the same address; "Ravi  Kumar" and "ravi kumar" the same name.
             case ADDRESS, PERSON -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");

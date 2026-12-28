@@ -1,6 +1,6 @@
 # Prahari AI
 
-OpenAI-compatible LLM gateway: PII redaction (Indian IDs, bank accounts, addresses, per-policy deny-lists, opt-in person names), exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard, and Ask Prahari (a docs assistant that calls its model through the gateway). Portfolio project of Jeevan Allu, built to run at zero cost.
+OpenAI-compatible LLM gateway: PII redaction (Indian IDs, bank accounts, addresses, per-policy deny-lists, opt-in secrets and person names), exact + entity-guarded semantic cache, budgets, rate limits, provider failover, React dashboard, and Ask Prahari (a docs assistant that calls its model through the gateway). Portfolio project of Jeevan Allu, built to run at zero cost.
 
 New to the repo? Read `learnings/README.md` first: the functional overview, prerequisites, HLD and LLD written for newcomers. `docs/ARCHITECTURE.md` is the precise reference.
 
@@ -11,7 +11,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 - **PR descriptions:** never add a "Generated with Claude Code" line. Commits keep the `Co-Authored-By` trailer.
 - **Secrets:** never read, print or commit `.env`, `.env.local` or API keys. The user types keys into `.env` / Render / Vercel. Never ask for a key in chat.
 - **Data:** synthetic data only. Valid-looking Aadhaar numbers must be generated with `Checksums.verhoeffCheckDigit`; never use real personal data.
-- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`, PII detectors against `evals/pii/holdout.jsonl` or `evals/pii/names/holdout.jsonl`, or Ask Prahari's search, prompt or threshold against `evals/ask/holdout.jsonl`; new adversarial cases go into the dev sets only.
+- **Honest numbers:** README "Measured results" come only from `evals/results/` and `loadtest/results/`. Never tune the guard against `evals/cache/holdout.jsonl`, PII detectors against `evals/pii/holdout.jsonl`, `evals/pii/names/holdout.jsonl` or `evals/pii/secrets/holdout.jsonl`, or Ask Prahari's search, prompt or threshold against `evals/ask/holdout.jsonl`; new adversarial cases go into the dev sets only.
 - Keep CodeQL job names `Analyze (java-kotlin)` and `Analyze (javascript-typescript)`: branch protection requires them.
 
 ## Status (Dec 2026)
@@ -22,6 +22,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 - **Deployed (Dec 2026).** Dashboard and public pages: `https://prahari-ai-sigma.vercel.app` (Vercel, root `frontend/`). PaySetu chatbot: `https://paysetu-support.vercel.app` (Vercel, root `examples/paysetu-support/`, key `paysetu-bot`). Backend: `https://prahari-ai-csfx.onrender.com` (Render free) on Neon. Runbook: `docs/DEPLOYMENT.md`.
 - Deploy notes: first deploy was OOM-killed at startup; fixed by loading ONNX without Spring AI (PR #25). `PRAHARI_TRUSTED_PROXY_HOPS=4` on Render: through the Vercel rewrite `X-Forwarded-For` is `client, Vercel, Cloudflare, Render`, found with the admin-only `/api/v1/network-check` (PR #29); verified 6 of 10 burst demo runs allowed. Direct calls to the Render URL have one entry fewer and can spoof past the per-IP demo limit (global limit still applies). Gemini and Groq free-tier keys enabled.
 - Late Dec 2026: output guard (PR #54), assistant named Juno (PR #57), redesigned public pages and dashboard (PR #58), `?next=` sign-in redirect (PR #67), show-password button (PR #69), 6-minute product tour video (PR #70), user guide at `/guide` with a PDF (PR #71), reserved built-in key names and a complete demo switch (PR #72).
+- Data-leakage challenge feedback (Dec 28, 2026; deadline Jan 4, 2027): opt-in `SECRET` type and `benchmark/` (masking without the server, harness adapter, Docker image), ADR-0017. `RULE_BASED` is now `PiiType.STANDARD`.
 - Next: resume bullets, LinkedIn launch. Features are frozen unless an interviewer or client asks. Live links are in the README and the portfolio site.
 
 ## Layout
@@ -34,6 +35,7 @@ New to the repo? Read `learnings/README.md` first: the functional overview, prer
 | `learnings/` | Newcomer guide: `01-functional-overview`, `02-prerequisites` (concepts + every technology), `03-high-level-design`, `04-low-level-design` |
 | `docs/` | `ARCHITECTURE.md` (reference), `adr/` (decisions with dated update notes), `QUESTIONNAIRE.md` (common questions and answers), `LOCAL_TESTING.md` (step-by-step local runbook), `PLAN.md` (original plan + status note) |
 | `evals/` | Cache-safety, PII and Ask Prahari datasets, generators, result reports |
+| `benchmark/` | Masking without the server (`mask`), Drawerrr harness adapter, Docker image, public result |
 | `loadtest/` | k6 script and laptop results |
 | `deploy/` | docker-compose, Render blueprint, nginx, Prometheus/Grafana |
 
@@ -59,7 +61,7 @@ cd examples/paysetu-support && npx vitest run && npm run build
 
 Ports: backend 8080 (metrics on management port 9091), dashboard 5173, chatbot 5174. Full local walkthrough: `docs/LOCAL_TESTING.md`.
 
-Current test baseline: 664 backend runs (300 are randomised repeats of the streaming output-guard tests; +4 eval suites, skipped unless `PRAHARI_EVALS=true`), 78 frontend, 38 chatbot. Coverage 92.4% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.3% overall; it moves ~0.1–0.2 between runs.
+Current test baseline: 722 backend runs (300 are randomised repeats of the streaming output-guard tests; +5 eval suites, skipped unless `PRAHARI_EVALS=true`), 79 frontend, 38 chatbot. Coverage 92.5% core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.3% overall; it moves ~0.1–0.2 between runs.
 
 ## Conventions
 

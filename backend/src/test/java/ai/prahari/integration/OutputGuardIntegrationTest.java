@@ -56,7 +56,7 @@ class OutputGuardIntegrationTest extends IntegrationTestBase {
 
     private Policy policy(OutputRules rules) {
         return policies.insert(new Policy(null, tenantId(), "guard-" + uniqueText(), Policy.PiiMode.REDACT,
-                PiiType.RULE_BASED, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of(), rules));
+                PiiType.STANDARD, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of(), rules));
     }
 
     private String request(String prompt, boolean stream) {

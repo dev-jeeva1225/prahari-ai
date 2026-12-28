@@ -53,7 +53,7 @@ and non-goals"). Names and addresses were also out of scope for v1; addresses ca
 | FR-3 | Authenticate by API key; each key has a tenant and a policy | `tenancy/ApiKeyService` |
 | FR-4 | Per-key token-bucket limits (requests/min, tokens/min), `429` + `Retry-After` | `ratelimit/RateLimiter` |
 | FR-5 | Per-key daily/monthly INR budgets, `429 insufficient_quota` | `budget/BudgetService` |
-| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, a policy's own deny-list terms and, opt-in, person names (local NER model); policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
+| FR-6 | Detect Aadhaar, PAN/GSTIN, card, UPI, IFSC, phone, email, labelled bank account numbers, postal addresses with a PIN code, a policy's own deny-list terms and, opt-in, passwords and keys and person names (local NER model); policy `REDACT` / `BLOCK` / `ALLOW` | `pii/*` |
 | FR-7 | Restore masked values in responses, including streams | `pii/RedactionSession`, `pii/StreamingRestorer` |
 | FR-8 | Exact cache | `cache/CacheKeys`, `cache/ResponseCache` |
 | FR-9 | Semantic cache with an entity guard | `cache/EntityFingerprint`, `cache/ContentGuard` |
@@ -793,7 +793,7 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 664 backend (300 are randomised repeats of the streaming output-guard tests) + 78 frontend + 38 chatbot tests, plus 4 eval suites; 92.4% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.3% overall | README |
+| Tests and coverage | 722 backend (300 are randomised repeats of the streaming output-guard tests) + 79 frontend + 38 chatbot tests, plus 5 eval suites; 92.5% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.3% overall | README |
 
 How to read these:
 

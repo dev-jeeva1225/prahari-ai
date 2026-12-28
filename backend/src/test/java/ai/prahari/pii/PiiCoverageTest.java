@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Bank accounts, postal addresses and deny-listed terms. */
 class PiiCoverageTest {
 
-    private static final Set<PiiType> ALL = PiiType.RULE_BASED;
+    private static final Set<PiiType> ALL = PiiType.STANDARD;
 
     private static List<PiiDetector.Match> detect(String text) {
         return PiiDetector.detect(text, ALL);

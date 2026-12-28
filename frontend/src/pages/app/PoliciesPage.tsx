@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relativeTime } from '@/lib/format'
-import { AuditEventSchema, DemoModelSchema, PiiStatusSchema, PiiTypes, PolicySchema, RuleBasedPiiTypes, type PiiStatus, type Policy } from '@/lib/schemas'
+import { AuditEventSchema, DemoModelSchema, PiiStatusSchema, PiiTypes, PolicySchema, StandardPiiTypes, type PiiStatus, type Policy } from '@/lib/schemas'
 
 type PolicyInput = Omit<Policy, 'id' | 'tenantId'>
 type PiiMode = Policy['piiMode']
@@ -33,6 +33,7 @@ const piiLabels: Record<PiiType, string> = {
   ACCOUNT: 'Bank account',
   ADDRESS: 'Postal address',
   CUSTOM: 'Deny-list terms',
+  SECRET: 'Passwords and keys',
   PERSON: 'Person names',
 }
 
@@ -44,11 +45,14 @@ const namesHint: Record<PiiStatus['names'], string> = {
   FAILED: 'The name model failed to load on this server. Check the server log.',
 }
 
-/** "All", "All except names" or the chosen types, for a policy card. */
+/** "All", all but the opt-in types that are off, or the chosen types, for a policy card. */
 function piiSummary(types: readonly PiiType[]): ReactNode {
   if (types.length === PiiTypes.length) return 'All'
   if (types.length === 0) return 'None'
-  if (!types.includes('PERSON') && RuleBasedPiiTypes.every((t) => types.includes(t))) return 'All except names'
+  if (StandardPiiTypes.every((t) => types.includes(t))) {
+    const off = [!types.includes('SECRET') && 'passwords and keys', !types.includes('PERSON') && 'names'].filter(Boolean)
+    return `All except ${off.join(', ')}`
+  }
   return (
     <span className="flex flex-wrap gap-1">
       {types.map((t) => (
@@ -66,7 +70,7 @@ function parseTerms(text: string): string[] {
 const defaults: PolicyInput = {
   name: '',
   piiMode: 'REDACT',
-  piiTypes: [...RuleBasedPiiTypes],
+  piiTypes: [...StandardPiiTypes],
   cacheEnabled: true,
   semanticCacheEnabled: true,
   similarityThreshold: 0.9,

@@ -20,3 +20,4 @@ backend/.jqwik-database
 # Claude Code personal settings
 .claude/settings.local.json
 .claude/worktrees/
+benchmark/build/

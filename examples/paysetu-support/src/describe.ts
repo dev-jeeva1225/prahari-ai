@@ -13,6 +13,7 @@ const PII_LABELS: Record<string, string> = {
   ACCOUNT: 'bank account number',
   ADDRESS: 'postal address',
   CUSTOM: 'deny-listed term',
+  SECRET: 'password or key',
 }
 
 export function providerLabel(provider: string | null): string {

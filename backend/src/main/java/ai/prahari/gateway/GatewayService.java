@@ -346,14 +346,14 @@ public class GatewayService {
     }
 
     /**
-     * Replaces every rule-based PII value with a non-restorable {@code [TYPE]} mask before storage.
+     * Replaces every standard PII value with a non-restorable {@code [TYPE]} mask before storage.
      * Names are not scrubbed here: the name model is opt-in and too slow to run on every stored text.
      */
     static String maskForStorage(String text) {
         if (text == null) {
             return null;
         }
-        List<PiiDetector.Match> matches = PiiDetector.detect(text, PiiType.RULE_BASED);
+        List<PiiDetector.Match> matches = PiiDetector.detect(text, PiiType.STANDARD);
         if (matches.isEmpty()) {
             return text;
         }
@@ -367,16 +367,16 @@ public class GatewayService {
     }
 
     /**
-     * True when the redacted request may still hold rule-based PII: ALLOW mode, or a policy that
-     * skips some rule-based type. Names are not counted, as before name detection existed: they
-     * are masked only by policies that turn {@link PiiType#PERSON} on.
+     * True when the redacted request may still hold standard PII: ALLOW mode, or a policy that
+     * skips some standard type. The opt-in types are not counted: secrets and names are masked only
+     * by policies that turn {@link PiiType#SECRET} or {@link PiiType#PERSON} on.
      */
     private static boolean mayHoldRawPii(GatewayContext ctx, Policy policy) {
-        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(PiiType.RULE_BASED);
+        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(PiiType.STANDARD);
     }
 
     private static boolean containsDetectablePii(ObjectNode request) {
-        RedactionSession probe = new RedactionSession(PiiType.RULE_BASED);
+        RedactionSession probe = new RedactionSession(PiiType.STANDARD);
         for (JsonNode message : request.get("messages")) {
             probe.redact(CacheKeysAccess.content(message));
             forEachToolArguments(message, (fn, args) -> probe.redact(args));

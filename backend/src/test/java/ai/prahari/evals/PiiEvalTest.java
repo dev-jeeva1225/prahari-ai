@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class PiiEvalTest {
     private record Item(PiiType type, String value) {
     }
 
-    private static final class Counts {
+    static final class Counts {
         int tp;
         int fp;
         int fn;
@@ -55,7 +56,7 @@ class PiiEvalTest {
         }
     }
 
-    private static final class Result {
+    static final class Result {
         final Map<PiiType, Counts> perType = new EnumMap<>(PiiType.class);
         final Counts total = new Counts();
         final List<String> errors = new ArrayList<>();
@@ -66,8 +67,8 @@ class PiiEvalTest {
 
     @Test
     void piiDetectionQuality() throws Exception {
-        Result dev = evaluate("pii/cases.jsonl");
-        Result holdout = evaluate("pii/holdout.jsonl");
+        Result dev = evaluate("pii/cases.jsonl", PiiType.STANDARD);
+        Result holdout = evaluate("pii/holdout.jsonl", PiiType.STANDARD);
 
         StringBuilder md = new StringBuilder();
         md.append("# PII detection eval\n\n")
@@ -77,6 +78,7 @@ class PiiEvalTest {
                 .append("invoice numbers, timestamps, OTPs, pin codes, toll-free numbers, account balances, prose ")
                 .append("that mentions a road or a flat rate).\n\n")
                 .append("`PERSON` (names) is measured by `NameEvalTest` in `names-eval.md`. ")
+                .append("`SECRET` is measured by `SecretEvalTest` in `secrets-eval.md`. ")
                 .append("`CUSTOM` (a policy's deny-list) is not measured: it matches the policy's own terms exactly ")
                 .append("and is covered by unit tests.\n\n");
 
@@ -100,22 +102,23 @@ class PiiEvalTest {
         assertThat(dev.total.recall()).as("dev PII recall").isGreaterThanOrEqualTo(0.95);
     }
 
-    private static Result evaluate(String file) throws Exception {
+    /** {@code <cut>} splits vendor key prefixes in the files so secret scanners do not flag them. */
+    static Result evaluate(String file, Set<PiiType> types) throws Exception {
         List<JsonNode> cases = EvalFiles.readJsonl(EvalFiles.evalsDir().resolve(file));
         Result r = new Result();
         r.cases = cases.size();
-        for (PiiType t : PiiType.RULE_BASED) {
+        for (PiiType t : types) {
             if (t != PiiType.CUSTOM) {
                 r.perType.put(t, new Counts());
             }
         }
         for (JsonNode c : cases) {
-            String text = c.get("text").stringValue();
+            String text = c.get("text").stringValue().replace("<cut>", "");
             List<Item> expected = new ArrayList<>();
             for (JsonNode e : c.get("expected")) {
-                expected.add(new Item(PiiType.valueOf(e.get("type").stringValue()), e.get("value").stringValue()));
+                expected.add(new Item(PiiType.valueOf(e.get("type").stringValue()), e.get("value").stringValue().replace("<cut>", "")));
             }
-            List<Item> detected = PiiDetector.detect(text, PiiType.RULE_BASED).stream()
+            List<Item> detected = PiiDetector.detect(text, types).stream()
                     .map(m -> new Item(m.type(), m.value()))
                     .toList();
 
@@ -149,7 +152,7 @@ class PiiEvalTest {
         return r;
     }
 
-    private static void table(StringBuilder md, Result r) {
+    static void table(StringBuilder md, Result r) {
         md.append("| Type | TP | FP | FN | Precision | Recall | F1 |\n|---|---:|---:|---:|---:|---:|---:|\n");
         for (var e : r.perType.entrySet()) {
             Counts k = e.getValue();

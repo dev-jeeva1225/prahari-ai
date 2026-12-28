@@ -1,0 +1,25 @@
+#!/bin/sh
+# Masks standard input with Prahari's detector: echo "PAN ABCPE1234F" | benchmark/mask
+# Needs only Java 21. Compiles the detector on first use and again when its source changes.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+src="$here/../backend/src/main/java"
+out="$here/build/classes"
+if [ -n "${JAVA_HOME:-}" ]; then PATH="$JAVA_HOME/bin:$PATH"; fi
+command -v java >/dev/null 2>&1 || { echo "Java 21 not found. Install it, or use benchmark/Dockerfile." >&2; exit 1; }
+
+if [ -d "$src" ]; then
+  # One directory per source version, published by a rename and never changed or removed, so
+  # processes that start together cannot break each other.
+  out="$here/build/$(cat "$src"/ai/prahari/pii/*.java | cksum | tr ' ' '-')"
+  if [ ! -d "$out" ]; then
+    command -v javac >/dev/null 2>&1 || { echo "javac not found: a Java 21 JDK is needed, not only a JRE." >&2; exit 1; }
+    mkdir -p "$here/build"
+    tmp=$(mktemp -d "$here/build/tmp.XXXXXX")
+    javac --release 21 -encoding UTF-8 -nowarn -d "$tmp" -sourcepath "$src" "$src/ai/prahari/pii/MaskCli.java" >&2
+    # If another process published first, mv puts ours inside its directory; drop that copy.
+    mv "$tmp" "$out" 2>/dev/null || true
+    rm -rf "$tmp" "$out/$(basename "$tmp")"
+  fi
+fi
+exec java -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xshare:auto -cp "$out" ai.prahari.pii.MaskCli "$@"

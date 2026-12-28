@@ -17,6 +17,44 @@ An open-source, OpenAI-compatible LLM gateway. It cuts AI bills, stops personal-
 | Dashboard (read-only demo viewer, one click) | https://prahari-ai-sigma.vercel.app/login |
 | PaySetu, an example support chatbot that calls the LLM through Prahari | https://paysetu-support.vercel.app |
 
+## Check the masking in two minutes
+
+No database, API key or model needed. This runs the gateway's own masking code with the network off:
+
+```bash
+docker build -f benchmark/Dockerfile -t prahari-mask .
+echo "Aadhaar 2345 6789 0124, PAN ABCPE1234F, password is Rain@2020" | docker run --rm -i --network none prahari-mask
+```
+
+```
+Aadhaar [AADHAAR_1], PAN [PAN_1], password is [SECRET_1]
+```
+
+| Evidence | Where |
+|---|---|
+| See it happen: what the customer typed, what the AI received | [Live demo](https://prahari-ai-sigma.vercel.app/demo), PII scenario ([screenshot](docs/images/demo-pii.png)) |
+| A test that reads the exact request the provider receives and finds no raw value | [`PiiNeverLeavesIntegrationTest`](backend/src/test/java/ai/prahari/integration/PiiNeverLeavesIntegrationTest.java) |
+| Precision and recall for each data type, with every miss listed | [Personal data](evals/results/pii-eval.md), [passwords and keys](evals/results/secrets-eval.md), [names](evals/results/names-eval.md) |
+| Drawerrr data-leakage benchmark, public cases | [Result](benchmark/results/public-text.md); rerun it with `docker run --rm --network none prahari-mask benchmark` |
+| Private cases, or no Docker | [benchmark/README.md](benchmark/README.md) |
+
+The whole product (gateway, PostgreSQL and dashboard) also starts with one command. The first build takes about 4 minutes; then open http://localhost:3000/demo:
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile app up --build
+```
+
+### What Prahari protects
+
+| Protected in prompts | Not protected |
+|---|---|
+| Aadhaar, PAN and GSTIN | Passport, voter ID, driving licence, foreign IDs such as SSN |
+| Payment cards, UPI IDs, IFSC codes, labelled bank account numbers | IBANs, CVVs, card PINs, one-time codes |
+| Indian mobile numbers, emails, postal addresses with a PIN code | Landlines, foreign phone numbers, IP addresses, dates of birth |
+| Each policy's own deny-list terms | Sensitive facts described in words, such as an illness |
+| Opt-in: passwords, API keys, tokens, JWTs and private keys, by label or known format | Secrets with neither, split into pieces, or encoded without a label |
+| Opt-in: person names (needs the name model) | Data an agent sends through its own tools: Prahari does not run or approve tool calls |
+
 Hosted at zero cost: Render free tier for the backend, Neon for Postgres, Vercel for both frontends. The backend sleeps when idle, so the first request after a quiet spell takes about a minute while it wakes up; the pages show a banner while that happens.
 
 ---
@@ -108,6 +146,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 **Privacy**
 - Detects Aadhaar (Verhoeff checksum), PAN (holder-type check, including the PAN inside a GSTIN), payment cards (Luhn), UPI IDs, IFSC codes, Indian mobile numbers and emails, also when written with Devanagari or fullwidth digits.
 - Detects labelled bank account numbers, postal addresses that end in a PIN code, and each policy's own deny-list of terms (client or project names).
+- Opt-in: passwords, API keys, access tokens, JWTs and private keys, found by label or by known format ([ADR-0017](docs/adr/0017-opt-in-secret-detection.md)).
 - Opt-in: person names, found by a small NER model (distilbert-NER, int8) running in-process. Off by default because it adds about 110 MB of memory and about 0.4 s per message on the free plan; when a policy needs names and the model is not ready, the request is refused, never sent unmasked ([ADR-0015](docs/adr/0015-opt-in-person-name-detection.md)).
 - Replaces them with placeholders before the provider call and restores them in the response, including in streams where a placeholder is split across chunks.
 - Per-key policy: `REDACT`, `BLOCK` or `ALLOW`.
@@ -181,7 +220,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Cache eval measured on 2026-12-11, PII eval on 2026-12-14, person-name eval on 2026-12-15, docs-search eval on 2026-12-28, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII and secret evals on 2026-12-28, person-name eval on 2026-12-15, docs-search eval on 2026-12-28, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
@@ -189,12 +228,13 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
+| Passwords and keys (opt-in) | 100% precision and recall on a 42-case held-out set (25 secrets, 17 look-alikes) committed before the detector; same author, so a sanity check, not a benchmark | `evals/` secret sets |
 | Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
 | Ask Prahari search: a section holding the answer in the top 5 | 83.3% (25 of 30) on a held-out set written before the search code, MRR@10 0.666; 88.6% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 664 backend (300 are randomised repeats of the streaming output-guard tests) + 78 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.3% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 722 backend (300 are randomised repeats of the streaming output-guard tests) + 79 frontend + 38 chatbot, plus 5 eval suites / 92.5% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.3% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -302,6 +342,7 @@ prahari-ai/
 ├── frontend/           React 19 + TypeScript + Vite + Tailwind (dashboard and public pages)
 ├── examples/
 │   └── paysetu-support/  example customer chatbot (OpenAI SDK, Vercel Function)
+├── benchmark/          masking without the server, and the data-leakage benchmark adapter
 ├── evals/              cache-safety, PII and docs-search datasets, generators, results
 ├── loadtest/           k6 script and laptop results
 ├── learnings/          newcomer guide: functional overview, prerequisites, HLD, LLD

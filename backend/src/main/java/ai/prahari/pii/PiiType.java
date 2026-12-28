@@ -10,8 +10,8 @@ import java.util.Set;
  * it only matches a number the text itself calls an account, which is stronger evidence than
  * the shape of the digits (a 12-digit account number can also pass the Aadhaar checksum).
  *
- * <p>{@link #PERSON} is the only type found by a model rather than by rules, and it is opt-in:
- * see {@link #RULE_BASED}.
+ * <p>{@link #SECRET} and {@link #PERSON} are opt-in: a policy masks them only when it lists them.
+ * Every other type is in {@link #STANDARD}.
  *
  * <p>Type names are at most seven letters: {@link StreamingRestorer} and
  * {@link RedactionSession#MAX_PLACEHOLDER_LENGTH} rely on that bound.
@@ -29,16 +29,23 @@ public enum PiiType {
     /** Terms from the policy's own deny-list, such as an internal project or client name. */
     CUSTOM,
     /**
+     * Credentials: API keys, access tokens, JWTs, private keys and passwords
+     * ({@link SecretDetector}, ADR-0017). Found by rules, but opt-in, so policies written before
+     * it existed keep their behaviour and still count as full policies.
+     */
+    SECRET,
+    /**
      * Person names, found by a small NER model ({@link NameFinder}). Settled after every other
      * type: any rule match wins an overlap, and the rest of the name is still masked. Needs the
-     * model, which is off unless the operator turns it on, so it is not in {@link #RULE_BASED}.
+     * model, which is off unless the operator turns it on, so it is not in {@link #STANDARD}.
      */
     PERSON;
 
     /**
-     * Every type found by rules (patterns, checksums, word lists) with no model: all types except
-     * {@link #PERSON}. These are always available, so a policy that redacts all of them counts as
-     * a full policy, and stored text is scrubbed of them.
+     * The personal-data types every policy starts with: all types except the opt-in
+     * {@link #SECRET} and {@link #PERSON}. They need no model, so a policy that redacts all of
+     * them counts as a full policy, and stored text is scrubbed of them.
      */
-    public static final Set<PiiType> RULE_BASED = Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(PERSON)));
+    public static final Set<PiiType> STANDARD =
+            Collections.unmodifiableSet(EnumSet.complementOf(EnumSet.of(SECRET, PERSON)));
 }

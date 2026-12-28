@@ -5,12 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Finds personal data in free text: Indian identifiers (Aadhaar, PAN, UPI, IFSC, bank accounts),
  * cards, phones, emails, postal addresses, a policy's own deny-listed terms and, when a policy
- * asks for them, person names.
+ * asks for them, credentials and person names.
  *
  * <p>Each type is one or more {@link Detector}s in {@link #BUILT_IN}. Most are a regular expression
  * for the shape plus, where one exists, a checksum or structural rule that rejects look-alikes;
@@ -76,7 +77,9 @@ public final class PiiDetector {
                     Pattern.compile("(?<![\\d])\\d(?:[ -]?\\d){12,18}(?![\\d])"),
                     v -> {
                         String d = digitsOnly(v);
-                        return d.length() >= 13 && d.length() <= 19 && Checksums.luhnValid(d);
+                        // "0000 0000 0000 0000" passes the Luhn check but is a dummy, never a card.
+                        return d.length() >= 13 && d.length() <= 19 && !d.chars().allMatch(c -> c == d.charAt(0))
+                                && Checksums.luhnValid(d);
                     }),
             new RegexDetector(PiiType.UPI,
                     Pattern.compile("(?<![\\w.@-])[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}(?![\\w@]|\\.[A-Za-z])"),
@@ -87,7 +90,14 @@ public final class PiiDetector {
             new RegexDetector(PiiType.PHONE,
                     Pattern.compile("(?<![\\d+])(?:\\+?91[ -]?|0)?[6-9]\\d{4}[ -]?\\d{5}(?![\\d])"),
                     v -> true),
-            new AddressDetector());
+            new AddressDetector(),
+            new SecretDetector());
+
+    /** Types whose shape is mostly digits, so part of a UUID can look like one. */
+    private static final Set<PiiType> DIGIT_TYPES = Set.of(PiiType.AADHAAR, PiiType.CARD, PiiType.PHONE);
+
+    private static final Pattern UUID = Pattern.compile(
+            "(?<![A-Za-z0-9-])[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}(?![A-Za-z0-9-])");
 
     private PiiDetector() {
     }
@@ -104,7 +114,8 @@ public final class PiiDetector {
 
     /**
      * Returns non-overlapping matches ordered by position. When matches overlap the longest
-     * wins; on equal length the type declared first in {@link PiiType} wins. Runs in
+     * wins; on equal length the type declared first in {@link PiiType} wins. A secret is never cut:
+     * it is merged with a match it partly overlaps. Runs in
      * O(n log n) in the number of candidates, so dense input cannot make it quadratic.
      * {@code customTerms} are matched only when {@link PiiType#CUSTOM} is enabled, and
      * {@code nameFinder} is called only when {@link PiiType#PERSON} is. Names are settled after
@@ -130,6 +141,7 @@ public final class PiiDetector {
                 custom.find(folded, text, candidates);
             }
         }
+        dropUuidParts(folded, candidates);
         candidates.sort((a, b) -> {
             if (a.length() != b.length()) {
                 return Integer.compare(b.length(), a.length());
@@ -143,6 +155,9 @@ public final class PiiDetector {
         // nearest one starting after it are the only ones that can overlap c.
         TreeMap<Integer, Match> accepted = new TreeMap<>();
         for (Match c : candidates) {
+            if (c.type() == PiiType.SECRET) {
+                continue;
+            }
             Map.Entry<Integer, Match> before = accepted.floorEntry(c.start());
             if (before != null && before.getValue().end() > c.start()) {
                 continue;
@@ -153,12 +168,52 @@ public final class PiiDetector {
             }
             accepted.put(c.start(), c);
         }
+        candidates.stream().filter(c -> c.type() == PiiType.SECRET).forEach(c -> addSecret(text, c, accepted));
         if (enabled.contains(PiiType.PERSON)) {
             List<Match> names = new ArrayList<>();
             new NameDetector(nameFinder).find(folded, text, names);
             addNames(text, names, accepted);
         }
         return List.copyOf(accepted.values());
+    }
+
+    /**
+     * Adds a secret after the other rule-based matches are settled. Inside a longer match it is
+     * already masked. Where it only partly overlaps one, both are masked as one secret: in
+     * "app:pa$$word1@db.example.com" the tail also reads as an email, and keeping only the longer
+     * match would send half the password.
+     */
+    private static void addSecret(String text, Match secret, TreeMap<Integer, Match> accepted) {
+        int start = secret.start();
+        int end = secret.end();
+        Map.Entry<Integer, Match> at = accepted.lowerEntry(end);
+        while (at != null && at.getValue().end() > start) {
+            Match m = at.getValue();
+            if (m.start() <= start && m.end() >= end) {
+                return;
+            }
+            start = Math.min(start, m.start());
+            end = Math.max(end, m.end());
+            accepted.remove(at.getKey());
+            at = accepted.lowerEntry(end);
+        }
+        accepted.put(start, new Match(PiiType.SECRET, start, end, text.substring(start, end)));
+    }
+
+    /** Removes digit matches that are only a piece of a UUID, such as a request ID. */
+    private static void dropUuidParts(String folded, List<Match> candidates) {
+        if (candidates.stream().noneMatch(c -> DIGIT_TYPES.contains(c.type()))) {
+            return;
+        }
+        TreeMap<Integer, Integer> uuids = new TreeMap<>();
+        Matcher m = UUID.matcher(folded);
+        while (m.find()) {
+            uuids.put(m.start(), m.end());
+        }
+        candidates.removeIf(c -> {
+            Map.Entry<Integer, Integer> uuid = DIGIT_TYPES.contains(c.type()) ? uuids.floorEntry(c.start()) : null;
+            return uuid != null && c.end() <= uuid.getValue();
+        });
     }
 
     /**
