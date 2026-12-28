@@ -112,7 +112,7 @@ public class TenantBootstrap implements ApplicationRunner {
                 .orElseGet(() -> policies.insert(new Policy(null, tenantId, "default", Policy.PiiMode.REDACT,
                         // storeContent=false: visitors type into the public demo, and anything the
                         // detector misses must not be stored or shown to other anonymous viewers.
-                        PiiType.RULE_BASED, true, true, 0.90, 86_400, Set.of(), 120, 200_000, false, List.of())));
+                        PiiType.STANDARD, true, true, 0.90, 86_400, Set.of(), 120, 200_000, false, List.of())));
 
         UUID keyId = oldestActiveKey(tenantId, DEMO_KEY_NAME)
                 .orElseGet(() -> {

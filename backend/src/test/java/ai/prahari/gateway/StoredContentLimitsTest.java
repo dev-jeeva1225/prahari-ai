@@ -35,7 +35,7 @@ class StoredContentLimitsTest {
     void maskingBeforeTruncationLeavesNoPartialPii() {
         // A PAN straddling the cut: masked first, so no raw fragment can survive the truncation.
         String text = "x".repeat(GatewayService.MAX_STORED_CHARS - 5) + " ABCPE1234F";
-        String stored = GatewayService.truncateForStorage(GatewayService.maskForStorage(text));
+        String stored = GatewayService.truncateForStorage(GatewayService.maskForStorage(text, ai.prahari.pii.PiiType.STANDARD));
         assertThat(stored).doesNotContain("ABCPE").doesNotContain("1234F");
     }
 }

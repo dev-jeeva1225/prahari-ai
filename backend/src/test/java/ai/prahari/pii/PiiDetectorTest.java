@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class PiiDetectorTest {
 
-    private static final Set<PiiType> ALL = PiiType.RULE_BASED;
+    private static final Set<PiiType> ALL = PiiType.STANDARD;
 
     private static List<PiiDetector.Match> detect(String text) {
         return PiiDetector.detect(text, ALL);
@@ -197,5 +197,21 @@ class PiiDetectorTest {
         assertThat(detect("How do I reset my password? It has been 3 days.")).isEmpty();
         assertThat(detect("")).isEmpty();
         assertThat(detect(null)).isEmpty();
+    }
+
+    @Test
+    void digitsInsideAUuidAreNotACardAadhaarOrPhone() {
+        assertThat(detect("nil uuid 00000000-0000-0000-0000-000000000000")).isEmpty();
+        // Each group below passes a card, Aadhaar or phone rule on its own.
+        assertThat(detect("request 41111111-1111-1111-8111-987654321012 failed")).isEmpty();
+        assertThat(detect("id 550e8400-e29b-41d4-a716-" + "23456789012" + Checksums.verhoeffCheckDigit("23456789012")))
+                .isEmpty();
+        assertThat(detect("550e8400-e29b-41d4-a716-446655440000 paid with 4111-1111-1111-1111")).singleElement()
+                .satisfies(m -> assertThat(m.type()).isEqualTo(PiiType.CARD));
+    }
+
+    @Test
+    void allZerosIsNotACard() {
+        assertThat(detect("dummy 0000 0000 0000 0000")).isEmpty();
     }
 }

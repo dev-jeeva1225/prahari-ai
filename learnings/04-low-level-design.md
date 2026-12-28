@@ -88,7 +88,7 @@ Rules enforced by `backend/src/test/java/ai/prahari/arch/ArchitectureTest.java` 
 | `ApiKeyPrincipal` | Record `(keyId, tenantId, keyPrefix, keyName, policy)`. |
 | `Policy` | Record with `PiiMode { REDACT, BLOCK, ALLOW }`, PII types, cache flags, threshold, TTL, allowed models (empty = all), rpm, tpm, `storeContent`, `customTerms` (the deny-list, never null), `outputRules` (banned answer phrases, never null; `OutputRules.NONE` when off). A 14-argument constructor keeps older callers without an output guard. |
 | `PolicyRepository` | SQL for `policies`, including PostgreSQL array literals (`toPgArray`). |
-| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT every rule-based type, so not `PERSON`, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, the `docs-bot` key with ₹20/day and ₹200/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. `isBuiltInKeyName` reserves `demo-support-bot` and `docs-bot`; if older duplicates exist, start-up takes the oldest active key. `builtInKeyId(name)` returns the key Prahari uses now: the start-up key, or its replacement after a rotation. |
+| `TenantBootstrap` | `ApplicationRunner`. Idempotently creates the `demo` tenant ("Demo Fintech Co."), its `default` policy (REDACT every standard type, so not `SECRET` or `PERSON`, cache + semantic on, 0.90, 24 h, all models, 120 rpm, 200,000 tpm, `storeContent=false`), the `demo-support-bot` key with ₹50/day and ₹500/month, the `docs-bot` key with ₹20/day and ₹200/month, and the `viewer@demo.prahari` VIEWER user (password hash `!disabled`, never used). Creates or updates the OWNER from `PRAHARI_ADMIN_EMAIL`/`PRAHARI_ADMIN_PASSWORD` (≥ 12 characters); a changed password bumps `token_version`, signing out old sessions. Prints the demo key once only if `PRAHARI_PRINT_DEV_KEY=true`. `isBuiltInKeyName` reserves `demo-support-bot` and `docs-bot`; if older duplicates exist, start-up takes the oldest active key. `builtInKeyId(name)` returns the key Prahari uses now: the start-up key, or its replacement after a rotation. |
 
 ### 2.3 `ratelimit`
 
@@ -115,12 +115,14 @@ or the wait time. Bucket keys used in the code:
 
 | Class | Responsibility |
 |---|---|
-| `PiiType` | Enum `EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, PERSON`. Order breaks ties between same-length overlapping matches. Names have at most seven letters (the streaming hold-back depends on it). `RULE_BASED` = every type except `PERSON`: the types that need no model, used to decide whether a policy is full and what stored text is scrubbed of. |
-| `PiiDetector` | `detect(text, enabled[, customTerms[, names]])` → non-overlapping `Match(type, start, end, value)` list. Runs every `Detector` in `BUILT_IN` whose type is enabled, plus a `CustomTermsDetector` for the policy's terms, then resolves overlaps; when `PERSON` is enabled, `NameDetector`'s names are added last, keeping only the parts outside every rule match. Ten regex rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN; one labelled bank account rule) and `AddressDetector`. A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
+| `PiiType` | Enum `EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, SECRET, PERSON`. Order breaks ties between same-length overlapping matches. Names have at most seven letters (the streaming hold-back depends on it). `STANDARD` = every type except the opt-in `SECRET` and `PERSON`: what a new policy masks, used to decide whether a policy is full and what stored text is scrubbed of. |
+| `PiiDetector` | `detect(text, enabled[, customTerms[, names]])` → non-overlapping `Match(type, start, end, value)` list. Runs every `Detector` in `BUILT_IN` whose type is enabled, plus a `CustomTermsDetector` for the policy's terms, then resolves overlaps; when `PERSON` is enabled, `NameDetector`'s names are added last, keeping only the parts outside every rule match. Ten regex rules (two for Aadhaar: checksum-valid, and labelled by the word *Aadhaar* or *UIDAI* with no checksum, 12 or 16 digits; two for PAN: GSTIN and plain PAN; one labelled bank account rule) , `AddressDetector` and `SecretDetector`. Aadhaar, card and phone matches inside a UUID are dropped. A rule may report one regex group as the value, so the label is not masked. Runs on a same-length **folded** copy of the text. |
 | `Detector` | Package-private interface: `type()` and `find(folded, original, out)`. Adding a type = a `PiiType` value, a detector and a registry entry. |
 | `RegexDetector` | Record `(type, pattern, validator, group)`: a pattern for the shape plus a validator such as a checksum. |
 | `AddressDetector` | Finds addresses that end in a 6-digit PIN code by walking back over short segments to the earliest address word or numbered unit (algorithm in §4.1). |
-| `CustomTermsDetector` | Whole-word, case-insensitive match of a policy's deny-list, longest first, terms quoted; compiled patterns cached per term list (Caffeine, 256 lists). |
+| `CustomTermsDetector` | Whole-word, case-insensitive match of a policy's deny-list, longest first, terms quoted; compiled patterns cached per term list (a JDK map, emptied at 256 lists). |
+| `SecretDetector` | Finds credentials by shape (JWT, PEM key, vendor prefix, `Authorization` header, URL password) or by a label next to the value. Runs only when the policy includes `SECRET`. ADR-0017. |
+| `MaskCli` | Command line over `RedactionSession`, with no server or library; `benchmark/mask` and the benchmark adapter use it. |
 | `NameFinder` | Interface: `status()` (`OFF`, `LOADING`, `READY`, `FAILED`) and `find(text)` → `Span(start, end)` list. `NameFinder.OFF` always throws. ADR-0015. |
 | `NameDetector` | Record wrapping a `NameFinder`; reports its spans as `PERSON` matches. Reads the folded text, reports the original value. |
 | `OnnxNameModel` | distilbert-NER int8 on ONNX Runtime. `open(dir)` loads `model_int8.onnx`, `tokenizer.json` and `config.json` (person classes read from `id2label`). `find` truecases all-lowercase text, cuts it into pieces of ≤ 1,000 characters at whitespace (`NameSpans.chunks`), splits any piece over 512 tokens again, labels each word by its first sub-token, converts code-point offsets to UTF-16 (`codePointToUtf16`). Inference on a `NativeCallPool` (1 thread, 64 queued, 10 s per piece); 20 s deadline per `find`. |
@@ -128,7 +130,7 @@ or the wait time. Bucket keys used in the code:
 | `LoadingNameFinder` | The server's finder. `load(opener)` opens the model, runs one warm-up call, then `READY`, or `FAILED` on any exception or error (closing what it opened). `find` throws `NameDetectionUnavailableException` until ready and turns any failure into one (fail closed); caches results by SHA-256 of the text (Caffeine, 4,096 entries, 30 min), running the model outside the cache's lock so a virtual thread never pins its carrier. |
 | `NameDetectionUnavailableException` | Carries the finder's status; the gateway maps it to `503 pii_detector_unavailable`. |
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
-| `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
+| `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`, and `redactJson`, `restoreJson`, `jsonStreamingRestorer` for tool-call arguments (values unescaped by `JsonText` on the way in, escaped on the way out). Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
 
 ### 2.4b `guard` (ADR-0016)
@@ -422,8 +424,9 @@ classDiagram
     PHONE
     ADDRESS
     CUSTOM
+    SECRET
     PERSON
-    +RULE_BASED$ Set
+    +STANDARD$ Set
   }
   class PiiDetector {
     -BUILT_IN List~Detector~$
@@ -705,13 +708,14 @@ classDiagram
 | AADHAAR (labelled) | the word `Aadhaar` or `UIDAI`, then within 25 characters 12 or 16 digits with optional separators | none: the label is enough |
 | PAN (GSTIN form) | `\d{2}` + 5 letters + 4 digits + letter + `[1-9A-Z]` + `Z` + check char, 15 total | PAN holder type at position 6 **and** GSTIN mod-36 check |
 | PAN | 5 letters + 4 digits + 1 letter, no letters touching | 4th letter ∈ {A, B, C, F, G, H, L, J, P, T} |
-| CARD | 13–19 digits with optional space/hyphen separators | Luhn |
+| CARD | 13–19 digits with optional space/hyphen separators | Luhn, and not one repeated digit |
 | UPI | `handle@psp` where psp is letters only and not followed by `.letters` (that would be an email) | none |
 | IFSC | `\b[A-Z]{4}0[A-Z0-9]{6}\b` | none |
 | PHONE | optional `+91`/`91`/`0`, then `[6-9]\d{4}[ -]?\d{5}`, no digit or `+` before, no digit after | none |
 | ACCOUNT | label (`a/c`, `acct`, `acc`, `account`, `khata`) + optional `no`/`number`/`#` + optional `is`/`:`/`-`, then group 1: 9–18 digits with optional separators | not one repeated digit |
 | ADDRESS | `AddressDetector`, see below | — |
 | CUSTOM | `CustomTermsDetector`: `(?<![\p{L}\p{N}])(?:term1|term2|...)(?![\p{L}\p{N}])`, terms quoted, longest first, case-insensitive | — |
+| SECRET | `SecretDetector`: a credential's own shape, or label + separator + value; only when the policy includes `SECRET` | stricter for weaker separators; references and masks rejected |
 | PERSON | Not a rule: `NameDetector` asks the opt-in NER model (`OnnxNameModel`, ADR-0015); only when the policy includes `PERSON` | clean-up in `NameSpans` |
 
 A GSTIN is masked whole as `PAN`, because it embeds the holder's PAN. If the GSTIN's check
@@ -752,8 +756,8 @@ folded copy are valid in the original, and the **original** text is reported as 
 #### Overlap resolution (`detect`)
 
 ```text
-candidates = all (rule matches whose validator passes)
-sort candidates by: length descending, then PiiType order (EMAIL < ACCOUNT < AADHAAR < ... < ADDRESS < CUSTOM), then start
+candidates = all (rule matches whose validator passes), minus Aadhaar/card/phone matches inside a UUID
+sort candidates by: length descending, then PiiType order (EMAIL < ACCOUNT < AADHAAR < ... < ADDRESS < CUSTOM < SECRET), then start
 accepted = TreeMap<start, match>            // non-overlapping by construction
 for c in candidates:
     before = accepted.floorEntry(c.start)   // nearest accepted starting at or before c
@@ -790,6 +794,7 @@ normalize:
     AADHAAR, CARD → digits only
     PHONE        → last 10 digits ("+91 98765 43210" == "09876543210" == "9876543210")
     EMAIL, UPI, PAN, IFSC, CUSTOM → folded, lowercase
+    SECRET       → unchanged (case matters)
     ACCOUNT      → digits only
     ADDRESS, PERSON → folded, lowercase, runs of whitespace collapsed
 ```
@@ -904,7 +909,7 @@ bypassed, with an internal reason on `GatewayContext.cacheBypassReason`, when:
 | `logprobs_requested` | `logprobs: true` |
 | `last_message_not_user` | last role is not `user` |
 | `non_text_content` | any content part that is not `type: text`, in any message |
-| `unredacted_pii` | PII mode is `ALLOW`, or the policy masks only some types, **and** a probe with all types finds PII: caching would store raw PII |
+| `unredacted_pii` | PII mode is `ALLOW`, or the policy masks only some types, **and** a probe with all standard types, plus `SECRET` when the policy lists it, finds PII: caching would store raw PII |
 | `cache_error` | lookup threw (database or embedder failure); the request continues upstream |
 
 The bypass reason is not written to the request log or headers today; the log only records
@@ -1354,7 +1359,7 @@ Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied fi
 |---|---|---|---|
 | `id`, `tenant_id` | UUID | | UNIQUE (`tenant_id`, `name`) |
 | `pii_mode` | TEXT | `REDACT` | CHECK in (`REDACT`, `BLOCK`, `ALLOW`) |
-| `pii_types` | TEXT[] | the 10 rule-based types | V6; every type except `PERSON` |
+| `pii_types` | TEXT[] | the 10 standard types | V6; every type except `SECRET` and `PERSON` |
 | `cache_enabled`, `semantic_cache_enabled` | BOOLEAN | true, true | |
 | `similarity_threshold` | DOUBLE | 0.90 | CHECK 0.5–1.0 |
 | `cache_ttl_seconds` | INTEGER | 86400 | CHECK > 0; API allows 60–2,592,000 |
@@ -1859,6 +1864,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | `pii/ChecksumsTest` | unit | Verhoeff catches every single-digit change and adjacent swap; Luhn on known test cards |
 | `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not |
 | `pii/PiiCoverageTest` | unit | Labelled account numbers found, unlabelled or invalid ones not, and a labelled account wins over an Aadhaar-shaped number; addresses ending in a PIN code (multi-line too) found, PIN codes in prose not; deny-list terms whole-word, any case, quoted, only when `CUSTOM` is on; new types round-trip through redaction; every type name fits the placeholder bound; many PIN codes stay fast |
+| `pii/SecretDetectorTest`, `pii/MaskCliTest` | unit | Credentials found by label and by shape; prose, code and references left alone; cut-off private keys; opt-in; exact restore; hostile input stays fast; the command's options, files and errors |
 | `pii/NameSpansTest`, `pii/LoadingNameFinderTest`, `pii/NameRedactionTest` | unit (fake model) | Truecasing keeps length; chunks cover the text, cut at whitespace, never split a surrogate pair; name words joined across dots; honorifics, Hinglish particles, `'s` and full stops trimmed, initials kept; fail closed while loading, after a failed load and when one call fails; results cached; `[PERSON_n]` placeholders restore; an email or deny-listed term wins over a name; the model is never called unless `PERSON` is on |
 | `pii/OnnxNameModelTest` | unit + real model (skipped without `scripts/fetch-name-model.sh`) | Person labels read from `config.json`; code-point to UTF-16 mapping; with the model: a name found and ordinary words not, an emoji before a name, all-lowercase chat, a name past the 512-token window, a piece over 512 tokens split |
 | `common/NativeCallPoolTest` | unit | Runs on a platform thread; runtime exceptions pass through, checked ones are wrapped; timeout; fails fast when thread and queue are full |

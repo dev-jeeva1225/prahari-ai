@@ -3,12 +3,11 @@ package ai.prahari.pii;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 
 /**
  * Masks the terms a policy lists in its deny-list, such as a client or project name. Matching
@@ -17,8 +16,12 @@ import com.github.benmanes.caffeine.cache.Caffeine;
  */
 final class CustomTermsDetector implements Detector {
 
-    /** Compiled patterns per term list; policies change rarely, requests are many. */
-    private static final Cache<List<String>, Pattern> PATTERNS = Caffeine.newBuilder().maximumSize(256).build();
+    /**
+     * Compiled patterns per term list; policies change rarely, requests are many. Emptied when full.
+     * A plain JDK map, so rule-based masking needs no library and {@link MaskCli} runs on Java alone.
+     */
+    private static final ConcurrentMap<List<String>, Pattern> PATTERNS = new ConcurrentHashMap<>();
+    private static final int MAX_PATTERNS = 256;
 
     private final Pattern pattern;
 
@@ -37,7 +40,13 @@ final class CustomTermsDetector implements Detector {
                 .distinct()
                 .sorted(Comparator.comparingInt(String::length).reversed().thenComparing(Comparator.naturalOrder()))
                 .toList();
-        return cleaned.isEmpty() ? null : new CustomTermsDetector(PATTERNS.get(cleaned, CustomTermsDetector::compile));
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        if (PATTERNS.size() >= MAX_PATTERNS) {
+            PATTERNS.clear();
+        }
+        return new CustomTermsDetector(PATTERNS.computeIfAbsent(cleaned, CustomTermsDetector::compile));
     }
 
     private static Pattern compile(List<String> terms) {

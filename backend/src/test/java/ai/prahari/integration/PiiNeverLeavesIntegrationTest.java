@@ -137,9 +137,28 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void secretsNeverReachTheProviderWhenThePolicyMasksThem() throws Exception {
+        Set<PiiType> types = java.util.EnumSet.copyOf(PiiType.STANDARD);
+        types.add(PiiType.SECRET);
+        Policy withSecrets = policies.insert(new Policy(null, tenantId(), "secrets-" + UUID.randomUUID(),
+                Policy.PiiMode.REDACT, types, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of()));
+        String password = "Rain@2020-" + UUID.randomUUID().toString().substring(0, 8);
+        var node = mapper.createObjectNode();
+        node.put("model", CAPTURE_ALIAS);
+        node.putArray("messages").addObject().put("role", "user")
+                .put("content", "The app fails with DB_PASSWORD=" + password + " why? " + uniqueText());
+
+        var r = chat(key(withSecrets, null).plaintext(), mapper.writeValueAsString(node));
+
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(onlyUpstreamBody()).doesNotContain(password).contains("DB_PASSWORD=[SECRET_1]");
+        assertThat(r.headers().firstValue("x-prahari-redaction-types")).hasValue("SECRET=1");
+    }
+
+    @Test
     void accountsAddressesAndDenyListedTermsNeverReachTheProvider() throws Exception {
         Policy withTerms = policies.insert(new Policy(null, tenantId(), "terms-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
-                PiiType.RULE_BASED, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true,
+                PiiType.STANDARD, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true,
                 List.of("Project Orion")));
         String account = "50100234567891";
         String address = "Flat 302, Sai Residency, Madhapur, Hyderabad 500081";
@@ -162,7 +181,7 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
         // The test server runs with name detection off, like the default deployment. A policy that
         // still asks for PERSON (saved directly, past the dashboard's check) must not send the
         // prompt upstream with names in it.
-        Set<PiiType> withNames = java.util.EnumSet.copyOf(PiiType.RULE_BASED);
+        Set<PiiType> withNames = java.util.EnumSet.copyOf(PiiType.STANDARD);
         withNames.add(PiiType.PERSON);
         Policy names = policies.insert(new Policy(null, tenantId(), "names-" + UUID.randomUUID(), Policy.PiiMode.REDACT,
                 withNames, true, true, 0.9, 3600, Set.of(), 1000, 1_000_000, true, List.of()));

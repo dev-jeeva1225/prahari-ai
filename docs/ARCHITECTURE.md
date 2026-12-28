@@ -86,7 +86,7 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 
 ### Eligibility
 
-Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools, functions or `tool_choice`, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, the `no-store` header, or a policy with caching off. The cache is also bypassed when the PII mode is `ALLOW` or the policy masks only some rule-based types **and** a probe with all rule-based types (`PiiType.RULE_BASED`) still finds PII, so raw PII is never written to the cache. Names (`PERSON`) are opt-in and not part of this check (ADR-0015). The reason is kept on the request context (`GatewayContext.cacheBypassReason`) for debugging; it is not written to the request log or headers, which show only the outcome `bypass`.
+Not cached: `temperature` above 0.3 (configurable; an absent temperature is treated as eligible), tools, functions or `tool_choice`, `n > 1`, `logprobs`, a last message that is not from the user, non-text content parts, the `no-store` header, or a policy with caching off. The cache is also bypassed when the PII mode is `ALLOW` or the policy masks only some rule-based types **and** a probe with all rule-based types (`PiiType.STANDARD`) still finds PII, so raw PII is never written to the cache. Names (`PERSON`) are opt-in and not part of this check (ADR-0015). The reason is kept on the request context (`GatewayContext.cacheBypassReason`) for debugging; it is not written to the request log or headers, which show only the outcome `bypass`.
 
 ### Lookup (`ResponseCache.lookup`)
 
@@ -144,9 +144,10 @@ Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most 
 | Bank account | 9–18 digits right after a label: `a/c`, `acct`, `acc`, `account` or `khata`, optionally `no`/`number`/`#` and `is`/`:`/`-` | Not one repeated digit. Without a label a digit run is never an account |
 | Address | Text ending in a 6-digit PIN code: the earliest of the short comma- or line-separated segments before it that holds an address word (road, nagar, sector, colony, ...) or a numbered unit (Flat 302, H.No 8-2-293), plus a short house number just before | No function words (to, the, grew, code, ...) between the start and the PIN code; stops at `:`, `;`, `?`, `!`, a blank line or a sentence end |
 | Custom | The policy's deny-list terms, whole words, any case, longest first | Terms are quoted, never read as regular expressions |
+| Secret | Opt-in per policy (ADR-0017). A credential's own shape (JWT, PEM private key, vendor prefix, `Authorization` header, password in a URL), or a label such as `password`, `api_key` or `token` next to the value | The weaker the separator, the more the value must look like a secret; variables, calls, masks and placeholders are not values |
 | Person | Names found by distilbert-NER (int8 ONNX), opt-in: the server needs `PRAHARI_PII_NAMES_ENABLED=true` and the policy needs `PERSON` | Honorifics, greetings, Hinglish particles, punctuation and a possessive `'s` trimmed; spans under two letters dropped. All-lowercase text is capitalised for the model only |
 
-**Person names (ADR-0015).** Every type above except `PERSON` is in `PiiType.RULE_BASED`: found by rules, always available. Names need a model:
+**Person names (ADR-0015).** `PiiType.STANDARD` holds every type above except the opt-in `SECRET` and `PERSON`: what a new policy masks, always available. Names need a model:
 
 - `OnnxNameModel` has a 20 s deadline per call across pieces, and cuts the text at whitespace into pieces of at most 1,000 characters, splits again any piece over 512 tokens, labels each word by its first sub-token, joins name words separated only by spaces, tabs or dots (not line breaks), and maps the tokenizer's code-point offsets to UTF-16 positions. Inference runs on one platform thread (`NativeCallPool`, 64 queued calls, 10 s timeout).
 - `LoadingNameFinder` loads the model on a background thread after startup (about 40 s at 0.1 CPU), then caches results by the SHA-256 of the text (4,096 entries, 30 minutes; digests and positions only), because chat clients resend the whole conversation each turn.
@@ -154,14 +155,14 @@ Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most 
 
 Matching runs on a **folded** copy of the text of the same length: Unicode digits (for example Devanagari) become ASCII digits, non-breaking and other special spaces become spaces, Unicode dashes become `-`, and fullwidth characters become ASCII. Positions therefore stay valid in the original, and the original value is what gets masked.
 
-Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input). Names (`PERSON`) are settled after all of these: a rule match wins any overlap, and the parts of a name outside every rule match are still masked.
+Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, SECRET`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Aadhaar, card and phone matches inside a UUID are dropped first. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input). Names (`PERSON`) are settled after all of these: a rule match wins any overlap, and the parts of a name outside every rule match are still masked.
 
 ### Redaction and restore (`RedactionSession`)
 
 - Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`, `[ADDRESS_1]`, `[PERSON_1]`. The placeholder pattern is built from `PiiType`, and type names have at most seven letters. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
 - **Spoofing guard.** Before detection, any text that already looks like a placeholder (`[PHONE_1]` typed by the caller) gets a zero-width space after `[`, so it can never be restored into someone else's real value.
 - The placeholder-to-value map lives only in memory for the request. It is never logged or stored.
-- `restore` replaces known placeholders; unknown ones are left alone.
+- `restore` replaces known placeholders; unknown ones are left alone. Tool-call arguments use `redactJson` and `restoreJson`: values are kept unescaped and go back escaped, so a password with a quote or a key with line breaks leaves the JSON valid.
 - Counts per type are stored; values never are.
 
 ### Streaming restore (`StreamingRestorer`)

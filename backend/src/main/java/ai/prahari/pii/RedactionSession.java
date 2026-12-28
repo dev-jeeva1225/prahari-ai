@@ -40,6 +40,8 @@ public final class RedactionSession {
     private final NameFinder names;
     private final Map<String, String> valueToPlaceholder = new HashMap<>();
     private final Map<String, String> placeholderToValue = new LinkedHashMap<>();
+    /** Values cut out of JSON text across its syntax, so they are not one string and go back as they were. */
+    private final Set<String> jsonFragments = new java.util.HashSet<>();
     private final Map<PiiType, Integer> counters = new EnumMap<>(PiiType.class);
 
     /** A session for rule-based types only: {@code enabled} must not contain {@link PiiType#PERSON}. */
@@ -66,11 +68,23 @@ public final class RedactionSession {
      * @throws NameDetectionUnavailableException when names are enabled and cannot be found
      */
     public String redact(String text) {
+        return redact(text, false);
+    }
+
+    /**
+     * {@link #redact} for JSON text, such as tool-call arguments. Values are kept unescaped, so the same
+     * password in a message and in JSON is one value, and {@link #restoreJson} can escape any of them.
+     */
+    public String redactJson(String json) {
+        return redact(json, true);
+    }
+
+    private String redact(String text, boolean json) {
         if (text == null || text.isEmpty() || enabled.isEmpty()) {
             return text;
         }
         String safe = neutralizePlaceholders(text);
-        List<PiiDetector.Match> matches = PiiDetector.detect(safe, enabled, customTerms, names);
+        List<PiiDetector.Match> matches = PiiDetector.detect(json ? JsonText.breaksAsSpaces(safe) : safe, enabled, customTerms, names);
         if (matches.isEmpty()) {
             return safe;
         }
@@ -78,7 +92,13 @@ public final class RedactionSession {
         int cursor = 0;
         for (PiiDetector.Match m : matches) {
             out.append(safe, cursor, m.start());
-            out.append(placeholderFor(m.type(), m.value()));
+            String value = safe.substring(m.start(), m.end());
+            String plain = json ? JsonText.unescape(value) : value;
+            String placeholder = placeholderFor(m.type(), plain != null ? plain : value);
+            if (plain == null) {
+                jsonFragments.add(placeholder);
+            }
+            out.append(placeholder);
             cursor = m.end();
         }
         out.append(safe, cursor, safe.length());
@@ -128,6 +148,8 @@ public final class RedactionSession {
                 String d = PiiDetector.digitsOnly(value);
                 yield d.length() > 10 ? d.substring(d.length() - 10) : d;
             }
+            // Case matters in a password or key, so two values are the same only when identical.
+            case SECRET -> value;
             case EMAIL, UPI, PAN, IFSC, CUSTOM -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT);
             // "Flat 3,  MG Road" and "flat 3, mg road" are the same address; "Ravi  Kumar" and "ravi kumar" the same name.
             case ADDRESS, PERSON -> PiiDetector.fold(value).toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
@@ -136,6 +158,15 @@ public final class RedactionSession {
 
     /** Puts the original values back. Unknown placeholders are left unchanged. */
     public String restore(String text) {
+        return restore(text, false);
+    }
+
+    /** {@link #restore} into JSON text: a quote or line break in a value is escaped, so the JSON stays valid. */
+    public String restoreJson(String json) {
+        return restore(json, true);
+    }
+
+    String restore(String text, boolean json) {
         if (text == null || placeholderToValue.isEmpty() || text.indexOf('[') < 0) {
             return text;
         }
@@ -143,7 +174,12 @@ public final class RedactionSession {
         StringBuilder out = new StringBuilder(text.length());
         while (m.find()) {
             String original = placeholderToValue.get(m.group());
-            m.appendReplacement(out, Matcher.quoteReplacement(original != null ? original : m.group()));
+            if (original == null) {
+                original = m.group();
+            } else if (json && !jsonFragments.contains(m.group())) {
+                original = JsonText.escape(original);
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(original));
         }
         m.appendTail(out);
         return out.toString();
@@ -164,6 +200,11 @@ public final class RedactionSession {
 
     /** A streaming restorer bound to this session's map. */
     public StreamingRestorer streamingRestorer() {
-        return new StreamingRestorer(this);
+        return new StreamingRestorer(this, false);
+    }
+
+    /** A streaming restorer for JSON text, such as streamed tool-call arguments. */
+    public StreamingRestorer jsonStreamingRestorer() {
+        return new StreamingRestorer(this, true);
     }
 }

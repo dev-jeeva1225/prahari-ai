@@ -292,7 +292,7 @@ public class GatewayService {
                 }
             }
             // Earlier assistant turns carry tool-call arguments, which hold user data too.
-            forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redact(args)));
+            forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redactJson(args)));
         }
     }
 
@@ -311,7 +311,7 @@ public class GatewayService {
             ctx.cacheBypassReason = reason;
             return;
         }
-        if (mayHoldRawPii(ctx, policy) && containsDetectablePii(ctx.request)) {
+        if (mayHoldRawPii(ctx, policy) && containsDetectablePii(ctx.request, storageTypes(policy))) {
             // ALLOW mode, or a policy that redacts only some types: caching would store raw PII.
             ctx.cacheBypassReason = "unredacted_pii";
             return;
@@ -346,14 +346,14 @@ public class GatewayService {
     }
 
     /**
-     * Replaces every rule-based PII value with a non-restorable {@code [TYPE]} mask before storage.
-     * Names are not scrubbed here: the name model is opt-in and too slow to run on every stored text.
+     * Replaces every standard PII value with a non-restorable {@code [TYPE]} mask before storage.
+     * {@code types} are the policy's {@link #storageTypes}. Names are not scrubbed here: the name model is opt-in and too slow to run on every stored text.
      */
-    static String maskForStorage(String text) {
+    static String maskForStorage(String text, Set<PiiType> types) {
         if (text == null) {
             return null;
         }
-        List<PiiDetector.Match> matches = PiiDetector.detect(text, PiiType.RULE_BASED);
+        List<PiiDetector.Match> matches = PiiDetector.detect(text, types);
         if (matches.isEmpty()) {
             return text;
         }
@@ -367,16 +367,26 @@ public class GatewayService {
     }
 
     /**
-     * True when the redacted request may still hold rule-based PII: ALLOW mode, or a policy that
-     * skips some rule-based type. Names are not counted, as before name detection existed: they
-     * are masked only by policies that turn {@link PiiType#PERSON} on.
+     * True when the redacted request may still hold standard PII: ALLOW mode, or a policy that
+     * skips some standard type. The opt-in types are not counted: secrets and names are masked only
+     * by policies that turn {@link PiiType#SECRET} or {@link PiiType#PERSON} on.
      */
     private static boolean mayHoldRawPii(GatewayContext ctx, Policy policy) {
-        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(PiiType.RULE_BASED);
+        return ctx.piiMode == Policy.PiiMode.ALLOW || !policy.piiTypes().containsAll(PiiType.STANDARD);
     }
 
-    private static boolean containsDetectablePii(ObjectNode request) {
-        RedactionSession probe = new RedactionSession(PiiType.RULE_BASED);
+    /** What is never stored raw, whatever the mode: every standard type, and secrets when the policy lists them. */
+    private static Set<PiiType> storageTypes(Policy policy) {
+        if (!policy.piiTypes().contains(PiiType.SECRET)) {
+            return PiiType.STANDARD;
+        }
+        Set<PiiType> types = java.util.EnumSet.copyOf(PiiType.STANDARD);
+        types.add(PiiType.SECRET);
+        return types;
+    }
+
+    private static boolean containsDetectablePii(ObjectNode request, Set<PiiType> types) {
+        RedactionSession probe = new RedactionSession(types);
         for (JsonNode message : request.get("messages")) {
             probe.redact(CacheKeysAccess.content(message));
             forEachToolArguments(message, (fn, args) -> probe.redact(args));
@@ -508,7 +518,7 @@ public class GatewayService {
                         mo.put("content", ctx.redaction.restore(mo.get("content").stringValue()));
                     }
                     // Tools must receive real values, not placeholders.
-                    forEachToolArguments(mo, (fn, args) -> fn.put("arguments", ctx.redaction.restore(args)));
+                    forEachToolArguments(mo, (fn, args) -> fn.put("arguments", ctx.redaction.restoreJson(args)));
                 }
             }
         });
@@ -708,7 +718,7 @@ public class GatewayService {
             int toolIndex = Json.intValue(call, "index", 0);
             if (call.get("function") instanceof ObjectNode fn && fn.get("arguments") != null
                     && fn.get("arguments").isString()) {
-                StreamingRestorer r = byTool.computeIfAbsent(toolIndex, i -> ctx.redaction.streamingRestorer());
+                StreamingRestorer r = byTool.computeIfAbsent(toolIndex, i -> ctx.redaction.jsonStreamingRestorer());
                 fn.put("arguments", r.push(fn.get("arguments").stringValue()));
             }
         }
@@ -812,8 +822,8 @@ public class GatewayService {
         if (storeContent) {
             boolean scrub = mayHoldRawPii(ctx, ctx.principal.policy());
             // ALLOW mode or a partial policy sends some PII upstream on purpose; it is still never persisted.
-            storedPrompt = scrub ? maskForStorage(ctx.promptRedacted) : ctx.promptRedacted;
-            storedResponse = scrub ? maskForStorage(ctx.responseRedacted) : ctx.responseRedacted;
+            storedPrompt = scrub ? maskForStorage(ctx.promptRedacted, storageTypes(ctx.principal.policy())) : ctx.promptRedacted;
+            storedResponse = scrub ? maskForStorage(ctx.responseRedacted, storageTypes(ctx.principal.policy())) : ctx.responseRedacted;
             // Truncate after masking: cutting first could split a PII value so the detector misses it.
             storedPrompt = truncateForStorage(storedPrompt);
             storedResponse = truncateForStorage(storedResponse);

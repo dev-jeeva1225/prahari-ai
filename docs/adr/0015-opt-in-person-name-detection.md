@@ -72,3 +72,7 @@ The final code was measured the same way, with names on: peak 479 MB, about 450 
 - **Let names through when the model is unavailable.** Keeps requests flowing, but breaks the policy's promise silently. A 503 with `Retry-After` is visible and short.
 - **A list of common Indian names.** Cheap, but it cannot tell "Lakshmi" in "Lakshmi Road" from a person, misses every name not on the list, and would be large.
 - **A hosted NER API.** Adds a network hop and sends the very text the gateway is meant to protect to another third party.
+
+## Update (2026-12-28)
+
+`PiiType.RULE_BASED` is now called `PiiType.STANDARD` and also leaves out the opt-in `SECRET` type (ADR-0017).

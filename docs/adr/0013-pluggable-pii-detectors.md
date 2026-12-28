@@ -41,6 +41,10 @@ Names are the remaining gap. They need a statistical model and are a separate de
 
 Names are now a `PERSON` type, found by a local NER model through one more `Detector` (`NameDetector`), as this ADR expected. The model is opt-in per server and per policy, so `PiiType.RULE_BASED` (every type except `PERSON`) replaced "all types" wherever the gateway decides whether a policy is full, and no migration adds `PERSON` to existing policies. See ADR-0015.
 
+### Update (2026-12-28): secrets
+
+`PiiType.RULE_BASED` is now `PiiType.STANDARD`: every type except the opt-in `SECRET` (ADR-0017) and `PERSON`. The deny-list pattern cache uses a JDK map instead of Caffeine.
+
 ## Alternatives considered
 
 - **An NER model for addresses.** Better recall on unusual formats, but it adds memory on a 512 MB instance and needs labelled Indian data. Rules anchored on the PIN code are cheap and predictable; a model can be added later as another `Detector`.
