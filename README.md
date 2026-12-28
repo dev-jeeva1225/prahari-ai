@@ -121,7 +121,7 @@ Callers can make behaviour stricter per request, never looser: `x-prahari-cache-
 - Streaming fallback before the first token; after that, errors are reported in-stream.
 
 **Ask Prahari (docs assistant)**
-- **Juno**, the assistant's name on the site: a panel on the public pages opened from the header, from **Ask Juno** in the bottom bar on phones and tablets, or with Cmd/Ctrl+K that answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
+- **Juno**, the assistant's name on the site: a panel on the public pages opened from the header, from **Ask Juno** in the bottom bar on phones and tablets, or with Cmd/Ctrl+K, that answers questions about Prahari from its own documentation, with numbered citations that link to the section on GitHub.
 - Hybrid search: Lucene BM25 plus MiniLM embeddings, fused by reciprocal rank. It works without any model.
 - Written answers call the model through Prahari itself with the `docs-bot` key, so they are masked, cached, budgeted and logged like any app's. Answers without a valid citation are not shown, and questions far from every section never reach the model.
 
@@ -194,7 +194,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 664 backend (300 are randomised repeats of the streaming output-guard tests) + 76 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.3% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 664 backend (300 are randomised repeats of the streaming output-guard tests) + 78 frontend + 38 chatbot, plus 4 eval suites / 92.4% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.3% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 

@@ -9,7 +9,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderWithMe(me: Response) {
+function renderWithMe(me: Response, path = '/') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -19,10 +19,11 @@ function renderWithMe(me: Response) {
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<p>Landing</p>} />
+            <Route path="/login" element={<p>Login</p>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -60,6 +61,28 @@ describe('PublicLayout header', () => {
 
     const dock = screen.getByRole('navigation', { name: 'Quick' })
     await userEvent.click(within(dock).getByRole('button', { name: 'Ask Juno about Prahari' }))
+    expect(await screen.findByRole('dialog', { name: 'Juno' })).toBeInTheDocument()
+  })
+
+  it('keeps Juno off the sign-in page: no button and no shortcut', async () => {
+    renderWithMe(json({ title: 'Unauthorized' }, 401), '/login')
+    expect(screen.queryByRole('button', { name: /Ask Juno/ })).toBeNull()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes an open Juno panel on the way to sign-in, and offers it again afterwards', async () => {
+    renderWithMe(json({ title: 'Unauthorized' }, 401))
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(await screen.findByRole('dialog', { name: 'Juno' })).toBeInTheDocument()
+    await userEvent.click((await screen.findAllByRole('link', { name: 'Sign in' }))[0]!)
+    expect(await screen.findByText('Login')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await userEvent.click(screen.getAllByRole('link', { name: /Prahari/ })[0]!)
+    expect(await screen.findByText('Landing')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.keyboard('{Control>}k{/Control}')
     expect(await screen.findByRole('dialog', { name: 'Juno' })).toBeInTheDocument()
   })
 })

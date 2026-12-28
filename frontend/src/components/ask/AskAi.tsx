@@ -11,9 +11,11 @@ const AskChat = lazy(() => import('./AskChat').then((m) => ({ default: m.AskChat
  * Juno, the docs assistant (Ask Prahari in the backend and docs): AI answers about Prahari from its own docs, in a panel on the right of the public pages
  * (full screen on phones). Opened from the header button, the mobile dock or
  * Cmd/Ctrl+K. It never opens by itself. Closing it ends the conversation; the next open starts fresh.
+ * With `enabled` false (the sign-in page) the shortcut does nothing, and an open panel closes.
  */
-export function AskAiProvider({ children }: { children: ReactNode }) {
+export function AskAiProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [open, setOpen] = useState(false)
+  if (!enabled && open) setOpen(false)
   const returnFocus = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(false)
 
@@ -45,6 +47,7 @@ export function AskAiProvider({ children }: { children: ReactNode }) {
   }, [open])
 
   useEffect(() => {
+    if (!enabled) return
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -56,7 +59,7 @@ export function AskAiProvider({ children }: { children: ReactNode }) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, show, close])
+  }, [enabled, open, show, close])
 
   const api = useMemo(() => ({ open: show }), [show])
 
