@@ -21,14 +21,14 @@ None.
 
 ## Dev set
 
-`evals/pii/secrets/dev.jsonl`: 82 cases the detector was developed against.
+`evals/pii/secrets/dev.jsonl`: 145 cases the detector was developed against.
 
 | Type | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
-| SECRET | 53 | 0 | 0 | 100.0% | 100.0% | 1.000 |
-| **All** | 53 | 0 | 0 | 100.0% | 100.0% | 1.000 |
+| SECRET | 85 | 0 | 0 | 100.0% | 100.0% | 1.000 |
+| **All** | 85 | 0 | 0 | 100.0% | 100.0% | 1.000 |
 
-Negative cases with no false detection: 29 / 29 (100.0%).
+Negative cases with no false detection: 60 / 60 (100.0%).
 
 Errors (first 40):
 

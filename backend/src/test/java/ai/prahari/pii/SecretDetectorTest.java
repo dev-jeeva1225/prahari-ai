@@ -43,6 +43,8 @@ class SecretDetectorTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "{\"password\":null,\"user\":\"ravi\"}", "my password is wrong!", "PASSWORD_MIN_LENGTH=12345",
+            "client_secret=client_secret", "https://example.org:9443/feed/@asha", "boarding pass: AB12CD",
             "How do I reset my password?", "My password is wrong", "password: required", "password: ${DB_PASSWORD}",
             "password = os.environ['DB_PASSWORD']", "const password = await prompt()", "api_key: YOUR_API_KEY",
             "api_key=\"pk_live_...\"", "apiKey: PRAHARI_API_KEY", "max_tokens=4096", "token: 482913",
@@ -69,6 +71,17 @@ class SecretDetectorTest {
             {"password": "ab12\\"cd34EF", "x":1}            | ab12\\"cd34EF
             my password is: Rain@2020                       | Rain@2020
             DB_PASS=Rain@2020                               | Rain@2020
+            PGPASSWORD=Rain@2020                            | Rain@2020
+            SECRET_KEY_BASE=0a1b2c3d4e5f60718293            | 0a1b2c3d4e5f60718293
+            JWT_SECRET=mysupersecretvalue                   | mysupersecretvalue
+            **Password:** Rain@2020                         | Rain@2020
+            password -> Rain@2020                           | Rain@2020
+            password: <hunter2>                             | <hunter2>
+            my password is 48291377                         | 48291377
+            passphrase: "correct horse token battery"       | correct horse token battery
+            redis://:Rain@2020@cache:6379                   | Rain@2020
+            postgres://app:pa/ss1@db.example.com/x          | pa/ss1
+            {"password":48291377,"remember":false}          | 48291377
             {"password": 48291377}                          | 48291377
             curl -u admin:Rain@2020 https://api.example.com | Rain@2020
             """)
@@ -114,12 +127,29 @@ class SecretDetectorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"password ", "password=", "eyJ", "sk-a", "a://b:", "token:'", "bearer ",
+    @ValueSource(strings = {"password ", "password=", "eyJ", "sk-a", "a://b:", "a://b:c@", "password: \"a a ", "| password | ", "token:'", "bearer ",
             "-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY----- AAAAAAAAAAAAAAAAAAAA "})
     void hostileInputStaysFast(String unit) {
         String text = unit.repeat(200_000 / unit.length());
         // Milliseconds when linear; many seconds if a pattern turns quadratic.
         Assertions.assertTimeoutPreemptively(Duration.ofSeconds(3), () -> PiiDetector.detect(text, SECRET));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"password: %a.", "password: %a.(", "password: '%a ", "password=%x1", "%a@", "%a.", "%password: ",
+            "a@%a.", "http://%a:", "eyJ%a.", "token_%a_", "password: %_", "Flat 3, %a, "})
+    void aSmallProductionStackIsEnough(String shape) throws Exception {
+        String text = shape.substring(0, shape.indexOf('%')) + shape.substring(shape.indexOf('%') + 1).repeat(20_000);
+        Set<PiiType> all = EnumSet.copyOf(PiiType.STANDARD);
+        all.add(PiiType.SECRET);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        // The Docker image runs with -Xss512k.
+        Thread t = new Thread(null, () -> PiiDetector.detect(text, all), "small-stack", 512 * 1024);
+        t.setUncaughtExceptionHandler((thread, e) -> failure.set(e));
+        t.start();
+        t.join(20_000);
+        assertThat(t.isAlive()).isFalse();
+        assertThat(failure.get()).isNull();
     }
 
     @Test

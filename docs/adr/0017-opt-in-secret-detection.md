@@ -22,7 +22,11 @@ A random-looking string with neither is left alone, because commit hashes and or
 
 **Case matters.** Two secrets share a placeholder only when they are identical.
 
-**A secret is never cut by an overlap.** A URL password can end in something that also reads as an email (`pa$$word1@db.example.com`). When a secret partly overlaps another match, both are masked as one secret.
+**A secret is never cut by an overlap.** A URL password can end in something that also reads as an email (`pa$$word1@db.example.com`). When a secret partly overlaps another match, both are masked as one secret. A URL password ends at the last `@` before the path, because people paste passwords that were never percent-encoded.
+
+**Values go back into JSON escaped.** A password can hold a quote and a private key holds line breaks. In tool-call arguments values are captured unescaped and restored escaped, so a quote or a line break in a value cannot break the JSON. This applies to tool-call arguments, not to JSON the model writes as message text. This covers every type.
+
+**Allow mode never stores standard types, nor secrets the policy lists.** When the policy lists `SECRET`, the cache check and the log scrub in Allow mode look for secrets too.
 
 **Digits inside a UUID are not a card, an Aadhaar or a phone number,** and a card cannot be one repeated digit. This applies to every policy.
 
@@ -30,9 +34,9 @@ A random-looking string with neither is left alone, because commit hashes and or
 
 ## Consequences
 
-- Measured in `evals/results/secrets-eval.md`. The first version scored 42 of 42 on the held-out set, yet a separate code review still found nine defects, most of them leaks in unusual forms. All are fixed and added to the dev set. The held-out score shows that ordinary forms work, not that every form does.
+- Measured in `evals/results/secrets-eval.md`. The first version scored 42 of 42 on the held-out set, yet three code reviews then found about thirty defects, many of them leaks in common forms such as `PGPASSWORD=...` and Markdown. The ones found are fixed and in the tests. So the held-out set is too small to predict recall on real text; expect misses.
 - the benchmark run is in `benchmark/results/public-text.md`.
-- Not found: a secret with no label and no known shape, a label separated from its value by other words ("password for the database is ...", "password was changed to ..."), a secret split into pieces, base64 of a secret without a label, an unquoted passphrase after its first word, one-time codes, card PINs and CVVs.
+- Not found: a secret with no label and no known shape, a label separated from its value by other words ("password for the database is ...", "password was changed to ..."), a secret split into pieces, base64 of a secret without a label, an unquoted passphrase after its first word, a list of several passwords after the first one, a table column of passwords under a header, a URL password that holds both `@` and `/`, one-time codes, card PINs and CVVs.
 - A policy without `SECRET` treats credentials as ordinary text, in the cache and in the request log if it stores content.
 - The person-name model is not part of `MaskCli`.
 

@@ -130,7 +130,7 @@ or the wait time. Bucket keys used in the code:
 | `LoadingNameFinder` | The server's finder. `load(opener)` opens the model, runs one warm-up call, then `READY`, or `FAILED` on any exception or error (closing what it opened). `find` throws `NameDetectionUnavailableException` until ready and turns any failure into one (fail closed); caches results by SHA-256 of the text (Caffeine, 4,096 entries, 30 min), running the model outside the cache's lock so a virtual thread never pins its carrier. |
 | `NameDetectionUnavailableException` | Carries the finder's status; the gateway maps it to `503 pii_detector_unavailable`. |
 | `Checksums` | `verhoeffValid`, `verhoeffCheckDigit` (used to make test data), `luhnValid`, `gstinCheckChar`, `gstinValid`. |
-| `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`. Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
+| `RedactionSession` | Per-request state: value → placeholder and placeholder → value maps, per-type counters. `redact`, `restore`, `counts`, `totalCount`, `hasRedactions`, `streamingRestorer`, and `redactJson`, `restoreJson`, `jsonStreamingRestorer` for tool-call arguments (values unescaped by `JsonText` on the way in, escaped on the way out). Constants: `PLACEHOLDER` regex, `MAX_PLACEHOLDER_LENGTH = 16`. |
 | `StreamingRestorer` | `push(chunk)` returns text that is safe to emit; `flush()` returns the rest. |
 
 ### 2.4b `guard` (ADR-0016)
@@ -909,7 +909,7 @@ bypassed, with an internal reason on `GatewayContext.cacheBypassReason`, when:
 | `logprobs_requested` | `logprobs: true` |
 | `last_message_not_user` | last role is not `user` |
 | `non_text_content` | any content part that is not `type: text`, in any message |
-| `unredacted_pii` | PII mode is `ALLOW`, or the policy masks only some types, **and** a probe with all types finds PII: caching would store raw PII |
+| `unredacted_pii` | PII mode is `ALLOW`, or the policy masks only some types, **and** a probe with all standard types, plus `SECRET` when the policy lists it, finds PII: caching would store raw PII |
 | `cache_error` | lookup threw (database or embedder failure); the request continues upstream |
 
 The bypass reason is not written to the request log or headers today; the log only records

@@ -44,7 +44,7 @@ import ai.prahari.tenancy.Policy;
 /** Request-size limits, tool-call PII handling, disconnects and cache failure tolerance. */
 class GatewayHardeningIntegrationTest extends IntegrationTestBase {
 
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\[AADHAAR_\\d+]");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\[(?:AADHAAR|SECRET)_\\d+]");
 
     @Autowired
     ProviderRegistry registry;
@@ -207,6 +207,44 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         assertThat(scripted.lastRequest.get().toString()).doesNotContain("2345");
         String args = json(r).at("/choices/0/message/tool_calls/0/function/arguments").stringValue();
         assertThat(args).isEqualTo("{\"aadhaar\":\"" + AADHAAR + "\"}");
+    }
+
+    private Policy secretsPolicy(Policy.PiiMode mode) {
+        Set<PiiType> types = EnumSet.copyOf(PiiType.STANDARD);
+        types.add(PiiType.SECRET);
+        return policies.insert(new Policy(null, tenantId(), "secrets-" + UUID.randomUUID(), mode, types, true, true, 0.9,
+                3600, Set.of(), 1000, 1_000_000, true, List.of()));
+    }
+
+    @Test
+    void aSecretWithAQuoteKeepsToolCallArgumentsValidJson() throws Exception {
+        String password = "Rain\"20\\20x";
+        String key = key(secretsPolicy(Policy.PiiMode.REDACT), null).plaintext();
+        ObjectNode node = mapper.createObjectNode();
+        node.put("model", "test/scripted");
+        node.putArray("messages").addObject().put("role", "user").put("content", "password='" + password + "' " + uniqueText());
+
+        var r = chat(key, mapper.writeValueAsString(node));
+
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(scripted.lastRequest.get().at("/messages/0/content").stringValue()).startsWith("password='[SECRET_1]' ");
+        String args = json(r).at("/choices/0/message/tool_calls/0/function/arguments").stringValue();
+        assertThat(mapper.readTree(args).get("aadhaar").stringValue()).isEqualTo(password);
+    }
+
+    @Test
+    void allowModeNeverStoresSecretsThePolicyLists() throws Exception {
+        String password = "Rain@2020-" + UUID.randomUUID().toString().substring(0, 8);
+        String key = key(secretsPolicy(Policy.PiiMode.ALLOW), null).plaintext();
+        String body = userMessage("Login fails with DB_PASSWORD=" + password + " " + uniqueText(), false);
+        var first = chat(key, body);
+
+        assertThat(first.statusCode()).isEqualTo(200);
+        assertThat(chat(key, body).headers().firstValue("x-prahari-cache")).hasValue("bypass");
+        logWriter.drainAll();
+        String logged = jdbc.sql("SELECT prompt_redacted FROM request_logs WHERE request_id = ?")
+                .param(first.headers().firstValue("x-prahari-request-id").orElseThrow()).query(String.class).single();
+        assertThat(logged).contains("DB_PASSWORD=[SECRET]").doesNotContain(password);
     }
 
     @Test

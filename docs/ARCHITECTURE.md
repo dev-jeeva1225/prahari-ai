@@ -162,7 +162,7 @@ Matches that overlap are resolved by length (longest wins), then by type order (
 - Each distinct value gets a stable placeholder within the request: `[AADHAAR_1]`, `[PAN_1]`, `[UPI_2]`, `[ADDRESS_1]`, `[PERSON_1]`. The placeholder pattern is built from `PiiType`, and type names have at most seven letters. The same value always maps to the same placeholder, so the model can still reason about it. Values are compared in normalised form, so `+91 98765 43210` and `9876543210` share `[PHONE_1]`. Indexes go up to 999,999.
 - **Spoofing guard.** Before detection, any text that already looks like a placeholder (`[PHONE_1]` typed by the caller) gets a zero-width space after `[`, so it can never be restored into someone else's real value.
 - The placeholder-to-value map lives only in memory for the request. It is never logged or stored.
-- `restore` replaces known placeholders; unknown ones are left alone.
+- `restore` replaces known placeholders; unknown ones are left alone. Tool-call arguments use `redactJson` and `restoreJson`: values are kept unescaped and go back escaped, so a password with a quote or a key with line breaks leaves the JSON valid.
 - Counts per type are stored; values never are.
 
 ### Streaming restore (`StreamingRestorer`)

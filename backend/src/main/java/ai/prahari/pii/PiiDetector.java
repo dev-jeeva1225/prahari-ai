@@ -42,7 +42,7 @@ public final class PiiDetector {
      */
     private static final List<Detector> BUILT_IN = List.of(
             new RegexDetector(PiiType.EMAIL,
-                    Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63})*\\.[A-Za-z]{2,24}\\b"),
+                    Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63}){0,20}\\.[A-Za-z]{2,24}\\b"),
                     v -> true),
             // A bank account number is only a run of digits, so it needs a label right before it:
             // "a/c no. 1234...", "account number is ...", "acct #: ...", "khata number ...".

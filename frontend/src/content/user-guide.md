@@ -343,7 +343,7 @@ The ready-made `default` policy allows 120 requests and 200,000 tokens a minute.
 
 **Before you choose Block:** Prahari checks the whole request, not only the new message. A phone number in your system instructions blocks every request. A refused message that stays in the chat history blocks the next one too, so remove it before you send again.
 
-**Before you choose Allow:** your deny-list and name hiding are not used. Prahari does not cache a request in which it finds one of the pattern types, such as a PAN or a phone number. Deny-list words, names, passwords and keys can reach the cache and the request log as typed.
+**Before you choose Allow:** your deny-list and name hiding are not used. Prahari does not cache a request in which it finds one of the pattern types, such as a PAN or a phone number. Passwords and keys are treated the same way when their type is ticked. Deny-list words and names can reach the cache and the request log as typed.
 
 ![The policy form with the three personal data modes and the types to hide](/guide-images/policy-pii.webp)
 
