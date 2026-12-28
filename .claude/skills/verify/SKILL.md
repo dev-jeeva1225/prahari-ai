@@ -5,7 +5,7 @@ description: Run every Prahari AI check (backend tests and coverage, frontend ty
 
 # Verify Prahari AI
 
-Run all checks the CI runs, locally. Docker must be running (backend tests use Testcontainers).
+Run the CI checks locally, except the Docker image build. Docker must be running (backend tests use Testcontainers).
 
 1. Backend:
    ```bash
@@ -28,5 +28,6 @@ Run all checks the CI runs, locally. Docker must be running (backend tests use T
    docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
    ```
 5. Workflows (only if `.github/` changed): `docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:latest -no-color`
+6. Docs bundle: `python3 scripts/build-docs-bundle.py --check`. If it is stale, run the script without `--check` and commit the output.
 
 Report one table: check, result, counts. On failure, quote the shortest decisive error line and the file:line, then fix only if asked.

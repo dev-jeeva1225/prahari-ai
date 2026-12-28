@@ -1,7 +1,7 @@
 # 01 · Functional overview: what Prahari does and for whom
 
 > Read this first. It explains the product in plain language, with no code. Every behaviour
-> described here is taken from the code as deployed in Dec 2026 (through PR #39); file pointers
+> described here is taken from the code as deployed in Dec 2026 (through PR #72); file pointers
 > are given so you can check. Terms in **bold** are defined in the [glossary](#glossary) at the end.
 
 ---
@@ -20,8 +20,8 @@ request. "Prahari" means "guard" in Hindi.
 flowchart LR
   U["End customer"] --> APP["Company app<br/>(for example a support chatbot)"]
   APP -- "OpenAI-style request<br/>with a Prahari API key" --> P["Prahari gateway"]
-  P -- "redacted request" --> G["Gemini"]
-  P -. "fallback" .-> Q["Groq"]
+  P -- "redacted request" --> Q["Groq"]
+  P -. "fallback" .-> G["Gemini"]
   P -. "demo and tests" .-> S["Simulated provider"]
   P --> DB[("Postgres + pgvector<br/>cache, logs, budgets")]
   ADM["Platform team"] --> D["Prahari dashboard"]
@@ -83,7 +83,8 @@ those values are sent to an external model provider and may be stored in logs an
 - Detects Indian personal data: Aadhaar (with the Verhoeff checksum, or without it when the
   text labels the number an Aadhaar, including 16-digit Virtual IDs), PAN and GSTIN (which
   embeds a PAN; masked as `PAN`), payment cards (Luhn checksum), UPI IDs, IFSC codes, Indian
-  mobile numbers and emails.
+  mobile numbers and emails. It also detects bank account numbers with a label, postal addresses
+  with a PIN code, and the terms on the policy's own deny-list. Person names are opt-in.
 - Replaces each value with a **placeholder** such as `[AADHAAR_1]` before the provider sees
   the request.
 - Puts the real values back into the answer for the customer (**restore**), even when the
@@ -91,6 +92,9 @@ those values are sent to an external model provider and may be stored in logs an
 - Stores only redacted text in the cache, and stores prompt and response text in the request
   log only if the key's policy allows it (`store_content`, off by default).
 - A policy can instead **block** any request that contains personal data.
+- A policy can also list **banned phrases** for answers. Prahari masks each phrase as `[REMOVED]`,
+  or replaces the whole answer with a safe reply. In a streamed answer, the text before the phrase
+  has already reached the customer (ADR-0016).
 
 ### Problem 3: provider outages
 
@@ -101,6 +105,7 @@ If your feature depends on one provider, it goes down with it.
 
 - A **model alias** such as `prahari/smart` maps to an ordered list of providers
   (Groq, then Gemini, then `simulated-primary` when no real provider is configured, in `application.yml`).
+  Real traffic therefore has a backup only when both Groq and Gemini are configured.
 - If the first provider fails with a retryable error (timeout, 408, 429, 5xx, connection failure,
   or 401/402/403/404, which mean Prahari's own provider key or model name is wrong),
   Prahari tries the next one. The app sees one successful answer.
@@ -147,6 +152,7 @@ Every response carries headers that explain what the gateway did
 | `x-prahari-cost-inr` | Cost of this call at list price, in rupees (non-streaming only) | `0` on a cache hit |
 | `x-prahari-fallbacks` | Failed or skipped provider attempts before success (sent only when non-zero) | `1` |
 | `x-prahari-redacted-prompt` | The last user message as the provider received it, base64url UTF-8 (only when the request sent `x-prahari-show-redacted: true`) | `TXkgUEFOIGlzIFtQQU5fMV0` |
+| `x-prahari-output-guard` | What the output guard did and how many phrases it found (only when it found one; live streams do not carry it) | `mask=1` |
 
 A caller can make behaviour **stricter** for one request, never looser
 (`gateway/ClientOptions.java`):
@@ -480,8 +486,8 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
 
 ### Scenario L: a dashboard visitor in read-only demo mode
 
-1. A visitor opens the public site. Its header shows **Sign in** when signed out and
-   **Dashboard** when signed in. The visitor clicks the demo sign-in, and the browser calls
+1. A visitor opens the public site. Its header (the bottom bar on phones and tablets) shows
+   **Sign in** when signed out and **Dashboard** when signed in. The visitor clicks the demo sign-in, and the browser calls
    `POST /api/v1/auth/demo`.
 2. The server issues a session for the shared demo viewer account with role `VIEWER`.
 3. The visitor can see the overview, the request list, request details with a per-stage
@@ -496,6 +502,9 @@ An app sends `tools` so the model can ask the app to run a function, such as `ge
 7. The demo policy has `store_content` off, so request details show no text either.
    Anything the PII detector misses (names while name detection is off, unusual addresses) is
    therefore never shown to other anonymous visitors.
+8. An operator can switch the demo off with `PRAHARI_DEMO_ENABLED=false`. Then the sign-in page
+   hides the demo button (it asks `GET /api/v1/auth/options`), open demo sessions stop working,
+   the live demo scenarios answer `404`, and the Playground needs a signed-in user.
 
 ### Scenario M: an admin creates, rotates and revokes keys
 
@@ -511,6 +520,8 @@ An `OWNER` or `ADMIN` signs in with email and password (created from the
 - **Revoke.** The key stops working at once on this instance. Other instances drop their
   15-second cached copy within that time.
 - **Change budget or policy.** Takes effect immediately on this instance.
+- **Built-in keys.** Prahari uses the keys `demo-support-bot` and `docs-bot` itself. No new key can
+  take these names. You can rotate the built-in keys, but revoking them is refused with `409`.
 - Every change is written to an append-only **audit log** visible on the Policies page.
 
 ### Scenario N: the PaySetu chatbot story
@@ -559,9 +570,10 @@ the conversation history, which is part of the cache scope.
 
 ### Scenario O: a visitor asks the docs a question
 
-1. On any public page a visitor clicks **Ask Juno about Prahari** in the header (or presses Cmd/Ctrl+K), types
+1. On any public page except sign-in, a visitor clicks **Ask Juno about Prahari** in the header
+   (**Ask Juno** in the bottom bar on phones and tablets) or presses Cmd/Ctrl+K. The visitor types
    "What does the request explorer show?" into the panel and presses Enter.
-2. The backend searches about 650 documentation chunks two ways: by keywords (BM25) and by
+2. The backend searches more than 800 documentation chunks two ways: by keywords (BM25) and by
    meaning (the same MiniLM model the cache uses). It merges the two rankings and keeps the
    six best sections.
 3. It sends those sections, numbered, and the question to the model **through Prahari
@@ -569,8 +581,9 @@ the conversation history, which is part of the cache scope.
    any app's call, and it appears in the demo dashboard.
 4. The model must cite each statement, such as "it shows each stage's timing [2]". Prahari removes citation
    numbers that name no section and refuses to show an answer with no citation.
-5. The visitor sees the answer, numbered sources that link to the section on GitHub, and a
-   trace line: provider, cache outcome, latency and request ID.
+5. The visitor sees the answer, numbered sources, and a trace line: provider, cache outcome,
+   latency and request ID. User guide sources open the guide on this site. Other sources open the
+   section on GitHub.
 6. Asked something unrelated to Prahari, it usually does not call the model at all: when no
    section is close in meaning, it says it only answers questions about Prahari and shows the
    closest sections. A question that slips past that check reaches the model, which replies
@@ -612,7 +625,7 @@ and the docs:
 |---|---|
 | **API key** | A secret string (`pk_live_` + 40 characters) that identifies a calling application. Each key belongs to a tenant and has a policy and an optional budget. |
 | **Alias / model alias** | A Prahari model name like `prahari/fast` that maps to an ordered chain of real provider models. |
-| **Audit log** | An append-only list of admin changes: who changed what, when. |
+| **Audit log** | An append-only list of admin changes. The database stores who made each change; the Policies page shows the action, its details and the time, but not the person. |
 | **Budget** | A daily and/or monthly spending limit in rupees for one API key. |
 | **Budget hold / reservation** | An amount set aside before a provider call, like a card authorization hold; replaced by the actual cost afterwards. |
 | **Bypass** | Cache outcome when caching does not apply (policy off, `no-store`, tools present, high temperature, and so on). |
@@ -630,7 +643,7 @@ and the docs:
 | **Live events** | The real-time feed of finished requests pushed to open dashboards. |
 | **PII** | Personally identifiable information: data that identifies a person (Aadhaar, PAN, phone...). |
 | **Placeholder** | The token that replaces a PII value, like `[AADHAAR_1]`. |
-| **Policy** | A named set of rules attached to keys: PII mode and types, cache settings, allowed models, rate limits, whether to store content. |
+| **Policy** | A named set of rules attached to keys: PII mode and types, banned answer phrases, cache settings, allowed models, rate limits, whether to store content. |
 | **Provider** | A company or service that runs the model: Gemini, Groq, or the in-process simulated provider. |
 | **Rate limit** | A cap on requests or tokens per minute per key. |
 | **Redaction / restore** | Replacing PII with placeholders / putting the original values back. |

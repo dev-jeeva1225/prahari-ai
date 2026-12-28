@@ -19,7 +19,7 @@ This document describes the system as built. Decisions and their alternatives ar
 | Demo | `demo/*` | Scripted scenarios and playground for the public demo |
 | Ask Prahari | `ask/*` | Docs assistant: `DocsIndex` (BM25 + vectors in memory), `DocsSearch` (hybrid ranking), `AskService` (cited answers through the gateway) |
 | Observability | `observability/*` | Async request log writer, live SSE events, maintenance jobs |
-| Frontend | `frontend/` | React SPA: landing, live demo, dashboard |
+| Frontend | `frontend/` | React SPA: landing, live demo, user guide, docs, sign-in, dashboard |
 
 One deployable backend, one PostgreSQL database, one static frontend. No Redis, no queue, no separate vector store.
 
@@ -241,6 +241,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 | `prahari_stage_duration_ms` (summary, p50/p95/p99) | `stage` |
 | `prahari_tokens_total` | `direction` (`prompt`, `completion`) |
 | `prahari_redactions_total` | `type` |
+| `prahari_output_guard_total` | `action` (`MASK`, `REPLACE`) |
 | `prahari_pii_names_unavailable_total` | `status` (`OFF`, `LOADING`, `READY` when one call failed, `FAILED`) |
 | `prahari_provider_failures_total` | `provider`, `reason` |
 | `prahari_cost_inr_total`, `prahari_saved_inr_total` | `model` |
@@ -267,9 +268,9 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 - **Gateway callers** use API keys: `pk_live_` + 8-char lookup ID + 32-char secret. Only `HMAC-SHA-256(pepper, key)` is stored. Verification is a prefix lookup plus `MessageDigest.isEqual`. The full key is shown once at creation.
 - **Gateway key cache.** Verified keys are cached for 15 s. Revoking a key or changing a policy evicts the cache at once on this instance (and again after the transaction commits); other instances catch up within 15 s.
 - **Dashboard users** get a JWT (HS256, 8 h) in an `httpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). The token carries a token version (`tv`); every request checks it against `users.token_version` and reads the user's current role and tenant from the database (cached 10 s). Logout and a password change bump the version, so every copy of the cookie stops working. Tokens without a version are rejected.
-- **CSRF.** Every state-changing call under `/api/v1`, **including login and demo sign-in**, needs a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, and `/api/v1/demo/**` and `/api/v1/ask/**` are public and sessionless (no cookie authority to abuse), so CSRF is not applied there.
+- **CSRF.** Every state-changing call under `/api/v1`, **including login and demo sign-in**, needs a CSRF token (Spring Security SPA mode: `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`). `/v1/**` uses no cookies, and `/api/v1/demo/**` and `/api/v1/ask/**` are public and sessionless (no cookie authority to abuse), so CSRF is not applied there. With the demo off, only the demo scenarios stay exempt.
 - **Roles.** `VIEWER` (the public demo login) can read but not write; write endpoints require `OWNER` or `ADMIN`.
-- **Demo switch.** `PRAHARI_DEMO_ENABLED=false` makes the demo sign-in and the scenarios answer 404 and rejects demo sessions issued earlier. `/api/v1/demo/models` and the Playground stay for signed-in users, because the dashboard needs them; the Playground then needs the CSRF token.
+- **Demo switch.** `PRAHARI_DEMO_ENABLED=false` makes the demo sign-in and the scenarios answer 404 and rejects demo sessions issued earlier. `/api/v1/demo/models` and the Playground stay for signed-in users, because the dashboard needs them; the Playground then needs the CSRF token. The public `GET /api/v1/auth/options` returns `{demoEnabled}`, so the sign-in page can hide the demo button; the wake-up banner also pings it.
 - **Built-in keys.** The names `demo-support-bot` and `docs-bot` are reserved (409). The key Prahari uses under each name can be rotated but not revoked (409); `TenantBootstrap.builtInKeyId` finds the replacement after a rotation. A key from an earlier version that only shares the name can be revoked.
 - **Tenant isolation.** Every admin query filters by the tenant ID from the session; nothing takes a tenant ID from the client.
 - **Login protection.** 10 attempts per minute per IP and 5 failed attempts per minute per account (across all IPs); constant-time path for unknown emails.
@@ -299,7 +300,7 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 
 ## 12. Ask Prahari (docs assistant)
 
-Ask Prahari answers questions about Prahari from its own documentation (ADR-0014). On the site it is named **Juno**. It opens as a panel on the right of the public pages (landing, demo, user guide, docs), full screen on phones, from an **Ask Juno about Prahari** button in the header (from the `lg` width up), an **Ask Juno** button in the bottom navigation dock (below the `lg` width), or Cmd/Ctrl+K. It never opens by itself, and its code and first API call load only when a visitor opens it. The panel is a short chat: each question is answered on its own, as a written answer with numbered citations when a model is configured, or as the matching sections when it is not (the panel picks this from `/api/v1/ask/status`; visitors never choose a mode). Closing the panel (Escape, the close button or Cmd/Ctrl+K) ends the conversation, and **New chat** clears it while open. The sign-in page and the dashboard do not show it.
+Ask Prahari answers questions about Prahari from its own documentation (ADR-0014). On the site it is named **Juno**. It opens as a panel on the right of the public pages (landing, demo, user guide, docs), full screen on phones, from an **Ask Juno about Prahari** button in the header (from the `lg` width up), an **Ask Juno** button in the bottom navigation dock (below the `lg` width), or Cmd/Ctrl+K. It never opens by itself, and its code and first API call load only when a visitor opens it. The panel is a short chat: each question is answered on its own, as a written answer with numbered citations when a model is configured, or as the matching sections when it is not (the panel picks this from `/api/v1/ask/status`; visitors never choose a mode). Closing the panel (Escape, the close button or Cmd/Ctrl+K) ends the conversation, and **New chat** clears it while open. The sign-in page has no Juno button, although Cmd/Ctrl+K still opens the panel there. The dashboard does not have it.
 
 **Corpus.** `scripts/build-docs-bundle.py` splits the README, the user guide (`frontend/src/content/user-guide.md`), `docs/` (without `PLAN.md`), the ADRs, `learnings/`, `evals/README.md` and the PaySetu README into chunks of at most 160 words that never cross a heading. Each chunk carries its file, heading path and GitHub anchor. The output, `backend/src/main/resources/ask/docs-chunks.jsonl`, ships in the jar; CI fails when it is out of date.
 
@@ -317,4 +318,4 @@ Ask Prahari answers questions about Prahari from its own documentation (ADR-0014
 | `POST /api/v1/ask/search` `{question}` | 30/min per IP | `{question, sources, onTopic, byMeaning}`, up to 8 sources |
 | `POST /api/v1/ask` `{question}` | 6/min per IP, plus the daily quota | `{question, answer, cited, reason, sources, trace}`; `trace` holds the gateway request ID, cache outcome, provider and latency |
 
-All three are public and share a global 300/min bucket. Questions are 1 to 300 characters and travel in the body, never the URL, because a question can hold personal data and URLs end up in proxy logs. If an admin rotates or revokes the `docs-bot` key, answers use the newest active key with that name; with none, they fall back to sources (`UNAVAILABLE`) until a restart recreates it. Retrieval quality is measured in `evals/results/ask-eval.md`.
+All three are public and share a global 300/min bucket. Questions are 1 to 300 characters and travel in the body, never the URL, because a question can hold personal data and URLs end up in proxy logs. An admin can rotate the `docs-bot` key but not revoke it (409); answers use the replacement at once. If the key is missing from the database, answers fall back to sources (`UNAVAILABLE`) until a restart recreates it. Retrieval quality is measured in `evals/results/ask-eval.md`.

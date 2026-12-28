@@ -64,6 +64,10 @@ The floating launcher covered page content and, on wide screens, repeated the he
 
 The user guide (`frontend/src/content/user-guide.md`, shown at `/guide`) is now a source, so Juno can answer how-to questions. Its citations open the guide on the site; other sources still open on GitHub. The held-out Hit@5 stayed at 86.7% and the MRR@10 went from 0.658 to 0.644. On the dev set the Hit@5 went from 90.9% to 88.6% (one question) and the MRR@10 from 0.633 to 0.703. Nothing in the search was tuned for it.
 
+### Update (2026-12-28): numbers after a documentation refresh
+
+A review of all documentation against the code grew the corpus from 829 to 846 chunks. The held-out Hit@5 went from 86.7% to 83.3% (25 of 30, one question fewer) and the MRR@10 from 0.650 to 0.666. The dev Hit@5 stayed at 88.6%. Search, prompt and threshold are unchanged. One question out of 30 is within noise, so nothing was tuned.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

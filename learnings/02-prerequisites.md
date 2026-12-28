@@ -602,7 +602,7 @@ same reservation, so the code deletes the reservation row first and charges only
 
 **Why it matters in Prahari:** all SQL is explicit through Spring's `JdbcClient` (no JPA/ORM).
 Migrations are in `backend/src/main/resources/db/migration/V1__baseline.sql` to
-`V5__cache_hardening.sql`. The pool size is `DB_POOL_SIZE` (default 10, 5 on Render).
+`V8__output_guard.sql`. The pool size is `DB_POOL_SIZE` (default 10, 5 on Render).
 IDs come from `…/prahari/common/Ids.java`.
 
 ### Key takeaways
@@ -776,10 +776,11 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 - **Coverage** (JaCoCo) reports which lines the tests executed.
 
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
-tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest` and
-`evals/PiiEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The suite has 220 backend, 39 frontend and 34
-chatbot tests plus 2 eval suites, and 90.8% line coverage of the core packages (87.6% overall).
+tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest`,
+`evals/PiiEvalTest`, `evals/NameEvalTest` and `evals/AskEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
+results in `loadtest/results/local-2026-12-10.md`. The suite has 664 backend (300 are
+randomised repeats of the streaming output-guard tests), 76 frontend and 38 chatbot tests plus
+4 eval suites, and 92.4% line coverage of the core packages (91.3% overall).
 
 ### Key takeaways
 
@@ -865,7 +866,7 @@ Part B front to back.
 | oxlint | Frontend linter | [B51](#b51-oxlint) |
 | OpenAI chat completions API and the `openai` SDK | The protocol Prahari speaks; PaySetu's client | [B52](#b52-the-openai-api-shape-and-the-openai-sdk) |
 | Gemini and Groq | Real LLM providers | [B53](#b53-llm-providers-gemini-and-groq) |
-| Shell scripts | Fetching the embedding model | [B54](#b54-shell-scripts) |
+| Shell scripts | Fetching the models, building the user guide PDF | [B54](#b54-shell-scripts) |
 
 **Planned or mentioned, but not used in the code:** Playwright end-to-end tests, ESLint and
 Prettier, and Mockito-heavy unit tests appear in `docs/PLAN.md`. The repository has no
@@ -980,7 +981,7 @@ every change the same way, on a clean machine.
 
 | Workflow | Job | What it does |
 |---|---|---|
-| `ci.yml` | Backend (build, tests, coverage) | Java 21, fetch embedding model, `./mvnw -B verify`, upload test and JaCoCo reports |
+| `ci.yml` | Backend (build, tests, coverage) | Java 21, check the docs bundle, fetch both models, `./mvnw -B verify`, upload test and JaCoCo reports |
 | `ci.yml` | Frontend (types, lint, tests, build) | Node 22, `npm ci`, `tsc`, `oxlint`, Vitest, `vite build` |
 | `ci.yml` | Example chatbot (types, tests, build) | `npm ci`, Vitest, build |
 | `ci.yml` | Docker image | After backend: builds `backend/Dockerfile` with Buildx, no push |
@@ -1104,7 +1105,8 @@ but not there" problems shrink.
 
 1. `build` (`eclipse-temurin:21-jdk`): copies `pom.xml` first and runs `dependency:go-offline`
    so dependencies are cached, then compiles and extracts Spring Boot **layers**.
-2. `model`: downloads `model.onnx` and checks its SHA-256, plus `tokenizer.json`.
+2. `model`: downloads the embedding model and the opt-in name model, and checks the SHA-256 of
+   both models.
 3. Runtime (`eclipse-temurin:21-jre`): non-root user `prahari`, copies model and layers
    (least-changing first), sets memory-tuned `JAVA_TOOL_OPTIONS` for 512 MB (the comments
    explain each flag), `HEALTHCHECK` on `/livez`.
@@ -1352,7 +1354,7 @@ version for you. Think of `pom.xml` as a shopping list plus cooking steps.
 **3. Core concepts.**
 
 - **Coordinates**: `groupId:artifactId:version`.
-- **Parent POM**: `spring-boot-starter-parent` 4.2.0 manages versions of most libraries.
+- **Parent POM**: `spring-boot-starter-parent` 4.2.1 manages versions of most libraries.
 - **BOM** (bill of materials): a POM that pins the versions of a family of libraries; the Spring Boot parent plays this role here.
 - **Scopes**: `compile`, `runtime`, `test`, `provided`.
 - **Lifecycle phases**: `validate` → `compile` → `test` → `package` → `verify` → `install`.
@@ -1419,7 +1421,7 @@ error-prone.
 | Transactions | `BudgetService` (`@Transactional`), `CacheRepository.findNearest` (`TransactionTemplate`, read-only) |
 | Scheduling | `BudgetService.releaseStaleReservations`, `MaintenanceJobs` |
 | Lifecycle | `TenantBootstrap` (`ApplicationRunner`), `RequestLogWriter` and `LiveEvents` (`SmartLifecycle`) |
-| Conditional feature | `DemoController` (`@ConditionalOnProperty(prahari.demo.enabled)`) |
+| Conditional feature | `AskController`, `AskService` and `DocsIndex` (`@ConditionalOnProperty(prahari.ask.enabled)`) |
 | Graceful shutdown, virtual threads | `application.yml` |
 
 Not used: Spring profiles (`@Profile`, `application-<profile>.yml`), Spring Data/JPA, WebFlux,
@@ -1485,7 +1487,8 @@ CSRF, headers, password encoding and access rules.
 
 **4. How Prahari uses it.** `…/prahari/admin/auth/SecurityConfig.java`: stateless; SPA CSRF
 mode with `CookieCsrfTokenRepository` (`XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header,
-`SameSite=Strict`); CSRF ignored for `/v1/**` (API keys, no cookies) and `/api/v1/demo/**`;
+`SameSite=Strict`); CSRF ignored for `/v1/**` (API keys, no cookies), `/api/v1/ask/**`
+and `/api/v1/demo/**` (only `/api/v1/demo/scenarios/**` when the demo is off);
 basic auth, form login and default logout disabled; a custom `SessionCookieFilter` reads the
 JWT cookie and loads the user's current role from the database; public paths listed with
 `permitAll`; `Referrer-Policy: no-referrer`; a plain 401 entry point. `@PreAuthorize` guards
@@ -1587,7 +1590,7 @@ spreadsheets that never lose a row and let many people edit safely at once.
   `LEAST`, `date_bin`, `percentile_cont`, `set_config`.
 
 **4. How Prahari uses it.** The only data store: tenants, users, keys, policies, budgets,
-prices, cache, request logs, audit events, rate-limit buckets (see 04 §5). Budgets and rate
+prices, cache, request logs, audit events, rate-limit buckets, documentation embeddings (see 04 §5). Budgets and rate
 limits rely on single atomic statements. Not used: stored procedures, triggers, row-level
 security, logical replication, `LISTEN/NOTIFY`.
 
@@ -1657,9 +1660,9 @@ each step runs once, in order, and is written in a logbook.
 
 **4. How Prahari uses it.** `spring-boot-starter-flyway` + `flyway-database-postgresql`
 migrate on start. Files in `backend/src/main/resources/db/migration/`: `V1__baseline.sql`
-through `V5__cache_hardening.sql` (04 §5). Not used: repeatable (`R__`) migrations, Java migrations, undo.
+through `V8__output_guard.sql` (04 §5). Not used: repeatable (`R__`) migrations, Java migrations, undo.
 
-**5. Commands.** Add `V6__your_change.sql`; restart the app or run the tests.
+**5. Commands.** Add `V9__your_change.sql`; restart the app or run the tests.
 
 **6. Pitfalls and self-check.** Editing an applied file changes its checksum and start-up
 fails. Long-locking migrations on big tables.
@@ -1690,7 +1693,7 @@ virtual threads, the pool, not the thread count, limits concurrent queries.
 during a slow provider call (the gateway does not: each SQL statement borrows and returns).
 
 - With thousands of virtual threads, what stops the database being overloaded?
-- What happens to a request when all connections are busy for more than 5 s?
+- What happens to a request when all connections are busy for more than 15 s?
 
 **7. Learn more.** HikariCP README ("About Pool Sizing").
 
@@ -1712,6 +1715,8 @@ fast to read, and you throw them away after a while.
 | User session state | 10 s | `UserSessions` |
 | Budget limits | 30 s | `BudgetService` |
 | Model prices | 5 min | `PricingService` |
+| Name detection results (text hash and positions only) | 30 min after last use | `LoadingNameFinder` |
+| Compiled deny-list and banned-phrase patterns | none, 256 lists each | `CustomTermsDetector`, `OutputGuard` |
 
 Each cache is per instance; revocation evicts locally at once and other instances catch up
 within the TTL. Not used: a distributed cache (Redis).
@@ -2090,8 +2095,8 @@ cut points, restoring chunk by chunk equals restoring the whole text.
 **3. Core concepts.** Agent instruments classes during tests; report in `verify`; line and branch coverage.
 
 **4. How Prahari uses it.** `jacoco-maven-plugin` in `pom.xml`; HTML report in
-`backend/target/site/jacoco/`, uploaded by CI. The README reports 90.8% line coverage of the core
-packages and 87.6% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
+`backend/target/site/jacoco/`, uploaded by CI. The README reports 92.4% line coverage of the core
+packages and 91.3% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
 
 **5. Commands.** `./mvnw -B verify`, then open `backend/target/site/jacoco/index.html`.
 
@@ -2136,7 +2141,8 @@ paper generator.
 **3. Core concepts.** `random` with a fixed seed (reproducible), JSON Lines files (one JSON object per line).
 
 **4. How Prahari uses it.** `evals/cache/generate.py` writes `pairs.jsonl`; `evals/pii/generate.py`
-writes `cases.jsonl`; both use only the standard library. the two `holdout.jsonl` files are hand-written and
+writes `cases.jsonl`; both use only the standard library. The four `holdout.jsonl`
+files (cache, PII, names, Ask Prahari) are hand-written and
 must not be used for tuning (`CLAUDE.md`). Java eval tests read these files and write
 `evals/results/*.md`.
 
@@ -2186,7 +2192,7 @@ the chatbot has `dev`, `build`, `typecheck`, `test` and `preview` (no `lint`). N
 mode, `noUncheckedIndexedAccess` (array access may be `undefined`), path aliases (`@/`),
 `type` imports.
 
-**4. How Prahari uses it.** TypeScript 7 (`~7.0.2`) in both apps, `strict: true`,
+**4. How Prahari uses it.** TypeScript 7 (`~7.1.2`) in both apps, `strict: true`,
 `noUncheckedIndexedAccess`, `noUnusedLocals`, `erasableSyntaxOnly`, alias `@/*` → `src/*`
 (`frontend/tsconfig.app.json`). API types are inferred from Zod schemas (`z.infer`), so there is
 one source of truth. PaySetu shares types between browser and server in `shared/types.ts`.
@@ -2262,7 +2268,7 @@ stickers you put straight onto elements.
 (`hover:`), dark mode variant, design tokens in `@theme`.
 
 **4. How Prahari uses it.** `@tailwindcss/vite` plugin (no `tailwind.config.js`).
-`frontend/src/index.css` imports Geist fonts and Tailwind, defines a class-based dark variant
+`frontend/src/index.css` imports the Geist and Instrument Serif fonts and Tailwind, defines a class-based dark variant
 (`@custom-variant dark`), and declares tokens in `@theme` (brand colours, shadows, animations).
 `frontend/src/lib/cn.ts` merges classes; `components/ui/button-variants.ts` uses CVA.
 Fonts are bundled locally, which fits the strict Content-Security-Policy (`font-src 'self'`).
@@ -2286,7 +2292,7 @@ Tailwind cannot see them; conflicting classes (fixed by `tailwind-merge`).
 `useParams`, `useNavigate`, `useSearchParams`, error elements.
 
 **4. How Prahari uses it.** Package `react-router` (v8) in `frontend/src/router.tsx`:
-`PublicLayout` for `/`, `/demo`, `/docs`, `/login`; `AppLayout` for `/app/...`; a
+`PublicLayout` for `/`, `/demo`, `/docs`, `/guide`, `/login`; `AppLayout` for `/app/...`; a
 `RouteErrorPage`; `NotFoundPage` for `*` (04 §8.1). `LoginPage` validates the `next` parameter
 to avoid open redirects. Not used: data loaders/actions (TanStack Query fetches data).
 
@@ -2383,10 +2389,10 @@ robot user that reads the screen and presses buttons.
 **3. Core concepts.** `describe`/`it`/`expect`, `render`, `screen.getByRole`, `findBy...`
 (async), mocking `fetch` with `vi.fn()`.
 
-**4. How Prahari uses it.** Dashboard tests in `frontend/src/pages/__tests__/`,
-`frontend/src/pages/app/__tests__/`, `frontend/src/layouts/__tests__/` and
-`frontend/src/components/demo/__tests__/` (39 tests); PaySetu tests in
-`examples/paysetu-support/src/__tests__/` (34 tests: server handler with a fake Prahari,
+**4. How Prahari uses it.** Dashboard tests (76) in the `__tests__` folders under
+`frontend/src/pages/`, `pages/app/`, `layouts/` and `components/` (`ask`, `demo`, `landing`,
+`motion`); PaySetu tests in
+`examples/paysetu-support/src/__tests__/` (38 tests: server handler with a fake Prahari,
 per-visitor limit, chat storage, and the UI).
 Setup files import `@testing-library/jest-dom/vitest`.
 
@@ -2493,6 +2499,9 @@ name returns 404, which Prahari treats as its own configuration fault (retryable
 **4. How Prahari uses it.** `scripts/fetch-embedding-model.sh` downloads `model.onnx` and
 `tokenizer.json`, verifies the model's SHA-256, and skips the download when a valid file
 exists. Used locally and in CI.
+`scripts/fetch-name-model.sh` does the same for the name model. `scripts/build-user-guide-pdf.sh`
+prints the user guide to PDF. `scripts/build-docs-bundle.py` (Python) builds the docs bundle that
+Ask Prahari searches.
 
 **5. Commands.** `scripts/fetch-embedding-model.sh` (default destination `backend/models/all-MiniLM-L6-v2`).
 

@@ -17,3 +17,4 @@
 | [0013](0013-pluggable-pii-detectors.md) | Pluggable PII detectors, bank accounts, addresses and deny-lists |
 | [0014](0014-ask-prahari-docs-assistant.md) | Ask Prahari, a documentation assistant that runs through the gateway |
 | [0015](0015-opt-in-person-name-detection.md) | Opt-in person-name detection with a local NER model |
+| [0016](0016-output-guard.md) | Output guard for banned phrases in answers |

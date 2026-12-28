@@ -2,7 +2,7 @@
 
 A guided course through this repository. Read the four files in order and you will understand
 what Prahari does, the concepts it rests on, how it is designed, and how every part is built.
-Every statement was checked against the code on `main` as deployed in Dec 2026 (through PR #39);
+Every statement was checked against the code on `main` as deployed in Dec 2026 (through PR #72);
 when the code and an older doc disagree, trust the code. The system runs live: dashboard
 `https://prahari-ai-sigma.vercel.app`, PaySetu chatbot `https://paysetu-support.vercel.app`,
 backend `https://prahari-ai-csfx.onrender.com` (Render free, Neon).
@@ -11,7 +11,7 @@ backend `https://prahari-ai-csfx.onrender.com` (Render free, Neon).
 
 | # | File | What you get | Reading time* |
 |---|---|---|---|
-| 1 | [01-functional-overview.md](01-functional-overview.md) | The problem, the users, 14 step-by-step scenarios with sample requests, responses and headers, what Prahari does not do, glossary | 25–30 min |
+| 1 | [01-functional-overview.md](01-functional-overview.md) | The problem, the users, 15 step-by-step scenarios with sample requests, responses and headers, what Prahari does not do, glossary | 25–30 min |
 | 2 | [02-prerequisites.md](02-prerequisites.md) | **Part A:** every concept from HTTP to load testing, each linked to the file that uses it. **Part B:** one section per tool in the stack (54 tools, from Git to Gemini), each explained from zero to exactly how far Prahari uses it, with commands, pitfalls and self-check questions. Ends with a learning path. | Part A 35–45 min; Part B 90–110 min in full, or 3–5 min per tool as reference |
 | 3 | [03-high-level-design.md](03-high-level-design.md) | Goals, requirements, context and component diagrams, the pipeline, six sequence diagrams, data model, deployment, decisions, scaling, security, failure modes, measured results | 35–40 min |
 | 4 | [04-low-level-design.md](04-low-level-design.md) | Package-by-package walkthrough, class diagrams, algorithms in pseudo-code, schema per table, API reference, configuration, frontend, PaySetu, tests and CI, a guided trace through the code | 75–90 min, plus time in the code |
@@ -35,10 +35,9 @@ for opening the referenced files.
 
 `docs/` holds the project's own plan, architecture notes and decision records (ADRs). These
 learning files explain the same system for a reader who is new to it and link to the ADRs for
-the "why". The ADRs keep their original decision text; ADRs whose facts PR #15 changed
-(0001–0005, 0008–0010, 0012) carry a dated "Update (2026-12, PR #15)" note; 0006, 0007 and 0011
-were still accurate and are unchanged. ADR-0008 has a second note (2026-12-11): the embedder now
-calls ONNX Runtime directly, without Spring AI (PR #25). `docs/PLAN.md` is the original plan, with a
+the "why". The ADRs keep their original decision text. When a fact changes later, the ADR gets a
+dated "Update" note, so read the notes too. ADRs 0013 to 0016 cover the later features: more
+personal-data types, Ask Prahari, name detection and the output guard. `docs/PLAN.md` is the original plan, with a
 "Status vs plan" note at the top. `docs/LOCAL_TESTING.md` is the hands-on runbook and
 `docs/DEPLOYMENT.md` the step-by-step deployment guide. If any doc and the code disagree, trust the code.
 

@@ -13,7 +13,7 @@ A hands-on runbook. You start every part of the system on one laptop, then walk 
 | Postgres 16 + pgvector | `localhost:5432` (Docker) | All data: keys, policies, budgets, rate-limit buckets, cache vectors, request logs |
 | Prahari backend | http://localhost:8080 | The gateway (`/v1/**`) and the dashboard API (`/api/v1/**`) |
 | Backend metrics | http://localhost:9091/actuator/prometheus | Internal management port, never exposed publicly |
-| Prahari dashboard | http://localhost:5173 | Landing page, public live demo, docs, admin dashboard |
+| Prahari dashboard | http://localhost:5173 | Landing page, public live demo, user guide, docs, admin dashboard |
 | PaySetu chatbot | http://localhost:5174 | Example customer app (a fictional payments company) that calls the gateway |
 
 Answers come from the built-in **simulated AI providers** unless Gemini or Groq keys are configured. Everything else is real: masking, cache, guard, budgets, rate limits, failover, logging and the dashboard.
@@ -96,7 +96,7 @@ set -a; source ../.env; set +a
 ./mvnw spring-boot:run
 ```
 
-Wait for `Started PrahariGatewayApplication`. Keep the tab open. On a new database, Flyway applies migrations V1 to V5 first. On an older database it applies only the missing ones; your data is kept.
+Wait for `Started PrahariGatewayApplication`. Keep the tab open. On a new database, Flyway applies migrations V1 to V8 first. On an older database it applies only the missing ones; your data is kept.
 
 Look for these log lines:
 
@@ -134,7 +134,7 @@ The journeys build on each other, so run them in order. Each step gives **Do** a
 
 | # | Do | Expected |
 |---|---|---|
-| 1 | Open http://localhost:5173 | Landing page: hero with an animated request (an Aadhaar number becomes `[AADHAAR_1]`, then a cache-hit badge), measured-results strip, problem cards, code tabs, feature grid |
+| 1 | Open http://localhost:5173 | Landing page: the headline next to a deck of three inspection slips (a refused cache match, a masked Aadhaar number, a rerouted outage; wide screens only), measured results, the 6-minute video tour with chapters, one request passing eight gates as you scroll, code tabs, guardrail tiles, and links that open the live demo |
 | 2 | Hover cards and buttons | Cards lift; button arrows nudge right |
 | 3 | Code block: switch Python / Node.js / curl, click **Copy** | Tabs switch; "Copied" feedback; long lines scroll sideways instead of being cut off |
 | 4 | Click the theme toggle (sun/moon) | Whole site switches between light and dark; reload keeps your choice |
@@ -161,7 +161,7 @@ Then click **Run again** (or **Run it again** in the summary) about 7 times with
 | 1 | Open http://localhost:5173 (the header shows **Sign in**), click **Sign in**, then **Continue as demo viewer (read-only)**. Back on a public page, the header now shows **Dashboard** | Dashboard opens; amber "Read-only demo" banner; Overview shows the demo traffic from Test 2 |
 | 2 | Visit **Keys** and **Policies** | Everything is visible, but create, edit, rotate, revoke and purge actions are hidden |
 | 3 | On **Requests**, click **Sign in as admin** (sidebar card) or **Sign in** in the amber banner | The demo session ends and /login opens; after an admin sign-in you return to **Requests**. Go back to /login for the next steps (sign out from the sidebar icon if you signed in) |
-| 4 | On /login, enter the admin email with a wrong password, **six times** | Attempts 1–5: "Invalid email or password." Attempt 6: "Too many sign-in attempts. Try again in a minute." The limit is per account, so changing networks does not help an attacker |
+| 4 | On /login, enter the admin email with a wrong password, **six times** | Attempts 1–5: "Invalid email or password." Attempt 6: "Too many sign-in attempts. Wait a minute and try again." The limit is per account, so changing networks does not help an attacker |
 | 5 | Wait one minute, then sign in with the real admin email and password | You land on **Overview** with full rights (no read-only banner) |
 
 ### Test 4: Create an API key
@@ -200,7 +200,7 @@ Open http://localhost:5174 and keep **What Prahari did** visible. Prahari caches
 | h | Toggle the chatbot's theme; narrow the window to phone width | Dark mode works; on mobile the panel opens as a sheet from the bottom |
 | i | Refresh the page (⌘R) | The chat and the side panel are still there. Close the tab and open the chatbot again: the chat is gone (it lives in `sessionStorage`) |
 
-The panel counters (**Messages**, **Cached**, **Masked**, **AI cost**) rise as you chat.
+The panel counters (**Answers**, **From cache**, **Masked**, **AI cost**) rise as you chat.
 
 ### Test 6: Watch it all in the dashboard (admin)
 
@@ -236,7 +236,7 @@ Sidebar **Playground**.
 | 4 | Open that request in **Requests** | Stored content shows `[AADHAAR]` / `[PAN]` masks: even in ALLOW mode, raw values are never written to the database |
 | 5 | Set PII mode back to **Redact**, save | Normal behaviour again |
 | 6 | **Purge cache** → confirm. Ask the **Common question** in a new chat | "Purged N cache entries"; the question is a **New question** again |
-| 7 | Scroll to **Audit trail** | Every change above, with your email and time |
+| 7 | Scroll to **Audit trail** | Every change above, newest first, with the action, the time and its details |
 
 ### Test 9: Rate limit
 
@@ -259,10 +259,12 @@ Sidebar **Playground**.
 | 2 | Chatbot, any message, still using the old key | "The assistant is not configured correctly. Please contact support." |
 | 3 | Paste the new key into `.env.local`, restart Tab 3 | The chatbot works again |
 | 4 | **Revoke** the new key → confirm | The chatbot shows the "not configured" message on the next message. To continue, create a fresh key and update `.env.local` |
+| 5 | Create a key named `docs-bot` | Refused: "Prahari uses this name for its own key. Choose another name." |
+| 6 | **Revoke** the existing `docs-bot` → confirm | Refused: "Prahari needs this key for its own features. Rotate it instead." |
 
 ### Test 12: Call the gateway directly (developer view)
 
-Create a key on the Keys page, then:
+Create a key on the **API keys & budgets** page, then:
 
 ```bash
 export PRAHARI_KEY='paste-your-pk_live-key-here'
@@ -295,13 +297,27 @@ Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:
 
    The app is served at http://localhost:3000, Prometheus at http://localhost:9090 and Grafana at http://localhost:3001. Stop the Part B processes first to free port 8080.
 
-### Test 14: Ask Prahari, the floating docs assistant
+### Test 14: Juno, the docs assistant (Ask Prahari)
 
 1. Watch the backend log for `Ask Prahari: <n> of <n> documentation chunks searchable by meaning`. The first start embeds every chunk (about 20 s on a laptop); later starts read the vectors from the database.
-2. Open http://localhost:5173 and click **Ask Juno about Prahari** in the header (or **Ask Juno** in the bottom dock on a narrow screen, or press Cmd/Ctrl+K). The panel opens on the right with the cursor in the question box. Without a model key (`GEMINI_ENABLED` and `GROQ_ENABLED` both false) no question reaches a model: the panel says no AI model is connected, quotes the best-matching passage and lists the matching sections. Ask "What does the request explorer show?": the sources list the request explorer sections, and each opens the file at its heading on GitHub. Close the panel and open it again: it starts a new conversation.
+2. Open http://localhost:5173 and click **Ask Juno about Prahari** in the header (or **Ask Juno** in the bottom dock on a narrow screen, or press Cmd/Ctrl+K). The panel opens on the right with the cursor in the question box. Without a model key (`GEMINI_ENABLED` and `GROQ_ENABLED` both false) no question reaches a model: the panel says no AI model is connected, quotes the best-matching passage and lists the matching sections. Ask "What does the request explorer show?": the sources list the request explorer sections, and each opens at its heading: user guide sections on this site, other files on GitHub. Close the panel and open it again: it starts a new conversation.
 3. With `GEMINI_ENABLED=true` and a key in `.env`, restart the backend and ask again. The answer cites numbered sources, and the footer pill shows the provider, the cache outcome and the time; hover it for the gateway request ID. Ask the same question again: the pill says `exact cache hit`.
 4. Ask something unrelated to Prahari, such as a cooking question. When no section is close in meaning (MiniLM similarity below 0.25) the panel says it only answers questions about Prahari and makes no model call; when a question passes that check, the model replies `NOT_IN_DOCS` and the panel says the docs do not answer it. Either way it lists the closest sections.
 5. In the dashboard, the Requests page lists the written answers under the `docs-bot` key.
+
+### Test 15: User guide
+
+1. Open http://localhost:5173/guide. The chapter list highlights the chapter you are reading as you scroll.
+2. Click **Download PDF**. The file has the same text as the page.
+
+### Test 16: Output guard
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | **Edit** `default`: **Banned phrases in answers** = `working days`, choose **Mask the phrase**, save. Chatbot, new chat: ask how long a refund takes | If the answer contains the phrase, it shows `[REMOVED]` in its place |
+| 2 | Open that request in **Requests** | The detail page says what the output guard did |
+| 3 | **Edit** `default`: choose **Replace the answer**, save. Ask again in a new chat | The whole answer is replaced by the safe reply |
+| 4 | Remove the phrase, save | Answers are unchanged again |
 
 ---
 
@@ -322,6 +338,9 @@ Any official OpenAI SDK works the same way: set `base_url` to `http://localhost:
 | 11 | Rotate and revoke | ☐ |
 | 12 | Direct API: headers, streaming, errors | ☐ |
 | 13 | Metrics (and optional Grafana) | ☐ |
+| 14 | Juno: opens, answers or lists sections, cites sources | ☐ |
+| 15 | User guide and PDF | ☐ |
+| 16 | Output guard: mask and replace | ☐ |
 
 ---
 
