@@ -145,7 +145,7 @@ Every response carries headers that explain what the gateway did
 | Header | Meaning | Example |
 |---|---|---|
 | `x-prahari-request-id` | ID to find this request in the dashboard | `req_018f3c...` |
-| `x-prahari-cache` | `miss`, `exact`, `semantic`, `guard_blocked` or `bypass` | `exact` |
+| `x-prahari-cache` | `miss`, `exact`, `semantic`, `guard_blocked` or `bypass`. `guard_blocked` means that a close stored answer was refused because a detail differed, and the AI answered instead; the request itself was not blocked | `exact` |
 | `x-prahari-cache-similarity` | Similarity of the cache match, or of the best candidate | `0.9612` |
 | `x-prahari-provider` | Who answered: a provider name, or `cache` | `simulated-primary` |
 | `x-prahari-redactions` | How many distinct personal-data values were masked | `2` |

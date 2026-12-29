@@ -122,7 +122,7 @@ Streaming, usage reporting and the error format are unchanged, so existing SDK r
 | Header | Meaning |
 |---|---|
 | `x-prahari-request-id` | ID to find the request in the dashboard |
-| `x-prahari-cache` | `miss`, `exact`, `semantic`, `guard_blocked` or `bypass` |
+| `x-prahari-cache` | `miss`, `exact`, `semantic`, `guard_blocked` or `bypass`. `guard_blocked` means that a close stored answer was refused because a detail differed, and the AI answered instead; the request itself was not blocked |
 | `x-prahari-cache-similarity` | Similarity of the cache match or best candidate |
 | `x-prahari-provider` | Provider that answered (`cache` on a hit) |
 | `x-prahari-redactions` | Number of personal-data values masked |
@@ -230,11 +230,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 | PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
 | Passwords and keys (opt-in) | 100% precision and recall on a 42-case held-out set (25 secrets, 17 look-alikes) committed before the detector; same author, so a sanity check, not a benchmark: later code reviews still found missed forms | `evals/` secret sets |
 | Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
-| Ask Prahari search: a section holding the answer in the top 5 | 83.3% (25 of 30) on a held-out set written before the search code, MRR@10 0.666; 88.6% on the dev set | `evals/` docs questions |
+| Ask Prahari search: a section holding the answer in the top 5 | 83.3% (25 of 30) on a held-out set written before the search code, MRR@10 0.664; 90.9% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 761 backend (300 are randomised repeats of the streaming output-guard tests) + 79 frontend + 38 chatbot, plus 5 eval suites / 92.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.6% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 763 backend (300 are randomised repeats of the streaming output-guard tests) + 80 frontend + 38 chatbot, plus 5 eval suites / 92.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.6% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 
@@ -318,6 +318,8 @@ All settings are environment variables (see `backend/src/main/resources/applicat
 | `PRAHARI_ASK_ANSWERS_PER_DAY` | `200` | Written answers per day for all visitors together (rolling); searches are not counted |
 
 Model aliases and their provider chains are set under `prahari.routes` in `application.yml`. By default `prahari/fast` uses the two simulated providers, and `prahari/smart` routes Groq, then Gemini, then `simulated-primary` (Groq first because it answered in about 1 s on the free tiers, Gemini in 11 to 47 s; ADR-0007). A provider without an enabled key is skipped; once any real provider is available, the simulated entry is dropped from that chain, so real traffic never falls back to canned answers. Set `GEMINI_MODEL` or `GROQ_MODEL` to change the models.
+
+To add another provider with an OpenAI-compatible API, no code is needed. In `application.yml`, add an entry with `enabled`, `base-url` and `api-key` under `prahari.providers`, then name that provider and its model in a chain under `prahari.routes`, and restart. An API with another format needs a new Java class that implements `LlmProvider`.
 
 ## Project structure
 

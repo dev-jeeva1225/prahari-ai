@@ -82,6 +82,34 @@ describe('AskChat', () => {
     expect(input()).toHaveValue('')
   })
 
+  it('shows code as a block, untouched, and steps as a numbered list', async () => {
+    const answer = [
+      'Follow these steps:',
+      '1. Open **Policies**.',
+      '   - Viewers cannot do this.',
+      '2. Click `Purge cache` [1].',
+      '',
+      '```python',
+      'reply = client.create(',
+      '    model="prahari/smart",',
+      ')',
+      '',
+      'print(reply.choices[0].message.content)',
+      '```',
+      '',
+      'Done [2].',
+    ].join('\n')
+    stub({ '/api/v1/ask': { ...answered, answer } })
+    renderChat()
+    await userEvent.type(input(), 'How?{Enter}')
+
+    const code = (await screen.findByText(/reply = client/)).closest('pre')!
+    expect(code.textContent).toBe('reply = client.create(\n    model="prahari/smart",\n)\n\nprint(reply.choices[0].message.content)')
+    const steps = screen.getByText(/Viewers cannot do this/).closest('ol')!
+    expect(steps.querySelectorAll('li')).toHaveLength(2)
+    expect(screen.getByText('Follow these steps:').tagName).toBe('P')
+  })
+
   it('explains why there is no answer and lists the closest sections', async () => {
     stub({ '/api/v1/ask': { ...answered, answer: null, cited: [], reason: 'OFF_TOPIC', trace: null } })
     renderChat()

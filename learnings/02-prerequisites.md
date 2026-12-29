@@ -778,8 +778,8 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest`,
 `evals/PiiEvalTest`, `evals/NameEvalTest` and `evals/AskEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The suite has 761 backend (300 are
-randomised repeats of the streaming output-guard tests), 79 frontend and 38 chatbot tests plus
+results in `loadtest/results/local-2026-12-10.md`. The suite has 763 backend (300 are
+randomised repeats of the streaming output-guard tests), 80 frontend and 38 chatbot tests plus
 5 eval suites, and 92.8% line coverage of the core packages (90.6% overall).
 
 ### Key takeaways
