@@ -12,6 +12,18 @@ echo "My PAN is ABCPE1234F and my password is Rain@2020" | docker run --rm -i --
 # My PAN is [PAN_1] and my password is [SECRET_1]
 ```
 
+One file in, one file out (UTF-8 text). Put `in.txt` in a folder named `io`:
+
+```bash
+docker run --rm --network none -v "$PWD/io:/data" prahari-mask --input /data/in.txt --output /data/out.txt
+```
+
+`prahari-mask /data/in.txt /data/out.txt` does the same. A failure exits with a non-zero code and writes no output file. `benchmark/test-image.sh` checks these calls, also with files that belong to another user.
+
+The container runs as root so that it can open files owned by any user of the host. To have the output belong to you, add `--user "$(id -u):$(id -g)"`.
+
+The build downloads the benchmark harness from GitHub. To build the masking part alone, add `--target mask`.
+
 With a Java 21 JDK, and nothing else:
 
 ```bash
