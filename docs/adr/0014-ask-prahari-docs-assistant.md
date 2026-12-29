@@ -68,6 +68,15 @@ The user guide (`frontend/src/content/user-guide.md`, shown at `/guide`) is now 
 
 A review of all documentation against the code grew the corpus from 829 to 846 chunks. The held-out Hit@5 went from 86.7% to 83.3% (25 of 30, one question fewer) and the MRR@10 from 0.650 to 0.666. The dev Hit@5 stayed at 88.6%. Search, prompt and threshold are unchanged. One question out of 30 is within noise, so nothing was tuned.
 
+### Update (2026-12-29): stricter answers, tolerant citations
+
+- The instructions forbid naming a screen, file, command or step that the sources do not name, and ask for a partial answer when the sources cover only part of the question.
+- Some models cite as `【1】` or `【1†source】`. Both are accepted and shown as `[1]`, so such an answer is no longer dropped as uncited. Code is never read as citations.
+- The answer limit is 900 tokens instead of 500, because some models count hidden reasoning as output.
+- The chat shows fenced code and numbered lists.
+
+With 863 chunks the held-out Hit@5 is unchanged at 83.3% (25 of 30), with an MRR@10 of 0.664. The dev Hit@5 went from 88.6% to 90.9%. These figures measure search only. The written answers were not re-measured with a real model.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

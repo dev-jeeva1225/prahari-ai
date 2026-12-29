@@ -263,8 +263,8 @@ Each successful answer carries headers that explain it. Some are sent only when 
 
 | Header | What it tells you |
 |---|---|
-| `x-prahari-request-id` | The ID of this request. Open it in the dashboard at `/app/requests/` followed by the ID |
-| `x-prahari-cache` | `exact`, `semantic`, `miss`, `guard_blocked` or `bypass`. See [Save money with the cache](#save-money-with-the-cache) |
+| `x-prahari-request-id` | The ID of this request. Open it in the dashboard at `/app/requests/` followed by the ID. The text shows there only when the policy stores it |
+| `x-prahari-cache` | `exact`, `semantic`, `miss`, `guard_blocked` or `bypass`. `guard_blocked` means that a close stored answer was refused because a detail differed, and the AI answered instead; the request itself was not blocked. See [Save money with the cache](#save-money-with-the-cache) |
 | `x-prahari-cache-similarity` | How close the nearest stored question was. 1 means the same. Not sent when nothing was compared |
 | `x-prahari-provider` | Who answered, or `cache` |
 | `x-prahari-redactions` | How many different personal values were hidden in the whole request, with the chat history |
@@ -816,7 +816,7 @@ The [deployment guide](https://github.com/dev-jeeva1225/prahari-ai/blob/main/doc
 - To close it, set `PRAHARI_DEMO_ENABLED=false` and restart. The demo viewer cannot sign in any more, open demo sessions end, and the live demo stops. The Playground then works only for people who are signed in. Set `PRAHARI_ASK_ENABLED=false` to turn Juno off too. For the most protection, let the internet reach only `/v1`.
 - Give every key a budget.
 
-To change the admin password, change it in the settings and restart. Everyone signed in with the old one is signed out. A password shorter than 12 characters is ignored and the old one stays. Do not change the email to replace an admin: that adds a second admin, and the old one can still sign in.
+To change the admin password, change `PRAHARI_ADMIN_PASSWORD` in `.env` (or in the environment variables of your host) and restart. There is no page for it in the dashboard. Everyone signed in with the old one is signed out. A password shorter than 12 characters is ignored and the old one stays. Do not change the email to replace an admin: that adds a second admin, and the old one can still sign in.
 
 ## Questions and answers
 

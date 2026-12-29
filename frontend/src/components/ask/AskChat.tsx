@@ -434,23 +434,70 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (q: string) => void
   )
 }
 
-/** Renders the model's short Markdown as text, never as HTML: paragraphs, "- " lists, `code`, **bold** and [n] citations. */
+type ListBlock = { kind: 'list'; ordered: boolean; items: string[]; start: number }
+type Block = { kind: 'code'; text: string } | { kind: 'text'; text: string } | ListBlock
+
+/** Splits the model's short Markdown into fenced code, lists and paragraphs. */
+function parseAnswer(text: string): Block[] {
+  const blocks: Block[] = []
+  text.split(/(```[^\n]*\n[\s\S]*?(?:```|$))/).forEach((chunk, i) => {
+    if (i % 2 === 1) {
+      blocks.push({ kind: 'code', text: chunk.replace(/^```[^\n]*\n/, '').replace(/\s*```$/, '') })
+      return
+    }
+    let open = false // whether the next plain line continues the current paragraph
+    let list = null as ListBlock | null
+    for (const line of chunk.split('\n')) {
+      const item = /^(\s*)(?:[-*]|(\d{1,3})[.)])\s+(.*)$/.exec(line)
+      const indented = /^\s{2,}\S/.test(line)
+      if (!line.trim()) {
+        open = false
+      } else if (list && indented && (!item || list.ordered)) {
+        // A wrapped line, or a detail below a numbered step, stays with that step.
+        list.items[list.items.length - 1] += ` ${item ? item[3] : line.trim()}`
+      } else if (item) {
+        const ordered = item[2] !== undefined
+        if (list?.ordered !== ordered) {
+          list = { kind: 'list', ordered, items: [], start: Number(item[2] ?? 1) }
+          blocks.push(list)
+        }
+        list.items.push(item[3] ?? '')
+        open = false
+      } else {
+        const last = blocks[blocks.length - 1]
+        if (open && last?.kind === 'text') last.text += ` ${line.trim()}`
+        else blocks.push({ kind: 'text', text: line.trim() })
+        open = true
+        list = null
+      }
+    }
+  })
+  return blocks
+}
+
+/** Renders the model's short Markdown as text, never as HTML: paragraphs, lists, code, **bold** and [n] citations. */
 function AnswerText({ text, onCite }: { text: string; onCite: (n: number) => void }) {
-  const blocks = text.split(/\n\s*\n/)
   return (
     <div className="space-y-2 text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
-      {blocks.map((block, i) => {
-        const lines = block.split('\n').filter((l) => l.trim())
-        if (lines.length > 0 && lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+      {parseAnswer(text).map((b, i) => {
+        if (b.kind === 'code') {
           return (
-            <ul key={i} className="list-disc space-y-1 pl-5 marker:text-zinc-400">
-              {lines.map((l, j) => (
-                <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ''), onCite)}</li>
-              ))}
-            </ul>
+            <pre key={i} tabIndex={0} className="overflow-x-auto rounded-lg bg-zinc-100 p-3 font-mono text-[12px] leading-relaxed dark:bg-zinc-900">
+              <code>{b.text}</code>
+            </pre>
           )
         }
-        return <p key={i}>{inline(lines.join(' '), onCite)}</p>
+        if (b.kind === 'text') return <p key={i}>{inline(b.text, onCite)}</p>
+        const items = b.items.map((item, j) => <li key={j}>{inline(item, onCite)}</li>)
+        return b.ordered ? (
+          <ol key={i} start={b.start} className="list-decimal space-y-1 pl-5 marker:text-zinc-400">
+            {items}
+          </ol>
+        ) : (
+          <ul key={i} className="list-disc space-y-1 pl-5 marker:text-zinc-400">
+            {items}
+          </ul>
+        )
       })}
     </div>
   )

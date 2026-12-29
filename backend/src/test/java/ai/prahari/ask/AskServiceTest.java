@@ -70,4 +70,27 @@ class AskServiceTest {
         assertThat(a.cited()).containsExactly(1);
         assertThat(a.answer()).contains("[AADHAAR_1]", "[a, b]");
     }
+
+    @Test
+    void acceptsCornerBracketCitationsAndShowsThemAsSquareOnes() {
+        AskService.Answer a = interpret("The limit is **200**【1】. It is fixed【2†docs/X.md】, see【3, 9】.");
+        assertThat(a.reason()).isNull();
+        assertThat(a.answer()).isEqualTo("The limit is **200**[1]. It is fixed[2], see[3].");
+        assertThat(a.cited()).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void codeIsNeverReadAsCitations() {
+        String reply = """
+                Read it with `reply.choices[0]` [2].
+
+                ```python
+                print(reply.choices[0].message.content, rows[1])
+                ```""";
+        AskService.Answer a = interpret(reply);
+        assertThat(a.answer()).isEqualTo(reply);
+        assertThat(a.cited()).containsExactly(2);
+        // A number that appears only in code is not a source, also when the block was cut off.
+        assertThat(interpret("```python\nrows[1]").reason()).isEqualTo(AskService.NoAnswer.UNCITED);
+    }
 }
