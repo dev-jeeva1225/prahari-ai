@@ -36,7 +36,7 @@ Aadhaar [AADHAAR_1], PAN [PAN_1], password is [SECRET_1]
 | A test that reads the exact request the provider receives and finds no raw value | [`PiiNeverLeavesIntegrationTest`](backend/src/test/java/ai/prahari/integration/PiiNeverLeavesIntegrationTest.java) |
 | Precision and recall for each data type, with every miss listed | [Personal data](evals/results/pii-eval.md), [passwords and keys](evals/results/secrets-eval.md), [names](evals/results/names-eval.md) |
 | Drawerrr data-leakage benchmark, public cases | [Result](benchmark/results/public-text.md); rerun it with `docker run --rm --network none prahari-mask benchmark` |
-| Private cases, or no Docker | [benchmark/README.md](benchmark/README.md) |
+| Files in and out, private cases, or no Docker | [benchmark/README.md](benchmark/README.md) |
 
 The whole product (gateway, PostgreSQL and dashboard) also starts with one command. The first build takes about 4 minutes; then open http://localhost:3000/demo:
 

@@ -123,10 +123,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the image
         run: docker build -f benchmark/Dockerfile -t prahari-mask .
-      - name: Mask one line with the network off
+      - name: Mask text and files with the network off
+        run: benchmark/test-image.sh prahari-mask
+      - name: Mask with the image that has no harness
         run: |
-          out=$(echo "PAN ABCPE1234F, password is Rain@2020" | docker run --rm -i --network none prahari-mask)
-          test "$out" = "PAN [PAN_1], password is [SECRET_1]"
+          docker build -f benchmark/Dockerfile --target mask -t prahari-mask-only .
+          benchmark/test-image.sh prahari-mask-only
       - name: Run the public benchmark cases with the network off
         run: docker run --rm --network none prahari-mask benchmark
 
