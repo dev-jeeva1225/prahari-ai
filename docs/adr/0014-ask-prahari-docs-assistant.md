@@ -77,6 +77,10 @@ A review of all documentation against the code grew the corpus from 829 to 846 c
 
 With 863 chunks the held-out Hit@5 is unchanged at 83.3% (25 of 30), with an MRR@10 of 0.664. The dev Hit@5 went from 88.6% to 90.9%. These figures measure search only. The written answers were not re-measured with a real model.
 
+### Update (2026-12-31): masking docs
+
+The masking fixes in ADR-0013 added a few chunks to the corpus. The held-out Hit@5 went from 83.3% to 80.0% (24 of 30, one question fewer) and the MRR@10 from 0.664 to 0.646. The dev Hit@5 stayed at 90.9%. Search, prompt and threshold are unchanged, and nothing was tuned.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

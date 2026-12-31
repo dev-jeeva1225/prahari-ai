@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn'
 
 const metrics = [
   { value: '0', from: 104, unit: 'wrong answers', label: 'served from cache on 216 near-duplicate pairs, vs 104 without the entity guard' },
-  { value: '100%', unit: 'PII precision', label: 'on 674 synthetic values across 9 types, and on a hand-written held-out set' },
+  { value: '99.9%', unit: 'PII precision', label: 'on 770 synthetic values across 9 types, and 100% on a hand-written held-out set' },
   { value: '33', unit: 'ms p95', label: 'for a cache hit, vs about 700 ms for a provider call' },
   { value: '218', unit: 'req/s', label: 'on a laptop load test with 0 errors' },
 ]

@@ -35,6 +35,18 @@ class PiiCoverageTest {
             "khata number 4022113456 hai|4022113456",
             "acc no 112233445566|112233445566",
             "account no - 918020045678123|918020045678123",
+            "Acc. No. 501002345678|501002345678",
+            "Acct. No. 501002345678|501002345678",
+            "A/c. No.: 501002345678|501002345678",
+            "account_number=501002345678|501002345678",
+            "{\"account_number\": \"501002345678\"}|501002345678",
+            "{\"accountNumber\":\"501002345678\"}|501002345678",
+            "{\"beneficiaryAccountNo\": 501002345678}|501002345678",
+            // Another number right after the account.
+            "a/c 50100234567891 9876543210|50100234567891",
+            "a/c 3201 4567 8901 9876543210|3201 4567 8901",
+            "a/c 501002345678 01-01-1990|501002345678",
+            "a/c 3201 4567 8902 01/01/1990|3201 4567 8902",
     })
     void labelledAccountNumbersAreFound(String text, String value) {
         assertThat(ofType(text, PiiType.ACCOUNT)).singleElement().satisfies(m -> {
@@ -50,6 +62,8 @@ class PiiCoverageTest {
             "account 12345 was closed",
             "Your account was created on 12/03/2024",
             "account number 0000000000",
+            "{\"account_id\": \"501002345678\"}",
+            "accountant 501002345678",
             "order 50100234567891 shipped",
     })
     void unlabelledOrInvalidNumbersAreNotAccounts(String text) {
@@ -77,6 +91,12 @@ class PiiCoverageTest {
             "Plot 9 Madhapur Hyderabad 500081|Plot 9 Madhapur Hyderabad 500081",
             "Door No. 12-3-45, Near Clock Tower, Secunderabad 500003|Door No. 12-3-45, Near Clock Tower, Secunderabad 500003",
             "Our office is at Sector 62, Noida 201 309|Sector 62, Noida 201 309",
+            "Flat 302, Sai Residency, Hyderabad, PIN: 500081|Flat 302, Sai Residency, Hyderabad, PIN: 500081",
+            "Flat 302, Sai Residency, Hyderabad PIN: 500081|Flat 302, Sai Residency, Hyderabad PIN: 500081",
+            "Flat 302, Sai Residency, Hyderabad, Pin code 500081|Flat 302, Sai Residency, Hyderabad, Pin code 500081",
+            "flat 302, mg road, pune postal code: 411001|flat 302, mg road, pune postal code: 411001",
+            "Flat 302, MG Road, Pune 411001 9876543210|Flat 302, MG Road, Pune 411001",
+            "Flat 302, MG Road, Pune 411001 01-01-1990|Flat 302, MG Road, Pune 411001",
     })
     void addressesEndingInAPinCodeAreFound(String text, String value) {
         assertThat(ofType(text, PiiType.ADDRESS)).singleElement().satisfies(m -> {
@@ -101,6 +121,8 @@ class PiiCoverageTest {
             "Flat rate of 18%, valid till 31/12, code 400069",
             "We are near the end of Q3, revenue grew to 122001 units",
             "Thanks for visiting MG Road. Your OTP is 482913",
+            "Reset the building access PIN: 482913",
+            "For the main building, your new PIN: 482913",
     })
     void pinCodesWithoutAnAddressAreNotAddresses(String text) {
         assertThat(ofType(text, PiiType.ADDRESS)).isEmpty();
@@ -112,6 +134,13 @@ class PiiCoverageTest {
         assertThat(detect(text)).extracting(PiiDetector.Match::type).containsExactly(PiiType.ACCOUNT, PiiType.ADDRESS);
         assertThat(ofType(text, PiiType.ADDRESS)).singleElement()
                 .satisfies(m -> assertThat(m.value()).isEqualTo("Flat 12, Rose Villa, Banjara Hills, Hyderabad 500034"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"98765 43210", "9876543210", "+91 98765 43210"})
+    void phoneBeforeAnAddressIsNotReadAsItsHouseNumber(String phone) {
+        assertThat(detect("Call " + phone + ", Flat 302, MG Road, Pune 411001")).extracting(PiiDetector.Match::value)
+                .containsExactly(phone, "Flat 302, MG Road, Pune 411001");
     }
 
     @Test
@@ -136,6 +165,15 @@ class PiiCoverageTest {
                 "Status of project orion for ACME Corp? Orionis is a star.", ALL, terms);
         assertThat(m).extracting(PiiDetector.Match::value).containsExactly("project orion", "ACME Corp");
         assertThat(m).allMatch(x -> x.type() == PiiType.CUSTOM);
+    }
+
+    @Test
+    void customTermPartlyInsideAnAddressIsMaskedWhole() {
+        String text = "Deliver to acme tower, mg road, pune 411001";
+        assertThat(PiiDetector.detect(text, PiiType.STANDARD, List.of("acme tower"))).singleElement().satisfies(m -> {
+            assertThat(m.type()).isEqualTo(PiiType.CUSTOM);
+            assertThat(m.value()).isEqualTo("acme tower, mg road, pune 411001");
+        });
     }
 
     @Test

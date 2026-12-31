@@ -214,4 +214,71 @@ class PiiDetectorTest {
     void allZerosIsNotACard() {
         assertThat(detect("dummy 0000 0000 0000 0000")).isEmpty();
     }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            // Expiry date and CVV after the card, or another number before it.
+            "card 4111 1111 1111 1111 12/29|CARD|4111 1111 1111 1111",
+            "4111111111111111 12/29 123|CARD|4111111111111111",
+            "card 4111-1111-1111-1111 123|CARD|4111-1111-1111-1111",
+            "card 4111 1111 1111 1111 1229|CARD|4111 1111 1111 1111",
+            "order 5 4111 1111 1111 1111|CARD|4111 1111 1111 1111",
+            "amex 3782 822463 10005 12/29|CARD|3782 822463 10005",
+            "Aadhaar 234567890124 9876543210|AADHAAR|234567890124",
+            "id 2345 6789 0124 98765 43210|AADHAAR|2345 6789 0124",
+            "id 2345 6789 0124 01-01-1990|AADHAAR|2345 6789 0124",
+            "id 2345 6789 0124 1990-01-01|AADHAAR|2345 6789 0124",
+            "DOB 01-01-1990 234567890124|AADHAAR|234567890124",
+            "DOB 01/01/1990 2345 6789 0124|AADHAAR|2345 6789 0124",
+            // Wrong check digit: the label alone decides.
+            "Aadhaar 1234 5678 9012 9876543210|AADHAAR|1234 5678 9012",
+            "Aadhaar 1234 5678 9012 01/01/1990|AADHAAR|1234 5678 9012",
+            "UPI ID:-ravi@okaxis|UPI|ravi@okaxis",
+    })
+    void valueNextToAnotherNumberOrSeparatorIsFound(String text, PiiType type, String value) {
+        assertThat(detect(text)).filteredOn(m -> m.type() == type).singleElement().satisfies(m -> {
+            assertThat(m.value()).isEqualTo(value);
+            assertThat(text.substring(m.start(), m.end())).isEqualTo(value);
+        });
+    }
+
+    @Test
+    void twoCardsInARowAreTwoMatches() {
+        assertThat(detect("4111 1111 1111 1111 5555 5555 5555 4444")).extracting(PiiDetector.Match::value)
+                .containsExactly("4111 1111 1111 1111", "5555 5555 5555 4444");
+    }
+
+    @Test
+    void groupedIdsInARowAreSeparateMatches() {
+        assertThat(detect("2345 6789 0124 2345 6789 0124")).extracting(PiiDetector.Match::value)
+                .containsExactly("2345 6789 0124", "2345 6789 0124");
+        assertThat(detect("5555 5555 5555 4444 2345 6789 0124")).extracting(PiiDetector.Match::type)
+                .containsExactly(PiiType.CARD, PiiType.AADHAAR);
+        assertThat(detect("2345 6789 0124 4111 1111 1111 1111")).extracting(PiiDetector.Match::type)
+                .containsExactly(PiiType.AADHAAR, PiiType.CARD);
+    }
+
+    @Test
+    void partOfALongerGroupedNumberIsNotAnAadhaar() {
+        // The first 12 digits pass the Aadhaar checksum, but four more make it a 16-digit number.
+        assertThat(detect("ref 2345 6789 0124 1111")).noneMatch(m -> m.type() == PiiType.AADHAAR);
+        assertThat(detect("ref 1111 2345 6789 0124")).noneMatch(m -> m.type() == PiiType.AADHAAR);
+        assertThat(detect("Aadhaar 1234 5678 9012 3")).isEmpty();
+    }
+
+    @Test
+    void cardsNextToNumbersFailingLuhnAreIgnored() {
+        assertThat(detect("ref 4111 1111 1111 1112 12/29")).isEmpty();
+    }
+
+    @Test
+    void longRunsOfDigitGroupsStayFast() {
+        for (String unit : List.of("4111 ", "4111 1111 1111 1112 ", "Aadhaar 1234 ", "a/c no 12 ", "account - ", "acc-", "1-1-1990 ")) {
+            String text = unit.repeat(1_048_576 / unit.length());
+            long start = System.nanoTime();
+            detect(text);
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            assertThat(ms).as("detect took %d ms for '%s'", ms, unit).isLessThan(3_000);
+        }
+    }
 }

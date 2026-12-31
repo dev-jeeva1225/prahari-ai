@@ -704,15 +704,16 @@ classDiagram
 | Type | Pattern (simplified) | Validator |
 |---|---|---|
 | EMAIL | `local@domain.tld`, not preceded by `[\w.+-]` | none |
-| AADHAAR | `[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}`, no digit run before or after | Verhoeff on the 12 digits |
-| AADHAAR (labelled) | the word `Aadhaar` or `UIDAI`, then within 25 characters 12 or 16 digits with optional separators | none: the label is enough |
+| AADHAAR | `[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}`, no digit touching it and no 4-digit group next to it, unless that belongs to a date or to a second ID (three or more groups) | Verhoeff on the 12 digits |
+| AADHAAR (labelled) | the word `Aadhaar` or `UIDAI`, then within 25 characters 12 or 16 digits with optional separators, no group of 1–4 digits after them unless it starts a date | none: the label is enough |
 | PAN (GSTIN form) | `\d{2}` + 5 letters + 4 digits + letter + `[1-9A-Z]` + `Z` + check char, 15 total | PAN holder type at position 6 **and** GSTIN mod-36 check |
 | PAN | 5 letters + 4 digits + 1 letter, no letters touching | 4th letter ∈ {A, B, C, F, G, H, L, J, P, T} |
 | CARD | 13–19 digits with optional space/hyphen separators | Luhn, and not one repeated digit |
+| CARD (next to another number) | `CardDetector`: 4-4-4-4, 4-6-5, 4-6-4 or 13–19 digits together; after a failed check the search continues inside the rejected text | same |
 | UPI | `handle@psp` where psp is letters only and not followed by `.letters` (that would be an email) | none |
 | IFSC | `\b[A-Z]{4}0[A-Z0-9]{6}\b` | none |
 | PHONE | optional `+91`/`91`/`0`, then `[6-9]\d{4}[ -]?\d{5}`, no digit or `+` before, no digit after | none |
-| ACCOUNT | label (`a/c`, `acct`, `acc`, `account`, `khata`) + optional `no`/`number`/`#` + optional `is`/`:`/`-`, then group 1: 9–18 digits with optional separators | not one repeated digit |
+| ACCOUNT | label (`a/c`, `acct`, `acc`, `account`, `khata`) + optional dot + optional `no`/`number`/`#` (also `account_number`, `accountNumber`) + optional quote + optional `is`/`:`/`-`, then group 1: 9–18 digits with optional separators. Before a date or mobile number, group 1 stops there | not one repeated digit |
 | ADDRESS | `AddressDetector`, see below | — |
 | CUSTOM | `CustomTermsDetector`: `(?<![\p{L}\p{N}])(?:term1|term2|...)(?![\p{L}\p{N}])`, terms quoted, longest first, case-insensitive | — |
 | SECRET | `SecretDetector`: a credential's own shape, or label + separator + value; only when the policy includes `SECRET` | stricter for weaker separators; references and masks rejected |
@@ -725,7 +726,7 @@ letters may not).
 #### Addresses (`AddressDetector`)
 
 ```text
-for each PIN code (6 digits, first 1-9, optional space after 3, no digit run around it):
+for each PIN code (6 digits, first 1-9, optional space after 3, not part of a longer number; a date or phone may follow):
     floor = nearest clause boundary before it, at most 200 chars back
             (':' ';' '?' '!' a blank line, or '. ' unless the word before is 1-3 letters: "No.", "Rd.")
     segments = text between floor and the PIN code, split on ',' and '\n', walked right to left;
@@ -735,11 +736,13 @@ for each PIN code (6 digits, first 1-9, optional space after 3, no digit run aro
     if none: no address
     start = the first cue in that segment, moved back over capitalised words and words with digits
             ("Sai Residency", "3rd Floor"); stop at lower-case prose ("deliver to")
-    if start is the segment's first word: also take a short house number (<= 12 chars, has a digit)
+    if start is the segment's first word: also take a short house number (<= 12 chars, has a digit, not 5+ bare digits)
             that ends the segment before ("14, 2nd Cross", "B-404, Green Park Apartments")
     if any function word (to, the, grew, code, order, ...) lies between start (or the PIN segment)
             and the PIN code: no address
     match = [start, end of PIN code)
+    if no address and a label precedes the PIN code ("PIN:", "Pin code"): try again from the label.
+            After a bare "PIN", the text back to the last comma must be empty or start with a capital
 ```
 
 Every PIN code walks back at most 200 characters, so the detector is linear in the text
@@ -759,12 +762,14 @@ folded copy are valid in the original, and the **original** text is reported as 
 candidates = all (rule matches whose validator passes), minus Aadhaar/card/phone matches inside a UUID
 sort candidates by: length descending, then PiiType order (EMAIL < ACCOUNT < AADHAAR < ... < ADDRESS < CUSTOM < SECRET), then start
 accepted = TreeMap<start, match>            // non-overlapping by construction
-for c in candidates:
+for c in candidates except CUSTOM and SECRET:
     before = accepted.floorEntry(c.start)   // nearest accepted starting at or before c
     if before exists and before.end > c.start: skip c
     after = accepted.higherEntry(c.start)   // nearest accepted starting after c
     if after exists and after.start < c.end: skip c
     accepted.put(c.start, c)
+for c in CUSTOM candidates, then SECRET:     // never cut
+    skip c if it is inside an accepted match; else merge c with every match it overlaps
 if PERSON is enabled: add the model's names, keeping only the parts outside every accepted match
 return accepted.values()                     // ordered by position
 ```
@@ -1862,7 +1867,7 @@ The Prahari panel has two tabs: "This answer" (one full card with Older/Newer st
 | Test class | Kind | Covers |
 |---|---|---|
 | `pii/ChecksumsTest` | unit | Verhoeff catches every single-digit change and adjacent swap; Luhn on known test cards |
-| `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not |
+| `pii/PiiDetectorTest` | unit | Each type; look-alikes rejected (bad checksum, Aadhaar starting 0/1, phone in a longer run, bad PAN holder type); email not also UPI; GSTIN whole and PAN-inside-bad-GSTIN; phone variants; NBSP in Aadhaar; dense input stays fast; numbers labelled Aadhaar masked without the checksum (12 or 16 digits), unlabelled or distant ones not; cards, Aadhaar numbers and UPI IDs next to dates, phones, CVVs or `:-` |
 | `pii/PiiCoverageTest` | unit | Labelled account numbers found, unlabelled or invalid ones not, and a labelled account wins over an Aadhaar-shaped number; addresses ending in a PIN code (multi-line too) found, PIN codes in prose not; deny-list terms whole-word, any case, quoted, only when `CUSTOM` is on; new types round-trip through redaction; every type name fits the placeholder bound; many PIN codes stay fast |
 | `pii/SecretDetectorTest`, `pii/MaskCliTest` | unit | Credentials found by label and by shape; prose, code and references left alone; cut-off private keys; opt-in; exact restore; hostile input stays fast; the command's options, files and errors |
 | `pii/NameSpansTest`, `pii/LoadingNameFinderTest`, `pii/NameRedactionTest` | unit (fake model) | Truecasing keeps length; chunks cover the text, cut at whitespace, never split a surrogate pair; name words joined across dots; honorifics, Hinglish particles, `'s` and full stops trimmed, initials kept; fail closed while loading, after a failed load and when one call fails; results cached; `[PERSON_n]` placeholders restore; an email or deny-listed term wins over a name; the model is never called unless `PERSON` is on |

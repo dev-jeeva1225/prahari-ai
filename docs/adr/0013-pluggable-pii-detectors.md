@@ -45,6 +45,20 @@ Names are now a `PERSON` type, found by a local NER model through one more `Dete
 
 `PiiType.RULE_BASED` is now `PiiType.STANDARD`: every type except the opt-in `SECRET` (ADR-0017) and `PERSON`. The deny-list pattern cache uses a JDK map instead of Caffeine.
 
+### Update (2026-12-31): values next to other numbers
+
+A code review found common formats that stayed unmasked. The rules treated any digit after a space as part of the same number, so "card 4111 1111 1111 1111 12/29" failed the Luhn check and an Aadhaar followed by a phone number was skipped. Now:
+
+- `CardDetector` finds a card written in a usual grouping next to another number.
+- Aadhaar, account and PIN code rules accept a following date or phone number, and grouped IDs in a row are read one by one. A short group that continues the same number still rejects them.
+- Account labels may have a dot ("Acc. No."), be a JSON key (`account_number`, `accountNumber`) and have quotes. `account_id` is not a label.
+- A labelled PIN code ("Hyderabad, PIN: 500081") ends an address. After a bare "PIN" the rule is stricter, because it can also be a secret number.
+- A UPI ID may follow ":-".
+- Five or more bare digits before an address are the end of a phone number, not a house number.
+- A deny-list term that partly overlaps another match is merged with it, as secrets already were.
+
+A card directly followed by a CVV can pass the Luhn check as one longer number (about 1 in 10). Both are then masked together; the dev set counts this as one miss and one false detection. The new cases went into the dev set only. The held-out results did not change.
+
 ## Alternatives considered
 
 - **An NER model for addresses.** Better recall on unusual formats, but it adds memory on a 512 MB instance and needs labelled Indian data. Rules anchored on the PIN code are cheap and predictable; a model can be added later as another `Detector`.
