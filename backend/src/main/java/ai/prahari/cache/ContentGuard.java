@@ -138,7 +138,7 @@ public final class ContentGuard {
         return out;
     }
 
-    private static boolean isContent(String w) {
+    static boolean isContent(String w) {
         return w.length() >= 3 && !STOP.contains(w);
     }
 

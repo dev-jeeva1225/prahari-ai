@@ -450,4 +450,52 @@ class GatewayHardeningIntegrationTest extends IntegrationTestBase {
         }
         throw new AssertionError("no request log for " + requestId);
     }
+
+    @Test
+    void oversizedDashboardAndPublicBodiesAre413() throws Exception {
+        String big = "{\"question\":\"" + "a".repeat(1_100_000) + "\"}";
+        for (String path : List.of("/api/v1/ask/search", "/%61pi/v1/ask/search", "/api/v1/ask", "/api/v1/demo/playground", "/api/v1/auth/login")) {
+            for (var body : List.of(HttpRequest.BodyPublishers.ofString(big),
+                    HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofString(big)))) {
+                var r = http.send(HttpRequest.newBuilder(URI.create(url(path))).header("Content-Type", "application/json")
+                        .POST(body).build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(r.statusCode()).as(path).isEqualTo(413);
+                assertThat(json(r).get("detail").stringValue()).contains("1048576");
+            }
+        }
+    }
+
+    @Test
+    void invalidTokenLimitsAre400() throws Exception {
+        String key = key().plaintext();
+        for (String field : List.of("max_tokens", "max_completion_tokens")) {
+            for (String value : List.of("3000000000", "512.5", "0", "-1", "\"many\"")) {
+                var r = chat(key, "{\"model\":\"prahari/fast\",\"" + field + "\":" + value
+                        + ",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+                assertThat(r.statusCode()).as(field + "=" + value).isEqualTo(400);
+                assertThat(json(r).at("/error/param").stringValue()).isEqualTo(field);
+            }
+        }
+    }
+
+    @Test
+    void aHugeTokenLimitDoesNotRefillTheTokenBucket() throws Exception {
+        var issued = key();
+        chat(issued.plaintext(), "{\"model\":\"prahari/fast\",\"max_tokens\":2147483647,"
+                + "\"messages\":[{\"role\":\"user\",\"content\":\"hi " + uniqueText() + "\"}]}");
+        double left = jdbc.sql("SELECT tokens FROM rate_limit_buckets WHERE bucket_key = ?").param("tpm:" + issued.id())
+                .query(Double.class).single();
+        assertThat(left).isLessThan(1_000);
+    }
+
+    @Test
+    void swaggerUiOpensWithoutASession() throws Exception {
+        var redirect = http.send(HttpRequest.newBuilder(URI.create(url("/api/v1/docs"))).build(),
+                HttpResponse.BodyHandlers.ofString());
+        String target = redirect.headers().firstValue("location").orElse("/api/v1/docs");
+        var page = http.send(HttpRequest.newBuilder(URI.create(url("/")).resolve(target)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("Swagger UI");
+    }
 }

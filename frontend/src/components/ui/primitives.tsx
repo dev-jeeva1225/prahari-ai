@@ -196,6 +196,18 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   )
 }
 
+/** One line for a failed update while older data is still shown. */
+export function StaleNotice({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div role="alert" className="my-3 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+      <span>Could not update: {error instanceof Error ? error.message : 'something went wrong.'}</span>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
 const statTones = {
   brand: 'bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400',
   sky: 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400',

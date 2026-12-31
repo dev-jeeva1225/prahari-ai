@@ -788,12 +788,12 @@ Only numbers from `README.md` "Measured results", `evals/results/` and `loadtest
 | Hit rate on true paraphrases at 0.90 | 71.4% with guard (74.6% without); 60.0% on the held-out set | same |
 | PII precision / recall | Dev set: 99.9% / 99.9% on 770 synthetic entities across 9 types, 0/160 false detections on look-alikes. Held-out set (accounts and addresses): 100% / 96.8%, 0/12 false detections | `evals/results/pii-eval.md` |
 | Person names (opt-in model) | Held-out set: 96.6% precision, 90.3% recall (28 of 31 names), F1 0.933. Dev set: 95.1% / 86.7% | `evals/results/names-eval.md` |
-| Ask Prahari search: a section with the answer in the top 5 | 80.0% (24 of 30) on the held-out set, MRR@10 0.646; 90.9% on the dev set | `evals/results/ask-eval.md` |
+| Ask Prahari search: a section with the answer in the top 5 | 80.0% (24 of 30) on the held-out set, MRR@10 0.645; 88.6% on the dev set | `evals/results/ask-eval.md` |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | `loadtest/results/local-2026-12-10.md` |
 | Gateway overhead on a miss | p95 207 ms, p50 61 ms (40 concurrent users, one laptop) | same |
 | Cache hit latency | p95 33 ms, p50 13 ms vs about 700 ms provider | same |
 | Mean stage times in the load test | provider 698.8 ms, cache lookup 10.4 ms, rate limit 9.7 ms, cache store 6.7 ms, budget reserve 3.2 ms, PII 0.03 ms, auth 0.02 ms | same |
-| Tests and coverage | 808 backend (300 are randomised repeats of the streaming output-guard tests) + 80 frontend + 38 chatbot tests, plus 5 eval suites; 92.9% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.7% overall | README |
+| Tests and coverage | 826 backend (300 are randomised repeats of the streaming output-guard tests) + 86 frontend + 40 chatbot tests, plus 5 eval suites; 93.9% line coverage of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 92.3% overall | README |
 
 How to read these:
 

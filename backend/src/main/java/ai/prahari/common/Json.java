@@ -21,7 +21,11 @@ public final class Json {
             return fallback;
         }
         JsonNode v = node.get(field);
-        return v != null && v.isNumber() ? v.intValue() : fallback;
+        if (v == null || !v.isNumber()) {
+            return fallback;
+        }
+        // intValue() throws on 512.5 or 3000000000; a cast truncates or saturates instead.
+        return v.isIntegralNumber() && v.canConvertToInt() ? v.intValue() : (int) v.numberValue().doubleValue();
     }
 
     public static Double doubleValue(JsonNode node, String field) {

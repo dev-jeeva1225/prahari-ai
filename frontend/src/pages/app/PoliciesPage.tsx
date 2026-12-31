@@ -114,7 +114,10 @@ export function PoliciesPage() {
         action={
           canWrite && (
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setPurgeOpen(true)}>
+              <Button variant="secondary" onClick={() => {
+                purge.reset()
+                setPurgeOpen(true)
+              }}>
                 <Trash2 className="size-4" aria-hidden /> Purge cache
               </Button>
               <Button onClick={() => setEditing({ id: null, input: defaults })}>
@@ -237,7 +240,7 @@ export function PoliciesPage() {
             <Button variant="ghost" onClick={() => setPurgeOpen(false)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={purge.isPending} onClick={() => purge.mutate(undefined, { onSettled: () => setPurgeOpen(false) })}>
+            <Button variant="danger" loading={purge.isPending} onClick={() => purge.mutate(undefined, { onSuccess: () => setPurgeOpen(false) })}>
               Purge cache
             </Button>
           </>

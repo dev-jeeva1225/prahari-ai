@@ -83,6 +83,7 @@ public final class DocsSearch {
         List<Ranked> keyword = mode == Mode.MEANING ? List.of() : lexical.search(question, CANDIDATES);
         List<Ranked> meaning = List.of();
         boolean vectorsUsed = false;
+        boolean judgeable = vectors.complete(); // read before the search, which may see fewer chunks
         if (mode != Mode.KEYWORD && vectors.filled() > 0) {
             try {
                 meaning = vectors.search(embeddings.embed(question), CANDIDATES);
@@ -119,7 +120,7 @@ public final class DocsSearch {
                 break;
             }
         }
-        boolean onTopic = best == null || !CALIBRATED_MODEL.equals(embeddings.name()) || best >= MIN_SIMILARITY;
+        boolean onTopic = best == null || !judgeable || !CALIBRATED_MODEL.equals(embeddings.name()) || best >= MIN_SIMILARITY;
         return new Result(List.copyOf(hits), best, vectorsUsed, onTopic);
     }
 

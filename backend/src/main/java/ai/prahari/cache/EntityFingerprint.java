@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import ai.prahari.pii.PiiDetector;
+
 /**
  * The "entity guard" for the semantic cache.
  *
@@ -28,7 +30,15 @@ public final class EntityFingerprint {
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[,.]\\d+)*");
     private static final Pattern WORD = Pattern.compile("[\\p{L}][\\p{L}\\p{N}'’_-]*|[\\p{N}]+[\\p{L}][\\p{L}\\p{N}_-]*");
 
-    private static final Pattern TOKENS = Pattern.compile(WORD.pattern() + "|" + NUMBER.pattern() + "|[₹$€£%]|[.!?\\n]");
+    private static final Pattern TOKENS = Pattern.compile(WORD.pattern() + "|" + NUMBER.pattern() + "|[₹$€£%]|" + "(?:[<>=]=?|!=|[≤≥≠+*×÷])|(?<=[\\d)] )[-/](?= [\\d(])" + "|[.!?\\n]");
+
+    /** Written "a.m." or "p.m.", which would otherwise end a sentence. */
+    private static final Pattern DOTTED_MERIDIEM = Pattern.compile("(?i)(?<!\\p{L})([ap])\\.m\\b\\.?");
+    /** How many small words may stand between "from" and its source: "from all of my savings". */
+    private static final int MAX_FROM_GAP = 3;
+
+    private static final Set<String> OPERATORS = Set.of(
+            "<", ">", "=", "<=", ">=", "==", "!=", "≤", "≥", "≠", "+", "-", "*", "/", "×", "÷");
 
     private static final Set<String> NEGATIONS = Set.of(
             "not", "no", "never", "none", "nothing", "without", "cannot", "neither", "nor");
@@ -101,7 +111,7 @@ public final class EntityFingerprint {
             Map.entry("meters", "m"), Map.entry("metre", "m"), Map.entry("metres", "m"), Map.entry("cm", "cm"),
             Map.entry("mm", "mm"), Map.entry("l", "l"), Map.entry("litre", "l"), Map.entry("litres", "l"),
             Map.entry("liter", "l"), Map.entry("liters", "l"), Map.entry("ml", "ml"), Map.entry("kb", "kb"),
-            Map.entry("mb", "mb"), Map.entry("gb", "gb"), Map.entry("tb", "tb"));
+            Map.entry("mb", "mb"), Map.entry("gb", "gb"), Map.entry("tb", "tb"), Map.entry("am", "am"), Map.entry("pm", "pm"));
 
     private EntityFingerprint() {
     }
@@ -118,13 +128,16 @@ public final class EntityFingerprint {
             return "";
         }
         List<Part> parts = new ArrayList<>();
-        String rest = text;
+        // Devanagari or fullwidth digits are the same numbers: "₹५००" is ₹500.
+        String rest = DOTTED_MERIDIEM.matcher(PiiDetector.fold(text)).replaceAll("$1m ");
         rest = extract(PLACEHOLDER, rest, parts, "ph:", false);
         rest = extract(URL, rest, parts, "url:", true);
         rest = extract(EMAIL, rest, parts, "email:", true);
 
         boolean sentenceStart = true;
         boolean afterNumber = false;
+        String operator = null; // counts only right before a number: "x > 5"
+        int fromGap = 0; // words left in which "from" still waits for what it refers to
         Matcher words = TOKENS.matcher(rest);
         while (words.find()) {
             String token = words.group();
@@ -132,15 +145,41 @@ public final class EntityFingerprint {
             if (token.matches("[.!?\\n]")) {
                 sentenceStart = true;
                 afterNumber = false;
+                operator = token.equals(".") ? operator : null; // "> Rs. 500"
+                fromGap = 0;
                 continue;
             }
+            if (OPERATORS.contains(token)) {
+                operator = token;
+                afterNumber = false;
+                continue;
+            }
+            String operatorBefore = operator;
+            operator = CURRENCIES.containsKey(token.toLowerCase(Locale.ROOT)) ? operator : null; // "> ₹500", "> Rs 500"
             if (Character.isDigit(token.charAt(0)) && NUMBER.matcher(token).matches()) {
+                if (operatorBefore != null) {
+                    parts.add(new Part(at, "op:" + operatorBefore));
+                }
                 parts.add(new Part(at, "num:" + normalizeNumber(token)));
+                fromGap = 0;
                 sentenceStart = false;
                 afterNumber = true;
                 continue;
             }
             String lower = token.toLowerCase(Locale.ROOT).replace('’', '\'');
+            // "from savings to current" is not "from current to savings". Only "from" is recorded: "to"
+            // mostly starts a verb ("how to reset"), and a changed "from" already tells the two apart.
+            if (lower.equals("from")) {
+                fromGap = MAX_FROM_GAP;
+            } else if (fromGap > 0) {
+                String source = ContentGuard.stem(token);
+                if (ContentGuard.isContent(source)) {
+                    parts.add(new Part(at, "from:" + source));
+                    fromGap = 0;
+                } else {
+                    fromGap--;
+                }
+            }
             boolean wasAfterNumber = afterNumber;
             afterNumber = false;
             if (CURRENCIES.containsKey(lower)) {

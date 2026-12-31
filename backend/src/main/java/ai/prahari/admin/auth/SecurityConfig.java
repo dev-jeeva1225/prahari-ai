@@ -16,6 +16,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 
 import ai.prahari.common.PrahariProperties;
 
+import jakarta.servlet.DispatcherType;
+
 /**
  * Two kinds of callers:
  * <ul>
@@ -50,6 +52,9 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new SessionCookieFilter(jwt, sessions, demo), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a
+                        // The end of an event stream is dispatched again without the session. The request
+                        // that opened the stream was already authorised.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/v1/**").permitAll()
                         .requestMatchers("/livez", "/readyz").permitAll()
                         // Only reachable on the internal management port (MANAGEMENT_PORT), never publicly.
@@ -58,7 +63,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/options").permitAll()
                         // Without the public demo, the model list and the Playground are for signed-in users.
                         .requestMatchers(demo ? "/api/v1/demo/**" : "/api/v1/demo/scenarios/**", "/api/v1/ask/**").permitAll()
-                        .requestMatchers("/api/v1/docs/**", "/api/v1/openapi/**", "/swagger-ui/**").permitAll()
+                        .requestMatchers("/api/v1/docs/**", "/api/v1/openapi/**", "/api/v1/swagger-ui/**", "/swagger-ui/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated());
         return http.build();

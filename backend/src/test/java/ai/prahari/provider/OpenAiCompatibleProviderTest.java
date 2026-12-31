@@ -307,4 +307,33 @@ class OpenAiCompatibleProviderTest {
             });
         }
     }
+
+    @Test
+    void aBrokenStreamIsReportedAtOnceEvenWhenTheReaderIsSlow() throws Exception {
+        // More lines than the queue holds, then the connection drops before the promised length.
+        byte[] lines = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"a\"}}]}\n\n".repeat(2000).getBytes();
+        try (var socket = new java.net.ServerSocket(0)) {
+            Thread.ofVirtual().start(() -> {
+                try (var c = socket.accept()) {
+                    c.getInputStream().read(new byte[8192]);
+                    c.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: "
+                            + (lines.length + 100) + "\r\n\r\n").getBytes());
+                    c.getOutputStream().write(lines);
+                } catch (java.io.IOException e) {
+                    // the test fails on its own assertion
+                }
+            });
+            var broken = new OpenAiCompatibleProvider("fake", "http://localhost:" + socket.getLocalPort() + "/v1/", "k",
+                    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build(), mapper);
+            var options = new CallOptions(Duration.ofSeconds(5), FaultPlan.NONE, Duration.ofSeconds(3), Duration.ofMinutes(1));
+            try (ProviderStream s = broken.stream(body(), options)) {
+                Thread.sleep(500); // the reader is busy while the queue fills and the connection drops
+                assertThatThrownBy(() -> {
+                    while (s.next() != null) {
+                        // drain
+                    }
+                }).isInstanceOfSatisfying(ProviderException.class, e -> assertThat(e.reason()).isNotEqualTo("timeout"));
+            }
+        }
+    }
 }

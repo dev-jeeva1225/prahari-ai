@@ -174,7 +174,11 @@ public class AskService {
         try {
             GatewayResult response = gateway.handle(ctx, null, principal, request(question, result.hits()),
                     ClientOptions.DEFAULT, null);
-            JsonNode choice = response.body().get("choices").get(0);
+            JsonNode choice = response.body().path("choices").path(0);
+            if (choice.isMissingNode()) {
+                log.info("Ask Prahari: the provider sent no answer; showing sources only");
+                return noAnswer(question, NoAnswer.UNAVAILABLE, sources, null);
+            }
             reply = Json.text(choice.get("message"), "content");
         } catch (GatewayException e) {
             log.info("Ask Prahari: answer call failed with {}; showing sources only", e.code());

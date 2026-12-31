@@ -157,4 +157,15 @@ class AskPrahariIntegrationTest extends IntegrationTestBase {
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                 HttpResponse.BodyHandlers.ofString());
     }
+
+    @Test
+    void aReplyWithoutChoicesStillReturnsSources() throws Exception {
+        UPSTREAM.resetAll();
+        UPSTREAM.stubFor(post(urlEqualTo("/v1/chat/completions")).willReturn(aResponse()
+                .withHeader("Content-Type", "application/json").withBody("{\"id\":\"c1\",\"choices\":[]}")));
+        HttpResponse<String> r = postAsk(question("How does the circuit breaker work? " + uniqueText()));
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        assertThat(json(r).get("reason").stringValue()).isEqualTo("UNAVAILABLE");
+        assertThat(json(r).get("sources")).isNotEmpty();
+    }
 }

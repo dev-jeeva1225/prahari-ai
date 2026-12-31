@@ -158,4 +158,23 @@ class RedactionSessionTest {
             assertThat(JsonText.unescape(broken)).as(broken).isNull();
         }
     }
+
+    @Test
+    void unicodeEscapesInJsonDoNotHideOrBreakValues() {
+        String[][] cases = {
+                {"{\"t\":\"mail:\\u00a0ravi@example.com\"}", "{\"t\":\"mail:\\u00a0[EMAIL_1]\"}"},
+                {"{\"t\":\"Phone:\\u00a09876543210\"}", "{\"t\":\"Phone:\\u00a0[PHONE_1]\"}"},
+                {"{\"t\":\"call\\u20139876543210 now\"}", "{\"t\":\"call\\u2013[PHONE_1] now\"}"},
+                {"{\"t\":\"Aadhaar 2345\\u00a06789\\u00a00124\"}", "{\"t\":\"Aadhaar [AADHAAR_1]\"}"},
+                {"{\"t\":\"call \\u0039876543210\"}", "{\"t\":\"call [PHONE_1]\"}"},
+                {"{\"t\":\"a\\\\u0039 9876543210\"}", "{\"t\":\"a\\\\u0039 [PHONE_1]\"}"},
+        };
+        for (String[] c : cases) {
+            RedactionSession s = new RedactionSession(PiiType.STANDARD);
+            assertThat(s.redactJson(c[0])).isEqualTo(c[1]);
+        }
+        RedactionSession s = new RedactionSession(PiiType.STANDARD);
+        String redacted = s.redactJson("{\"t\":\"Aadhaar 2345\\u00a06789\\u00a00124\"}");
+        assertThat(s.restoreJson(redacted)).isEqualTo("{\"t\":\"Aadhaar 2345\u00a06789\u00a00124\"}");
+    }
 }

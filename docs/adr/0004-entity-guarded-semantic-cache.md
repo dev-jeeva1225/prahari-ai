@@ -23,6 +23,19 @@ A review found near-duplicates the first fingerprint let through. Changes, and w
 
 Measured after the change (`evals/results/cache-eval.md`): at 0.90 the guarded false-hit rate is 0% on 216 must-miss pairs (48.1% without the guard), with 71.4% of true paraphrases served (74.6% without). On a held-out set never used for tuning: 4.8% false hits (1 of 21) and 60.0% paraphrase hits.
 
+### Update (2026-12-31): signs, clock times, sources, other digits
+
+A code review found more pairs with equal fingerprints. The fingerprint now also reads:
+
+- **Digits of other scripts.** `₹५००` and `₹५०००` had no number at all.
+- **`am` and `pm`** after a number.
+- **Comparison and arithmetic signs** right before a number.
+- **What `from` refers to.** Lowercase words such as "savings" were not captured, so a swapped source and target looked equal. `to` is not recorded: it mostly starts a verb ("how to reset"), which would split paraphrases.
+
+The cache key now covers every request field except a short list of neutral ones. Before, it listed known parameters, and a provider's own parameter was ignored. Migration V9 empties the cache, because old entries lack these details.
+
+The eval results did not change: 0% false hits on the 216 must-miss pairs and 71.4% of paraphrases served at 0.90. The set has no pairs for the new cases; unit tests cover them.
+
 ## Consequences
 
 - The common dangerous near-duplicates (amounts, dates, names, order IDs, "can" vs "can't") never share answers.

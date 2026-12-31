@@ -872,11 +872,10 @@ scope = JSON {
   "history": [ for each message except the last:
                  { role, content: normalize(text), name?, tool_calls?, tool_call_id?, function_call? } ],
   "name":    last.name (if present),
-  "params":  { every present key of OUTPUT_PARAMS }
+  "params":  { every top-level key not in NEUTRAL_PARAMS, sorted }
 }
-OUTPUT_PARAMS = temperature, top_p, max_tokens, max_completion_tokens, response_format, stop, seed,
-                presence_penalty, frequency_penalty, reasoning_effort, logit_bias, verbosity, top_k,
-                min_p, repetition_penalty, modalities, prediction, web_search_options
+NEUTRAL_PARAMS = messages, model, stream, stream_options, user, metadata, store, n, service_tier,
+                 safety_identifier, prompt_cache_key
 
 scopeHash = sha256(serialize(scope))
 exactHash = sha256(scopeHash + "\n" + finalUser)
@@ -892,7 +891,7 @@ Why each part:
 | Model alias | Different aliases route to different models |
 | History, roles, names, tool calls | The same question in a different conversation can need a different answer |
 | System prompt (in history) | Different instructions, different answers; PaySetu's prompt scopes its entries |
-| Output parameters | `temperature`, `max_tokens`, `response_format`, `seed` and the rest change the output |
+| Every other parameter | `temperature`, `max_tokens`, `seed` and provider-specific parameters can change the output |
 | Normalised whitespace | `"reset  password"` and `"reset password"` hit the same entry |
 | Kept indentation and line breaks | They carry meaning in code and YAML |
 | Final message separate from scope | Semantic lookups search only within one scope; the final message is what gets embedded |
@@ -971,6 +970,7 @@ restores exact distance order after the relaxed scan.
 
 ```text
 parts = []
+fold digits of other scripts to ASCII; "a.m." → "am", "p.m." → "pm"
 extract and blank out (same length) in order:
     PII placeholders  [A-Z]+_\d+   → "ph:[AADHAAR_1]"
     URLs              https?://…   → "url:<lowercased>"
@@ -980,7 +980,9 @@ scan the rest token by token (words, numbers, currency symbols, % and sentence e
     number like 5,000 or 3.5              → "num:<normalised>"   ("5,000" == "5000", "5.0" ≠ "5")
     currency (₹, rs, inr, rupee(s), $, usd, dollar(s), €, eur, euro(s), £, gbp) → "cur:<code>"
     scale (hundred, thousand, lakh/lac, crore/cr, million/mn, billion/bn, percent, %) → "unit:<scale>"
-    unit right after a number (days, hours, kg, km, gb, …)  → "unit:<unit>"   ("how many days" alone is neutral)
+    unit right after a number (days, hours, kg, km, gb, am, pm, …)  → "unit:<unit>"   ("how many days" alone is neutral)
+    < > <= >= = != + - * / right before a number → "op:<sign>"   (- and / only with spaces around them)
+    first content word within 3 words after "from" → "from:<stem>"
     word containing a digit (ORD-123, v2, 5k) → "id:<lowercased>"
     negation (not, no, never, none, nothing, without, cannot, neither, nor, any *n't) → "neg"
     polar word (enable/disable, credit/debit, buy/sell, above/below, … and their inflections) → "pol:<base>"
@@ -990,7 +992,7 @@ scan the rest token by token (words, numbers, currency symbols, % and sentence e
 sort parts by position
 bind currencies: "cur:inr, num:500" → "num:500, cur:inr"            (₹500 == 500 rupees)
 bind qualifiers to the preceding number: num:5, unit:lakh, cur:inr → "num:5:lakh:inr"
-stable-sort alphabetically by kind (acr, cur, email, id, name, neg, num, ph, pol, time, unit, url), keeping order within a kind
+stable-sort alphabetically by kind (acr, cur, email, from, id, name, neg, num, op, ph, pol, time, unit, url), keeping order within a kind
 join with "|"
 ```
 
@@ -1336,6 +1338,7 @@ Migrations: `backend/src/main/resources/db/migration/`. Never edit an applied fi
 | `V6__pii_coverage.sql` | `policies.pii_custom_terms TEXT[]`; adds `ACCOUNT`, `ADDRESS` and `CUSTOM` to policies that masked all seven older types and to the column default; deletes all cache entries |
 | `V7__ask_prahari.sql` | `doc_embeddings (model, text_hash, embedding vector(384), created_at)`, primary key `(model, text_hash)` |
 | `V8__output_guard.sql` | `policies.output_banned_terms`, `output_action` and `output_replacement`; `request_logs.output_guard_action` and `output_guard_hits` |
+| `V9__cache_guard_reset.sql` | Empties `cache_entries`: older fingerprints and keys lack details the guard now compares |
 
 ### `tenants`
 

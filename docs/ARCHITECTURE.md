@@ -80,7 +80,7 @@ Flyway migrations: `backend/src/main/resources/db/migration`. Primary keys are U
 
 ### Keys (`CacheKeys`)
 
-- **Scope** = hash of the model alias, every message except the last one (role, normalised content, `name`, tool calls, `tool_call_id`, `function_call`), the last message's `name`, and every parameter that changes output: `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `response_format`, `stop`, `seed`, `presence_penalty`, `frequency_penalty`, `reasoning_effort`, `logit_bias`, `verbosity`, `top_k`, `min_p`, `repetition_penalty`, `modalities`, `prediction`, `web_search_options`. A different system prompt or history can never produce a hit.
+- **Scope** = hash of the model alias, every message except the last one (role, normalised content, `name`, tool calls, `tool_call_id`, `function_call`), the last message's `name`, and every other top-level field of the request, sorted by name. Left out are only fields that are keyed separately or do not change the answer: `messages`, `model`, `stream`, `stream_options`, `user`, `metadata`, `store`, `n`, `service_tier`, `safety_identifier`, `prompt_cache_key`. So a parameter that only one provider knows still separates answers. A different system prompt or history can never produce a hit.
 - **Exact key** = hash of scope + the final user message with whitespace normalised (line endings unified, trailing spaces dropped, runs of inline spaces collapsed; leading indentation and line breaks kept, because they carry meaning in code).
 - Keys are computed on the **redacted** request.
 
@@ -101,12 +101,14 @@ Not cached: `temperature` above 0.3 (configurable; an absent temperature is trea
 Embeddings put "Transfer ₹500 to Ravi" and "Transfer ₹5000 to Ravi" almost on top of each other (cosine similarity above 0.99 with MiniLM; the ₹500 vs ₹5000 refund pair measured 0.9965 locally). The fingerprint lists the parts that change meaning:
 
 - PII placeholders, URLs and emails;
-- numbers, normalised so that `5,000` equals `5000`;
-- currencies (`₹`, `rs`, `inr`, `rupees`, `$`, `usd`, ...), scale words (`hundred`, `thousand`, `lakh`, `crore`, `million`, `billion`, `percent`/`%`) and units right after a number (`days`, `kg`, `gb`, ...), bound to the number they qualify: `₹5 lakh` becomes `num:5:lakh:inr`, so "5 lakh" and "5 crore" differ, and "₹500" equals "500 rupees";
+- numbers, normalised so that `5,000` equals `5000` and digits of other scripts equal ASCII ones (`₹५००` equals `₹500`);
+- comparison and arithmetic signs right before a number (`x > 5` differs from `x < 5`), but not the dash or slash inside a date or range;
+- currencies (`₹`, `rs`, `inr`, `rupees`, `$`, `usd`, ...), scale words (`hundred`, `thousand`, `lakh`, `crore`, `million`, `billion`, `percent`/`%`) and units right after a number (`days`, `kg`, `gb`, `am`, `pm`, ...), bound to the number they qualify: `₹5 lakh` becomes `num:5:lakh:inr`, so "5 lakh" and "5 crore" differ, and "₹500" equals "500 rupees";
 - tokens mixing letters and digits (order IDs, plan codes);
 - negations (`not`, `no`, `never`, `none`, `without`, `cannot`, any `n't`);
 - polar words such as `enable`/`disable`, `credit`/`debit`, `buy`/`sell`, `above`/`below`, with their inflections;
 - month, weekday and relative-day words;
+- the word that `from` refers to (`from savings`), so "from savings to current" differs from "from current to savings";
 - acronyms (all-caps words such as `UPI`, `KYC`) and likely proper nouns: capitalised words that are not at the start of a sentence and not in a list of common words.
 
 Parts are grouped by kind and keep their order **within** a kind ("from Ravi to Amit" differs from "from Amit to Ravi"), but not across kinds ("pay Meera on Saturday" equals "on Saturday pay Meera").
@@ -278,7 +280,8 @@ Connect timeout 3 s (shared JDK `HttpClient`). Non-streaming calls: 60 s for the
 - **Tenant isolation.** Every admin query filters by the tenant ID from the session; nothing takes a tenant ID from the client.
 - **Login protection.** 10 attempts per minute per IP and 5 failed attempts per minute per account (across all IPs); constant-time path for unknown emails.
 - **Client IP.** Spring's forwarded-header support is off. `ClientIpResolver` takes the n-th `X-Forwarded-For` entry from the right (n = `prahari.network.trusted-proxy-hops`, default 1), so a client cannot spoof its IP by adding entries on the left. The value must match the real number of proxies: through Vercel's rewrite the live chain is `client, Vercel, Cloudflare, Render`, so production uses 4. A value that points at a proxy either makes every visitor share one bucket (a fixed proxy address) or gives every request a fresh one (a proxy pool such as Cloudflare's). The admin-only `GET /api/v1/network-check` echoes the caller's own forwarding headers and the resolved IP, so the value is set from evidence (see [DEPLOYMENT.md](DEPLOYMENT.md)).
-- **Input limits.** Body size (1 MB) and message count (200).
+- **Input limits.** Body size (1 MB) and message count (200). `/v1/**` checks its own bodies. `BodyLimitFilter` checks every other path before security and JSON parsing, because the demo, Ask Prahari and sign-in endpoints are public. `max_tokens` and `max_completion_tokens` must be positive integers.
+- **Readable content only.** A message's `content` must be a string, null or an array of objects whose `text` is a string. Any other shape gets a 400, because Prahari could not mask it. Text fields (`content`, `text`, `refusal`, `reasoning`, `reasoning_content`, `summary`, `thinking`) are redacted at any depth, whatever a part's `type` says. Images, audio and files are not scanned.
 - **Secrets** come only from environment variables; `.env` is git-ignored. At start-up `SecretsCheck` rejects a missing, published-default, `change-me`, shorter-than-32-byte, or reused (JWT secret equal to pepper) secret: it stops the app in production (`PRAHARI_SECURE_COOKIES=true`) and warns locally.
 - **Error messages** never echo upstream provider text, SQL or row values; the database driver's server-detail logging is off.
 - **Privacy by default.** Cache and logs hold redacted text; content is stored in logs only when the policy's `store_content` is on.

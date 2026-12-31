@@ -169,4 +169,64 @@ class OutputGuardIntegrationTest extends IntegrationTestBase {
         assertThat(streamed(r)[0]).isEqualTo(ANSWER.replace("[PHONE_1]", PHONE));
         assertThat(r.headers().map().keySet().stream().collect(Collectors.toSet())).doesNotContain("x-prahari-output-guard");
     }
+
+    private void stubStream(String... deltas) {
+        UPSTREAM.stubFor(post(urlEqualTo("/v1/chat/completions")).atPriority(0)
+                .willReturn(aResponse().withHeader("Content-Type", "text/event-stream").withBody(
+                        java.util.Arrays.stream(deltas)
+                                .map(d -> "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"capture-model\","
+                                        + "\"choices\":[{\"index\":0," + d + "}]}\n\n")
+                                .collect(Collectors.joining()) + "data: [DONE]\n\n")));
+    }
+
+    private void assertReplacedAtTheEnd(HttpResponse<String> r) {
+        String[] out = streamed(r);
+        assertThat(out[0]).isEqualTo("Our fund has \n\nPlease speak to an advisor.");
+        assertThat(out[1]).isEqualTo("content_filter");
+        logWriter.drainAll();
+        assertThat(jdbc.sql("SELECT output_guard_action FROM request_logs WHERE request_id = ?")
+                .param(r.headers().firstValue("x-prahari-request-id").orElseThrow()).query(String.class).single())
+                .isEqualTo("REPLACE");
+    }
+
+    @Test
+    void replaceWorksWhenTheStreamEndsWithThePhrase() throws Exception {
+        var key = key(policy(REPLACE), null);
+        stubStream("\"delta\":{\"content\":\"Our fund has guaran\"}", "\"delta\":{\"content\":\"teed returns.\"}",
+                "\"delta\":{},\"finish_reason\":\"stop\"");
+        assertReplacedAtTheEnd(chat(key.plaintext(), request(prompt(), true)));
+        // The last text and the finish reason in one chunk.
+        stubStream("\"delta\":{\"content\":\"Our fund has guaran\"}",
+                "\"delta\":{\"content\":\"teed returns.\"},\"finish_reason\":\"stop\"");
+        assertReplacedAtTheEnd(chat(key.plaintext(), request(prompt(), true)));
+        // No finish reason at all.
+        stubStream("\"delta\":{\"content\":\"Our fund has guaran\"}", "\"delta\":{\"content\":\"teed returns.\"}");
+        assertReplacedAtTheEnd(chat(key.plaintext(), request(prompt(), true)));
+    }
+
+    @Test
+    void reasoningIsDroppedUnderOutputRulesAndRestoredWithoutThem() throws Exception {
+        String[] deltas = {"\"delta\":{\"reasoning\":\"Mention guaranteed returns to [PHO\"}",
+                "\"delta\":{\"reasoning\":\"NE_1]\"}", "\"delta\":{\"content\":\"Hello.\"}", "\"delta\":{},\"finish_reason\":\"stop\""};
+        stubStream(deltas);
+        HttpResponse<String> guarded = chat(key(policy(MASK), null).plaintext(), request(prompt(), true));
+        assertThat(guarded.body()).doesNotContain("reasoning").doesNotContain("guaranteed");
+        assertThat(streamed(guarded)[0]).isEqualTo("Hello.");
+
+        HttpResponse<String> open = chat(key(policy(OutputRules.NONE), null).plaintext(), request(prompt(), true));
+        assertThat(open.body()).contains("guaranteed returns").contains(PHONE).doesNotContain("NE_1]");
+
+        UPSTREAM.stubFor(post(urlEqualTo("/v1/chat/completions")).atPriority(0)
+                .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
+                        {"id":"c1","object":"chat.completion","created":1,"model":"capture-model",
+                         "choices":[{"index":0,"message":{"role":"assistant","reasoning":"guaranteed returns for [PHONE_1]",
+                         "content":"Hello."},"finish_reason":"stop"}]}""")));
+        HttpResponse<String> complete = chat(key(policy(MASK), null).plaintext(), request(prompt(), false));
+        assertThat(json(complete).at("/choices/0/message").has("reasoning")).isFalse();
+        HttpResponse<String> completeOpen = chat(key(policy(new OutputRules(List.of(), OutputRules.Action.MASK, null)), null)
+                .plaintext(), request(prompt(), false));
+        assertThat(json(completeOpen).at("/choices/0/message/reasoning").asString()).isEqualTo("guaranteed returns for " + PHONE);
+        // The provider sent no usage, so tokens are estimated, reasoning included.
+        assertThat(json(completeOpen).at("/choices/0/message/content").asString()).isEqualTo("Hello.");
+    }
 }

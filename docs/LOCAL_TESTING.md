@@ -96,7 +96,7 @@ set -a; source ../.env; set +a
 ./mvnw spring-boot:run
 ```
 
-Wait for `Started PrahariGatewayApplication`. Keep the tab open. On a new database, Flyway applies migrations V1 to V8 first. On an older database it applies only the missing ones; your data is kept.
+Wait for `Started PrahariGatewayApplication`. Keep the tab open. On a new database, Flyway applies migrations V1 to V9 first. On an older database it applies only the missing ones; your data is kept.
 
 Look for these log lines:
 

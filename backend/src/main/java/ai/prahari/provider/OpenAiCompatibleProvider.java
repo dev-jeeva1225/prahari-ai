@@ -203,7 +203,13 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                 // closed by the consumer
             } catch (RuntimeException e) {
                 if (!done) {
-                    queue.offer(e);
+                    try {
+                        // Waits for room like every line does: with a slow client the queue is full, and
+                        // a dropped error would show up only as an idle timeout.
+                        queue.put(e);
+                    } catch (InterruptedException closed) {
+                        // closed by the consumer
+                    }
                 }
             }
         }

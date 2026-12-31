@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../App.tsx'
 import type { ChatResponse } from '../../shared/types.ts'
@@ -87,6 +87,35 @@ describe('App', () => {
 
     const second = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))
     expect(second.messages.map((m: { content: string }) => m.content)).toEqual(['first', 'second'])
+  })
+
+  it('does not send a blocked message again, even after a refresh', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ ok: false, error: 'Please remove personal details.', code: 'pii_blocked', meta: null }, 400))
+      .mockImplementation(async () => reply({ ok: true, reply: 'Done.', meta }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'my PAN{Enter}')
+    await screen.findByText('Please remove personal details.')
+    first.unmount()
+
+    render(<App />)
+    await userEvent.type(screen.getByLabelText('Your message'), 'hello{Enter}')
+    await screen.findByText('Done.')
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body)).messages).toEqual([{ role: 'user', content: 'hello' }])
+  })
+
+  it('does not send while an input method is composing', () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => reply({ ok: true, reply: 'Done.', meta }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<App />)
+    const box = screen.getByLabelText('Your message')
+    fireEvent.change(box, { target: { value: 'नमस्ते' } })
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the open chat across a page refresh, in sessionStorage only', async () => {

@@ -31,6 +31,22 @@ describe('RequestsPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
+  it('keeps the loaded rows when the next page fails', async () => {
+    mockFetch({
+      '/api/v1/demo/models': [{ id: 'prahari/fast', real: false }],
+      '/api/v1/requests': (url: string) => {
+        if (url.includes('cursor=abc')) throw new TypeError('network down')
+        return { items: [sampleRequest], nextCursor: 'abc' }
+      },
+    })
+    renderAt(<RequestsPage />)
+    await screen.findByRole('table')
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not update')
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.queryByText('Could not load this')).not.toBeInTheDocument()
+  })
+
   it('sends filters to the API', async () => {
     const calls = mockFetch({
       '/api/v1/demo/models': [{ id: 'prahari/fast', real: false }],

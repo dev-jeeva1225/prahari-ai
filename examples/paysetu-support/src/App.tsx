@@ -159,7 +159,7 @@ export function App() {
     const earlier = fresh ? [] : messages
     // Earlier error bubbles are UI only; they are not part of the conversation.
     // Only the latest turns are sent, so long chats keep working.
-    const history = recentHistory([...earlier.filter((m) => !m.error), userMessage])
+    const history = recentHistory([...earlier.filter((m) => !m.error && !m.blocked), userMessage])
     if (fresh) {
       archiveCurrent()
       setEntries([])
@@ -178,7 +178,8 @@ export function App() {
       const reply: UiMessage = body.ok
         ? { id: nextId++, role: 'assistant', content: body.reply, meta: body.meta, at: new Date() }
         : { id: nextId++, role: 'assistant', content: body.error, meta: body.meta, error: true, at: new Date() }
-      setMessages((m) => [...m, reply])
+      const blocked = !body.ok && body.code === 'pii_blocked'
+      setMessages((m) => [...(blocked ? m.map((x) => (x.id === userMessage.id ? { ...x, blocked } : x)) : m), reply])
       if (body.meta) {
         const entry: InspectorEntry = { id: reply.id, question: content, meta: body.meta, error: body.ok ? null : body.error, at: reply.at.toISOString() }
         setEntries((e) => [entry, ...e])
@@ -200,7 +201,8 @@ export function App() {
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // While an input method (Hindi, Tamil, ...) is composing, Enter accepts its suggestion.
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       void send(input)
     }
