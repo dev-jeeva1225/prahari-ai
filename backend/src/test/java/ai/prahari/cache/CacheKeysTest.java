@@ -119,4 +119,15 @@ class CacheKeysTest {
                 request("{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{}}]}]}"), 0.3))
                 .isEqualTo("non_text_content");
     }
+
+    @Test
+    void aParameterPrahariDoesNotKnowChangesScopeInAnyOrder() {
+        var base = keys("{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        var ab = keys("{\"documents\":[\"a\"],\"seed\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        var ba = keys("{\"seed\":1,\"documents\":[\"a\"],\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        var other = keys("{\"seed\":1,\"documents\":[\"b\"],\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        assertThat(ab.scopeHash()).isNotEqualTo(base.scopeHash()).isEqualTo(ba.scopeHash()).isNotEqualTo(other.scopeHash());
+        var stream = keys("{\"stream\":true,\"stream_options\":{\"include_usage\":true},\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}");
+        assertThat(stream.scopeHash()).isEqualTo(base.scopeHash());
+    }
 }

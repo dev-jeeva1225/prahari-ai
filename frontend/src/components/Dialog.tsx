@@ -2,7 +2,23 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 
-/** Accessible modal: labelled, closes on Escape and backdrop click, focuses its first field. */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
+
+/** Tab from the last control goes to the first, and Shift+Tab from the first to the last. */
+function keepFocusInside(e: KeyboardEvent, panel: HTMLElement) {
+  const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  const first = items[0]
+  const last = items.at(-1)
+  if (!first || !last) return
+  const active = document.activeElement
+  const outside = !panel.contains(active)
+  if (e.shiftKey ? active === first || outside : active === last || outside) {
+    e.preventDefault()
+    ;(e.shiftKey ? last : first).focus()
+  }
+}
+
+/** Accessible modal: labelled, closes on Escape and backdrop click, focuses its first field and keeps Tab inside. */
 export function Dialog({
   open,
   onClose,
@@ -20,19 +36,28 @@ export function Dialog({
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  // Callers pass a new function on every render. The focus effect must not run again for that: it
+  // would move the cursor back to the first field while someone types.
+  const close = useRef(onClose)
+  useEffect(() => {
+    close.current = onClose
+  })
 
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement as HTMLElement | null
     const first = panel.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])')
     first?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close.current()
+      if (e.key === 'Tab' && panel.current) keepFocusInside(e, panel.current)
+    }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
       previous?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (

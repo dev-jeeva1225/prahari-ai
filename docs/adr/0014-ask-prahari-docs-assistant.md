@@ -81,6 +81,12 @@ With 863 chunks the held-out Hit@5 is unchanged at 83.3% (25 of 30), with an MRR
 
 The masking fixes in ADR-0013 added a few chunks to the corpus. The held-out Hit@5 went from 83.3% to 80.0% (24 of 30, one question fewer) and the MRR@10 from 0.664 to 0.646. The dev Hit@5 stayed at 90.9%. Search, prompt and threshold are unchanged, and nothing was tuned.
 
+### Update (2026-12-31): partial index and empty replies
+
+- **"Off topic" needs a complete index.** After a restart with changed docs, the index fills for a few minutes. A low best score then said nothing about the question, but Juno still called it off topic. It now judges only after indexing has ended. Stored vectors load first.
+- **A provider reply without `choices`** now shows the sources instead of a 500.
+- **Numbers.** The docs for these fixes changed the corpus. The held-out Hit@5 stays at 80.0% (24 of 30) with an MRR@10 of 0.645. The dev Hit@5 went from 90.9% to 88.6%, one question fewer. Nothing was tuned.
+
 ## Alternatives considered
 
 - **PostgreSQL full-text search plus pgvector.** No inverse document frequency in the ranking, a round trip per query and two more indexes to keep in sync. At this corpus size memory is simpler and ranks better.

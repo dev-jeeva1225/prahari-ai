@@ -198,4 +198,40 @@ class PiiNeverLeavesIntegrationTest extends IntegrationTestBase {
         assertThat(UPSTREAM.findAll(com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
                 urlEqualTo("/v1/chat/completions")))).isEmpty();
     }
+
+    @Test
+    void everyContentPartWithTextIsMaskedWhateverItsType() throws Exception {
+        for (String type : List.of("\"type\":\"input_text\",", "\"type\":\"text\",", "")) {
+            stubUpstream();
+            var r = chat(key().plaintext(), """
+                    {"model":"%s","messages":[{"role":"user","content":[{%s"text":"My PAN is %s %s"}]}]}
+                    """.formatted(CAPTURE_ALIAS, type, RAW.get(2), uniqueText()));
+            assertThat(r.statusCode()).isEqualTo(200);
+            assertThat(onlyUpstreamBody()).doesNotContain(RAW.get(2)).contains("[PAN_1]");
+        }
+    }
+
+    @Test
+    void nestedTextAndEchoedReasoningAreMasked() throws Exception {
+        var r = chat(key().plaintext(), """
+                {"model":"%1$s","messages":[
+                 {"role":"assistant","content":"Hi","reasoning":"PAN %2$s","reasoning_content":"PAN %2$s",
+                  "reasoning_details":[{"type":"reasoning.text","text":"PAN %2$s"}]},
+                 {"role":"user","content":[{"type":"refusal","refusal":"PAN %2$s"},
+                  {"type":"tool_result","content":[{"type":"text","text":"PAN %2$s"}]},{"type":"x","content":["PAN %2$s"]}]}]}
+                """.formatted(CAPTURE_ALIAS, RAW.get(2)));
+        assertThat(r.statusCode()).isEqualTo(200);
+        assertThat(onlyUpstreamBody()).doesNotContain(RAW.get(2)).contains("[PAN_1]");
+    }
+
+    @Test
+    void contentThatCannotBeReadIsRejectedInsteadOfForwarded() throws Exception {
+        for (String content : List.of("{\"text\":\"PAN " + RAW.get(2) + "\"}", "[\"PAN " + RAW.get(2) + "\"]",
+                "[{\"type\":\"text\",\"text\":{\"value\":\"PAN " + RAW.get(2) + "\"}}]", "5")) {
+            var r = chat(key().plaintext(), "{\"model\":\"" + CAPTURE_ALIAS + "\",\"messages\":[{\"role\":\"user\",\"content\":" + content + "}]}");
+            assertThat(r.statusCode()).as(content).isEqualTo(400);
+            assertThat(json(r).at("/error/param").stringValue()).isEqualTo("messages");
+        }
+        assertThat(UPSTREAM.getAllServeEvents()).isEmpty();
+    }
 }

@@ -172,7 +172,10 @@ public class DemoScenarios {
         GatewayResult result = gateway.handle(ctx, null, principal, body, client, null);
         long latency = (System.nanoTime() - start) / 1_000_000;
 
-        JsonNode choice = result.body().get("choices").get(0);
+        JsonNode choice = result.body().path("choices").path(0);
+        if (choice.isMissingNode()) {
+            throw new GatewayException(502, "upstream_error", "bad_response", "The model provider sent no answer. Try again.");
+        }
         String userSaw = Json.text(choice.get("message"), "content");
         var lookup = ctx.lookup();
         String compared = lookup == null ? null

@@ -16,6 +16,7 @@ final class VectorIndex {
 
     private final AtomicReferenceArray<float[]> vectors;
     private final AtomicInteger filled = new AtomicInteger();
+    private volatile boolean finished;
 
     VectorIndex(int size) {
         this.vectors = new AtomicReferenceArray<>(size);
@@ -29,6 +30,16 @@ final class VectorIndex {
 
     boolean has(int ordinal) {
         return vectors.get(ordinal) != null;
+    }
+
+    /** Called when indexing has ended, even if some chunks could not be embedded. */
+    void finish() {
+        finished = true;
+    }
+
+    /** False while chunks may still be missing: a low best score then says nothing about the question. */
+    boolean complete() {
+        return finished || filled.get() == vectors.length();
     }
 
     int filled() {

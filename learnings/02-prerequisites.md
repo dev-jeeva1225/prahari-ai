@@ -602,7 +602,7 @@ same reservation, so the code deletes the reservation row first and charges only
 
 **Why it matters in Prahari:** all SQL is explicit through Spring's `JdbcClient` (no JPA/ORM).
 Migrations are in `backend/src/main/resources/db/migration/V1__baseline.sql` to
-`V8__output_guard.sql`. The pool size is `DB_POOL_SIZE` (default 10, 5 on Render).
+`V9__cache_guard_reset.sql`. The pool size is `DB_POOL_SIZE` (default 10, 5 on Render).
 IDs come from `…/prahari/common/Ids.java`.
 
 ### Key takeaways
@@ -778,9 +778,9 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest`,
 `evals/PiiEvalTest`, `evals/NameEvalTest` and `evals/AskEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The suite has 808 backend (300 are
-randomised repeats of the streaming output-guard tests), 80 frontend and 38 chatbot tests plus
-5 eval suites, and 92.9% line coverage of the core packages (91.7% overall).
+results in `loadtest/results/local-2026-12-10.md`. The suite has 826 backend (300 are
+randomised repeats of the streaming output-guard tests), 86 frontend and 40 chatbot tests plus
+5 eval suites, and 93.9% line coverage of the core packages (92.3% overall).
 
 ### Key takeaways
 
@@ -1660,9 +1660,9 @@ each step runs once, in order, and is written in a logbook.
 
 **4. How Prahari uses it.** `spring-boot-starter-flyway` + `flyway-database-postgresql`
 migrate on start. Files in `backend/src/main/resources/db/migration/`: `V1__baseline.sql`
-through `V8__output_guard.sql` (04 §5). Not used: repeatable (`R__`) migrations, Java migrations, undo.
+through `V9__cache_guard_reset.sql` (04 §5). Not used: repeatable (`R__`) migrations, Java migrations, undo.
 
-**5. Commands.** Add `V9__your_change.sql`; restart the app or run the tests.
+**5. Commands.** Add `V10__your_change.sql`; restart the app or run the tests.
 
 **6. Pitfalls and self-check.** Editing an applied file changes its checksum and start-up
 fails. Long-locking migrations on big tables.
@@ -2095,8 +2095,8 @@ cut points, restoring chunk by chunk equals restoring the whole text.
 **3. Core concepts.** Agent instruments classes during tests; report in `verify`; line and branch coverage.
 
 **4. How Prahari uses it.** `jacoco-maven-plugin` in `pom.xml`; HTML report in
-`backend/target/site/jacoco/`, uploaded by CI. The README reports 92.9% line coverage of the core
-packages and 91.7% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
+`backend/target/site/jacoco/`, uploaded by CI. The README reports 93.9% line coverage of the core
+packages and 92.3% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
 
 **5. Commands.** `./mvnw -B verify`, then open `backend/target/site/jacoco/index.html`.
 

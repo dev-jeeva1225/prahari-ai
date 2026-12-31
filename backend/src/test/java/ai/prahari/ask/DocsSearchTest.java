@@ -104,4 +104,21 @@ class DocsSearchTest {
         assertThat(far.bestSimilarity()).isLessThan(DocsSearch.MIN_SIMILARITY);
         assertThat(far.onTopic()).isFalse();
     }
+
+    @Test
+    void aHalfBuiltIndexDoesNotCallAQuestionOffTopic() {
+        EmbeddingProvider minilmNamed = new HashingEmbeddingProvider() {
+            @Override
+            public String name() {
+                return DocsSearch.CALIBRATED_MODEL;
+            }
+        };
+        VectorIndex vectors = new VectorIndex(corpus.size());
+        vectors.set(0, minilmNamed.embed(corpus.get(0).embeddingText()));
+        DocsSearch partial = new DocsSearch(corpus, new LexicalIndex(corpus.chunks()), vectors, minilmNamed);
+        assertThat(partial.search("zebra quokka marmalade", 5, DocsSearch.Mode.HYBRID, true).onTopic()).isTrue();
+        // Indexing ended and some chunks could not be embedded: judge with what there is.
+        vectors.finish();
+        assertThat(partial.search("zebra quokka marmalade", 5, DocsSearch.Mode.HYBRID, true).onTopic()).isFalse();
+    }
 }

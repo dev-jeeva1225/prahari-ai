@@ -84,4 +84,37 @@ class EntityFingerprintTest {
         assertThat(fp("")).isEmpty();
         assertThat(fp(null)).isEmpty();
     }
+
+    @Test
+    void digitsOfOtherScriptsAreTheSameNumbers() {
+        assertThat(EntityFingerprint.of("Transfer ₹५०० to Ravi")).isEqualTo(EntityFingerprint.of("Transfer ₹500 to Ravi"));
+        assertThat(EntityFingerprint.of("Transfer ₹५०० to Ravi")).isNotEqualTo(EntityFingerprint.of("Transfer ₹५००० to Ravi"));
+        assertThat(EntityFingerprint.of("pay ５００")).isNotEqualTo(EntityFingerprint.of("pay ９００"));
+    }
+
+    @Test
+    void morningAndEveningDiffer() {
+        assertThat(EntityFingerprint.of("Remind me at 5 am")).isNotEqualTo(EntityFingerprint.of("Remind me at 5 pm"));
+        assertThat(EntityFingerprint.of("Remind me at 5 a.m. daily")).isEqualTo(EntityFingerprint.of("Remind me at 5 am daily"));
+    }
+
+    @Test
+    void comparisonAndArithmeticSignsNextToNumbersCount() {
+        assertThat(EntityFingerprint.of("rows where x > 5")).isNotEqualTo(EntityFingerprint.of("rows where x < 5"));
+        assertThat(EntityFingerprint.of("orders > ₹500")).isNotEqualTo(EntityFingerprint.of("orders < ₹500"));
+        assertThat(EntityFingerprint.of("orders > Rs 500")).isNotEqualTo(EntityFingerprint.of("orders < Rs 500"));
+        assertThat(EntityFingerprint.of("orders > Rs. 500")).isNotEqualTo(EntityFingerprint.of("orders < Rs. 500"));
+        assertThat(EntityFingerprint.of("what is 12 + 5")).isNotEqualTo(EntityFingerprint.of("what is 12 - 5"));
+        // A dash or slash inside a date or range is not an operator.
+        assertThat(EntityFingerprint.of("due 03/04")).doesNotContain("op:");
+    }
+
+    @Test
+    void whatFromRefersToCounts() {
+        assertThat(EntityFingerprint.of("transfer the balance from savings to current"))
+                .isNotEqualTo(EntityFingerprint.of("transfer the balance from current to savings"));
+        assertThat(EntityFingerprint.of("How do I move money to my wallet?"))
+                .isNotEqualTo(EntityFingerprint.of("How do I move money from my wallet?"));
+        assertThat(EntityFingerprint.of("money from my wallet")).isEqualTo(EntityFingerprint.of("money from the wallet"));
+    }
 }

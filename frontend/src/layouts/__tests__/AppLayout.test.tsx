@@ -94,6 +94,7 @@ describe('AppLayout sign-out', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString()
         if (url.startsWith('/api/v1/auth/logout')) {
+          if (logoutStatus === 401) signedIn = false
           if (logoutStatus !== 204) return json({ title: 'Error' }, logoutStatus)
           signedIn = false
           return new Response(null, { status: 204 })
@@ -106,6 +107,14 @@ describe('AppLayout sign-out', () => {
 
   it('goes to the landing page, not the login page', async () => {
     stubSession(204)
+    renderApp()
+    await screen.findByText('Dashboard home')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!)
+    expect(await screen.findByText('Landing page')).toBeInTheDocument()
+  })
+
+  it('treats an expired session as signed out', async () => {
+    stubSession(401)
     renderApp()
     await screen.findByText('Dashboard home')
     await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]!)

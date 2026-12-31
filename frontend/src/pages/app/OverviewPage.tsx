@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { z } from 'zod'
 import { CacheBadge, StatusBadge } from '@/components/badges'
 import { TimeSeriesChart } from '@/components/charts/TimeSeriesChart'
-import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Segmented, Skeleton, Stat } from '@/components/ui/primitives'
+import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Segmented, Skeleton, StaleNotice, Stat } from '@/components/ui/primitives'
 import { useLiveEvents, type LiveStatus } from '@/hooks/useLiveEvents'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -41,7 +41,8 @@ export function OverviewPage() {
         action={<Segmented label="Time range" value={range} onChange={setRange} options={ranges} />}
       />
 
-      {summary.isError ? (
+      {summary.isRefetchError && <StaleNotice error={summary.error} onRetry={() => void summary.refetch()} />}
+      {summary.isLoadingError ? (
         <Card>
           <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
         </Card>
@@ -181,7 +182,7 @@ type SeriesQuery = ReturnType<typeof useQuery<z.infer<typeof PointSchema>[]>>
 
 function ChartBody({ query, render }: { query: SeriesQuery; render: (data: Record<string, number | string | null>[]) => ReactNode }) {
   if (query.isPending) return <Skeleton className="h-64 w-full" />
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+  if (query.isLoadingError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />
   if (query.data.length === 0) return <EmptyState icon={Activity} title="No requests in this range" description="Charts fill in as traffic arrives." />
   return <>{render(query.data)}</>
 }

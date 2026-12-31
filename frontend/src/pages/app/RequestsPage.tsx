@@ -5,7 +5,7 @@ import { Activity, FilterX } from 'lucide-react'
 import { z } from 'zod'
 import { CacheBadge, RedactionBadges, StatusBadge } from '@/components/badges'
 import { Button } from '@/components/ui/button'
-import { Badge, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton } from '@/components/ui/primitives'
+import { Badge, Card, EmptyState, ErrorState, PageHeader, Select, Skeleton, StaleNotice } from '@/components/ui/primitives'
 import { useLiveEvents } from '@/hooks/useLiveEvents'
 import { cn } from '@/lib/cn'
 import { api } from '@/lib/api'
@@ -89,7 +89,7 @@ export function RequestsPage() {
             <FilterX className="size-4" aria-hidden /> Clear filters
           </Button>
         )}
-        {!requests.isPending && !requests.isError && (
+        {requests.data && (
           <span className={cn('text-xs text-zinc-500 tabular-nums', !filtered && 'ml-auto')} aria-live="polite">
             {rows.length}
             {requests.hasNextPage ? '+' : ''} shown
@@ -110,7 +110,7 @@ export function RequestsPage() {
               </div>
             ))}
           </div>
-        ) : requests.isError ? (
+        ) : requests.isLoadingError ? (
           <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -203,6 +203,10 @@ export function RequestsPage() {
           </>
         )}
       </Card>
+
+      {/* Rows already loaded stay on screen; only the update failed. */}
+      {requests.isRefetchError && !requests.isFetching && <StaleNotice error={requests.error} onRetry={() => void requests.refetch()} />}
+      {requests.isFetchNextPageError && !requests.isFetching && <StaleNotice error={requests.error} onRetry={() => void requests.fetchNextPage()} />}
 
       {requests.hasNextPage && (
         <div className="mt-4 flex justify-center">

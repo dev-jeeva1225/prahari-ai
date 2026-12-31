@@ -33,6 +33,11 @@ The input deny-list (ADR-0013) cannot stop these: the words are not in the reque
 
 **Visibility.** `x-prahari-output-guard: mask=N` or `replace=N` on complete answers and cache hits (a stream's headers are sent before the answer exists). The request log stores `output_guard_action` and `output_guard_hits` (new columns, so the "PII values masked" totals are not inflated), and `response_redacted` holds what the user was shown, before restore. The request detail page shows a badge. Metric: `prahari_output_guard_total{action}`.
 
+### Update (2026-12-31): reasoning, and phrases at the end of a stream
+
+- **Reasoning is dropped.** Some models return their thinking next to the answer (`reasoning`, `reasoning_content`, `reasoning_details`). It could hold a banned phrase that the guard removes from the answer. A policy with banned phrases now removes these fields. Other policies keep the text, with placeholders restored.
+- **`REPLACE` at the end.** When a banned phrase was the last text of a stream, the phrase was removed but the safe reply was not sent. The guard now checks the held-back text before it sends the finish chunk.
+
 ## Alternatives considered
 
 - **Scan answers for personal data.** Rejected for now: input masking already stops real leaks, so this would mostly catch invented numbers.

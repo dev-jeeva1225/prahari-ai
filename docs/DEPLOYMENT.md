@@ -27,7 +27,7 @@ Before you start:
    - `SPRING_DATASOURCE_USERNAME` = the role name
    - `SPRING_DATASOURCE_PASSWORD` = the role password
 
-You do not need to create tables or the `vector` extension. Migration `V1__baseline.sql` runs `CREATE EXTENSION IF NOT EXISTS vector` and Flyway applies V1 to V8 on the first start.
+You do not need to create tables or the `vector` extension. Migration `V1__baseline.sql` runs `CREATE EXTENSION IF NOT EXISTS vector` and Flyway applies V1 to V9 on the first start.
 
 ## 2. Secrets
 
@@ -68,7 +68,7 @@ Rules:
    - **`PRAHARI_DEMO_ENABLED`** (default `true`). Anyone can then open the dashboard as a read-only viewer and run the demo. Set `false` for a private installation: the demo sign-in and scenarios stop, open demo sessions end, and the Playground works only for signed-in users.
 4. Wait for the first build. The Docker build downloads the embedding model and verifies its SHA-256, so it takes several minutes.
 5. Check the logs for:
-   - Flyway applying migrations V1 to V8.
+   - Flyway applying migrations V1 to V9.
    - `Semantic cache embeddings: local ONNX all-MiniLM-L6-v2`. If you see `falling back to hashing embeddings` instead, the model did not load; the app still runs, but semantic hits are lexical only.
    - No `Refusing to start with weak secrets` error.
 6. Note the service URL. `frontend/vercel.json` sends both rewrites to the live host, `https://prahari-ai-csfx.onrender.com`. If your URL differs, change both rewrite destinations to your host and merge that change through a pull request before step 4.

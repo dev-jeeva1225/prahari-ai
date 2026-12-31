@@ -51,7 +51,14 @@ export function useDemoLogin() {
 export function useLogout() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post('/api/v1/auth/logout', z.undefined()),
+    mutationFn: async () => {
+      try {
+        await api.post('/api/v1/auth/logout', z.undefined())
+      } catch (e) {
+        // The session is already over, which is what signing out asks for.
+        if (!(e instanceof ApiError && e.status === 401)) throw e
+      }
+    },
     onSuccess: () => {
       qc.clear()
       qc.setQueryData(['me'], null)

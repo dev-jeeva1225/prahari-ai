@@ -208,12 +208,15 @@ public class GatewayService {
             if (!m.isObject() || Json.text(m, "role") == null) {
                 throw GatewayException.invalidRequest("Each message needs a 'role'.");
             }
+            requireReadableContent(m.get("content"));
         }
         JsonNode n = body.get("n");
         if (n != null && !n.isNull() && !(n.isIntegralNumber() && n.canConvertToInt() && n.intValue() == 1)) {
             // Several choices multiply the cost past the budget hold, and only one choice can be cached.
             throw new InvalidParameterException("n", "Only n=1 is supported.");
         }
+        requireTokenLimit(body, "max_tokens");
+        requireTokenLimit(body, "max_completion_tokens");
         if (!routing.hasAlias(model)) {
             throw new GatewayException(404, "invalid_request_error", "model_not_found",
                     "Model '" + model + "' does not exist. Available: " + routing.aliases());
@@ -228,6 +231,28 @@ public class GatewayService {
         ctx.request = body.deepCopy();
     }
 
+    /** Only shapes the redaction can read may pass: a string, null, or an array of objects. */
+    private static void requireReadableContent(JsonNode content) {
+        if (content == null || content.isNull() || content.isString()) {
+            return;
+        }
+        boolean parts = content.isArray();
+        for (JsonNode part : content) {
+            JsonNode text = part.get("text");
+            parts &= part.isObject() && (text == null || text.isNull() || text.isString());
+        }
+        if (!parts) {
+            throw new InvalidParameterException("messages", "'content' must be a string or an array of content parts.");
+        }
+    }
+
+    private static void requireTokenLimit(ObjectNode body, String field) {
+        JsonNode v = body.get(field);
+        if (v != null && !v.isNull() && !(v.isIntegralNumber() && v.canConvertToInt() && v.intValue() > 0)) {
+            throw new InvalidParameterException(field, "'" + field + "' must be a positive integer.");
+        }
+    }
+
     private void enforceRateLimits(GatewayContext ctx) {
         if (ctx.overrides.bypassRateLimit()) {
             return;
@@ -238,8 +263,9 @@ public class GatewayService {
                 .ifPresent(wait -> {
                     throw GatewayException.rateLimited(wait);
                 });
-        int estimatedTokens = estimatePromptTokens(ctx.request) + estimateCompletionTokens(ctx.request);
-        rateLimiter.tryAcquire("tpm:" + key, policy.tpmLimit(), Math.min(estimatedTokens, policy.tpmLimit()))
+        // As long: a very large max_tokens must not overflow into a negative cost, which would refill the bucket.
+        long estimatedTokens = (long) estimatePromptTokens(ctx.request) + estimateCompletionTokens(ctx.request);
+        rateLimiter.tryAcquire("tpm:" + key, policy.tpmLimit(), (int) Math.min(estimatedTokens, policy.tpmLimit()))
                 .ifPresent(wait -> {
                     throw GatewayException.rateLimited(wait);
                 });
@@ -281,18 +307,37 @@ public class GatewayService {
     private static void redactMessages(GatewayContext ctx) {
         for (JsonNode message : ctx.request.get("messages")) {
             ObjectNode m = (ObjectNode) message;
-            JsonNode content = m.get("content");
-            if (content != null && content.isString()) {
-                m.put("content", ctx.redaction.redact(content.stringValue()));
-            } else if (content != null && content.isArray()) {
-                for (JsonNode part : content) {
-                    if (part.isObject() && "text".equals(Json.text(part, "type")) && part.get("text") != null) {
-                        ((ObjectNode) part).put("text", ctx.redaction.redact(Json.text(part, "text")));
+            redactText(ctx, m);
+            // Earlier assistant turns carry tool-call arguments, which hold user data too.
+            forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redactJson(args)));
+        }
+    }
+
+    /** Message fields that hold prose. The caller sends an earlier answer back with its reasoning restored. */
+    private static final Set<String> TEXT_FIELDS =
+            Set.of("content", "text", "refusal", "reasoning", "reasoning_content", "summary", "thinking");
+
+    /**
+     * Redacts every text field of a message, at any depth and whatever a content part's type says:
+     * a provider may read "input_text", a nested tool result or a part without a type.
+     */
+    private static void redactText(GatewayContext ctx, ObjectNode node) {
+        for (String field : List.copyOf(node.propertyNames())) {
+            JsonNode value = node.get(field);
+            boolean text = TEXT_FIELDS.contains(field);
+            if (text && value.isString()) {
+                node.put(field, ctx.redaction.redact(value.stringValue()));
+            } else if (value instanceof ObjectNode child) {
+                redactText(ctx, child);
+            } else if (value instanceof ArrayNode items) {
+                for (int i = 0; i < items.size(); i++) {
+                    if (items.get(i) instanceof ObjectNode child) {
+                        redactText(ctx, child);
+                    } else if (text && items.get(i).isString()) {
+                        items.set(i, ctx.redaction.redact(items.get(i).stringValue()));
                     }
                 }
             }
-            // Earlier assistant turns carry tool-call arguments, which hold user data too.
-            forEachToolArguments(m, (fn, args) -> fn.put("arguments", ctx.redaction.redactJson(args)));
         }
     }
 
@@ -497,6 +542,9 @@ public class GatewayService {
         maybeStore(ctx, content, Json.text(firstChoice, "finish_reason"), message != null && message.has("tool_calls"),
                 choices != null ? choices.size() : 0);
 
+        if (choices != null && ctx.principal.policy().outputRules().active()) {
+            choices.forEach(c -> dropReasoning(c.get("message")));
+        }
         if (content != null && message instanceof ObjectNode mo && firstChoice instanceof ObjectNode fc) {
             OutputGuard.Result guarded = ctx.time("output_guard", () -> guardReply(ctx, content));
             if (guarded.hits() > 0) {
@@ -517,6 +565,11 @@ public class GatewayService {
                     if (mo.get("content") != null && mo.get("content").isString()) {
                         mo.put("content", ctx.redaction.restore(mo.get("content").stringValue()));
                     }
+                    for (String field : REASONING_TEXT) {
+                        if (Json.text(mo, field) != null) {
+                            mo.put(field, ctx.redaction.restore(Json.text(mo, field)));
+                        }
+                    }
                     // Tools must receive real values, not placeholders.
                     forEachToolArguments(mo, (fn, args) -> fn.put("arguments", ctx.redaction.restoreJson(args)));
                 }
@@ -524,6 +577,20 @@ public class GatewayService {
         });
         finish(ctx);
         return new GatewayResult(body, headers(ctx));
+    }
+
+    /** Where providers put a model's thinking next to its answer. */
+    private static final List<String> REASONING_TEXT = List.of("reasoning", "reasoning_content");
+
+    /**
+     * Removes the model's thinking. Under output rules it could show a banned phrase that the guard
+     * masks or replaces in the answer, and callers do not need it.
+     */
+    private static void dropReasoning(JsonNode message) {
+        if (message instanceof ObjectNode m) {
+            REASONING_TEXT.forEach(m::remove);
+            m.remove("reasoning_details");
+        }
     }
 
     private GatewayResult callStreaming(GatewayContext ctx, StreamSink sink) {
@@ -537,7 +604,10 @@ public class GatewayService {
         // so a placeholder split across chunks is still restored.
         Map<Integer, StreamingRestorer> restorers = new HashMap<>();
         Map<Integer, Map<Integer, StreamingRestorer>> toolRestorers = new HashMap<>();
+        Map<Integer, Map<String, StreamingRestorer>> reasoningRestorers = new HashMap<>();
         Map<Integer, StringBuilder> redactedText = new HashMap<>();
+        // Tool arguments and reasoning: generated and billed, but not part of the answer's text.
+        StringBuilder otherOutput = new StringBuilder();
         // The output guard sits in front of each restorer: it sees placeholders, never restored values.
         Map<Integer, StreamingOutputGuard> guards = new HashMap<>();
         OutputRules outputRules = ctx.principal.policy().outputRules();
@@ -570,10 +640,24 @@ public class GatewayService {
                         }
                         StreamingRestorer restorer = restorers.computeIfAbsent(index, i -> ctx.redaction.streamingRestorer());
                         StreamingOutputGuard guard = guards.computeIfAbsent(index, i -> OutputGuard.streaming(outputRules));
+                        collectOtherOutput(d, otherOutput);
+                        if (outputRules.active()) {
+                            dropReasoning(d);
+                        } else {
+                            restoreReasoning(ctx, d, reasoningRestorers.computeIfAbsent(index, i -> new TreeMap<>()), fr != null);
+                        }
                         String text = Json.text(d, "content");
+                        String safe = null;
                         if (text != null) {
                             redactedText.computeIfAbsent(index, i -> new StringBuilder()).append(text);
-                            String safe = guard != null ? guard.push(text) : text;
+                            safe = guard != null ? guard.push(text) : text;
+                        }
+                        if (fr != null && guard != null) {
+                            // The reply is complete: a phrase at its very end is found here, before the check below.
+                            String held = guard.flush();
+                            safe = safe != null ? safe + held : held.isEmpty() ? null : held;
+                        }
+                        if (safe != null) {
                             if (index == 0) {
                                 emittedRedacted.append(safe);
                             }
@@ -587,7 +671,8 @@ public class GatewayService {
                             if (index == 0) {
                                 emittedRedacted.append(replacement);
                             }
-                            d.put("content", Json.text(d, "content") + rest + replacement);
+                            String current = Json.text(d, "content");
+                            d.put("content", (current == null ? "" : current) + rest + replacement);
                             d.remove("tool_calls");
                             c.put("finish_reason", CONTENT_FILTER);
                             ctx.outputGuardAction = OutputRules.Action.REPLACE.name();
@@ -603,11 +688,7 @@ public class GatewayService {
                             restoreToolCallDeltas(ctx, d, toolRestorers.computeIfAbsent(index, i -> new TreeMap<>()));
                         }
                         if (fr != null) {
-                            String guardRest = guard != null ? guard.flush() : "";
-                            if (index == 0) {
-                                emittedRedacted.append(guardRest);
-                            }
-                            String rest = restorer.push(guardRest) + restorer.flush();
+                            String rest = restorer.flush();
                             if (!rest.isEmpty()) {
                                 String current = Json.text(d, "content");
                                 d.put("content", (current == null ? "" : current) + rest);
@@ -643,9 +724,24 @@ public class GatewayService {
                     emittedRedacted.append(guardRest);
                 }
                 String rest = entry.getValue().push(guardRest) + entry.getValue().flush();
+                if (guard != null && guard.tripped()) {
+                    String replacement = (emittedRedacted.isEmpty() ? "" : "\n\n") + outputRules.replacementText();
+                    if (entry.getKey() == 0) {
+                        emittedRedacted.append(replacement);
+                        finishReason = CONTENT_FILTER;
+                    }
+                    d.put("content", rest + replacement);
+                    c.put("finish_reason", CONTENT_FILTER);
+                    ctx.outputGuardAction = OutputRules.Action.REPLACE.name();
+                    ctx.outputGuardHits += guard.hits();
+                    filtered = true;
+                    sink.chunk(tail);
+                    continue;
+                }
                 if (!rest.isEmpty()) {
                     d.put("content", rest);
                 }
+                restoreReasoning(ctx, d, reasoningRestorers.getOrDefault(entry.getKey(), Map.of()), true);
                 flushToolRestorers(d, toolRestorers.remove(entry.getKey()));
                 c.putNull("finish_reason");
                 if (!d.isEmpty()) {
@@ -654,7 +750,7 @@ public class GatewayService {
             }
             sink.done();
             result.outcome().succeeded();
-            ctx.usage = !filtered && stream.usage() != null ? stream.usage() : estimatedStreamUsage(ctx, redactedText);
+            ctx.usage = !filtered && stream.usage() != null ? stream.usage() : estimatedStreamUsage(ctx, redactedText, otherOutput);
         } catch (ProviderException e) {
             // Mid-stream failure: the response is already committed, so report it in-band.
             result.outcome().failed(e);
@@ -663,12 +759,12 @@ public class GatewayService {
             log.info("Stream from {} failed mid-way for {}: {}", ctx.provider, ctx.requestId, e.reason());
             reportInBand(sink, "upstream_error", e.reason(),
                     "The model provider stopped the response early. Retry the request.");
-            ctx.usage = estimatedStreamUsage(ctx, redactedText);
+            ctx.usage = estimatedStreamUsage(ctx, redactedText, otherOutput);
         } catch (ClientDisconnectedException e) {
             // The caller went away; the upstream stream is closed by try-with-resources. Charge what was generated.
             ctx.httpStatus = 499;
             ctx.errorCode = "client_disconnected";
-            ctx.usage = estimatedStreamUsage(ctx, redactedText);
+            ctx.usage = estimatedStreamUsage(ctx, redactedText, otherOutput);
         } finally {
             // No-op if an outcome was already reported; otherwise the provider was not at fault.
             result.outcome().succeeded();
@@ -709,6 +805,36 @@ public class GatewayService {
         return result;
     }
 
+    /** Adds a delta's tool arguments and reasoning, still redacted, to the text used to estimate tokens. */
+    private static void collectOtherOutput(ObjectNode delta, StringBuilder out) {
+        forEachToolArguments(delta, (fn, args) -> out.append(args));
+        String reasoning = reasoningOf(delta);
+        if (reasoning != null) {
+            out.append(reasoning);
+        }
+    }
+
+    /** The model's thinking. Some providers send the same text in both fields; it is counted once. */
+    private static String reasoningOf(JsonNode message) {
+        String reasoning = Json.text(message, "reasoning");
+        return reasoning != null ? reasoning : Json.text(message, "reasoning_content");
+    }
+
+    private static void restoreReasoning(GatewayContext ctx, ObjectNode delta, Map<String, StreamingRestorer> byField, boolean end) {
+        for (String field : REASONING_TEXT) {
+            String text = Json.text(delta, field);
+            StreamingRestorer r = text != null ? byField.computeIfAbsent(field, f -> ctx.redaction.streamingRestorer())
+                    : byField.get(field);
+            if (r == null) {
+                continue;
+            }
+            String out = (text != null ? r.push(text) : "") + (end ? r.flush() : "");
+            if (text != null || !out.isEmpty()) {
+                delta.put(field, out);
+            }
+        }
+    }
+
     private static void restoreToolCallDeltas(GatewayContext ctx, ObjectNode delta, Map<Integer, StreamingRestorer> byTool) {
         JsonNode calls = delta.get("tool_calls");
         if (calls == null || !calls.isArray()) {
@@ -741,8 +867,8 @@ public class GatewayService {
         });
     }
 
-    private static Usage estimatedStreamUsage(GatewayContext ctx, Map<Integer, StringBuilder> redactedText) {
-        int completion = 0;
+    private static Usage estimatedStreamUsage(GatewayContext ctx, Map<Integer, StringBuilder> redactedText, StringBuilder other) {
+        int completion = other.isEmpty() ? 0 : Usage.estimateTokens(other.toString());
         for (StringBuilder text : redactedText.values()) {
             completion += Usage.estimateTokens(text.toString());
         }
@@ -938,8 +1064,13 @@ public class GatewayService {
 
     private Usage estimateUsage(GatewayContext ctx, ObjectNode body) {
         JsonNode choices = body.get("choices");
-        String text = choices != null && !choices.isEmpty() ? Json.text(choices.get(0).get("message"), "content") : null;
-        return new Usage(estimatePromptTokens(ctx.request), Usage.estimateTokens(text), true);
+        StringBuilder text = new StringBuilder();
+        if (choices != null && !choices.isEmpty() && choices.get(0).get("message") instanceof ObjectNode message) {
+            String content = Json.text(message, "content");
+            text.append(content == null ? "" : content);
+            collectOtherOutput(message, text);
+        }
+        return new Usage(estimatePromptTokens(ctx.request), text.isEmpty() ? 0 : Usage.estimateTokens(text.toString()), true);
     }
 
     static int estimatePromptTokens(ObjectNode request) {

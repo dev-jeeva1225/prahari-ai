@@ -6,6 +6,8 @@ export interface UiMessage extends ChatMessage {
   at: Date
   meta?: GatewayMeta | null
   error?: boolean
+  /** Prahari refused this message for its personal data. Sending it again would block every later turn. */
+  blocked?: boolean
 }
 
 export interface SavedChat {

@@ -16,7 +16,7 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function setup(canWrite: boolean, names: 'OFF' | 'LOADING' | 'READY' | 'FAILED' = 'OFF') {
+function setup(canWrite: boolean, names: 'OFF' | 'LOADING' | 'READY' | 'FAILED' = 'OFF', purgeStatus = 200) {
   const calls: { url: string; method: string; body?: string }[] = []
   document.cookie = 'XSRF-TOKEN=test-token'
   vi.stubGlobal(
@@ -35,7 +35,7 @@ function setup(canWrite: boolean, names: 'OFF' | 'LOADING' | 'READY' | 'FAILED' 
       }
       if (url.endsWith('/api/v1/demo/models')) return json(200, [{ id: 'prahari/fast', real: false }])
       if (url.endsWith('/api/v1/pii/status')) return json(200, { names })
-      if (url.endsWith('/api/v1/cache') && method === 'DELETE') return json(200, { purged: 7 })
+      if (url.endsWith('/api/v1/cache') && method === 'DELETE') return json(purgeStatus, purgeStatus === 200 ? { purged: 7 } : { title: 'Error', detail: 'Purge failed.' })
       return json(404, {})
     }),
   )
@@ -117,6 +117,16 @@ describe('PoliciesPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: /purge cache/i }))
     expect(await screen.findByText(/purged 7 cache entries/i)).toBeInTheDocument()
+  })
+
+  it('keeps the purge dialog open with the error when the purge fails', async () => {
+    const { calls } = setup(true, 'OFF', 500)
+    await userEvent.click(await screen.findByRole('button', { name: /purge cache/i }))
+    const dialog = await screen.findByRole('dialog')
+    const buttons = within(dialog).getAllByRole('button', { name: /purge/i })
+    await userEvent.click(buttons.at(-1)!)
+    expect(await within(dialog).findByText(/Purge failed/)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
   })
 
   it('offers passwords and keys as an opt-in type', async () => {

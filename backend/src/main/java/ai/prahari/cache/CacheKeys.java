@@ -4,7 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
@@ -31,11 +32,14 @@ import ai.prahari.common.Json;
  */
 public final class CacheKeys {
 
-    /** Request parameters that change the output and therefore belong in the key. */
-    private static final List<String> OUTPUT_PARAMS = List.of(
-            "temperature", "top_p", "max_tokens", "max_completion_tokens", "response_format", "stop", "seed",
-            "presence_penalty", "frequency_penalty", "reasoning_effort", "logit_bias", "verbosity", "top_k",
-            "min_p", "repetition_penalty", "modalities", "prediction", "web_search_options");
+    /**
+     * Top-level fields that are left out of the key: keyed separately, or without effect on the
+     * answer. Every other field goes upstream unchanged and may change the output, including
+     * parameters of one provider that Prahari does not know, so it belongs in the key.
+     */
+    private static final Set<String> NEUTRAL_PARAMS = Set.of(
+            "messages", "model", "stream", "stream_options", "user", "metadata", "store", "n", "service_tier",
+            "safety_identifier", "prompt_cache_key");
 
     private static final Pattern INLINE_SPACE = Pattern.compile("[ \\t\\u00A0]+");
 
@@ -65,8 +69,9 @@ public final class CacheKeys {
         }
         copyIfPresent(last, scope, "name");
         ObjectNode params = scope.putObject("params");
-        for (String p : OUTPUT_PARAMS) {
-            if (request.has(p)) {
+        // Sorted, so the order in which a client writes its fields does not matter.
+        for (String p : new TreeSet<>(request.propertyNames())) {
+            if (!NEUTRAL_PARAMS.contains(p)) {
                 params.set(p, request.get(p));
             }
         }

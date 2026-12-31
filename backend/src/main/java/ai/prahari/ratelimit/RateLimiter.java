@@ -34,6 +34,9 @@ public class RateLimiter {
 
     /** General form: a bucket of {@code capacity} tokens refilling at {@code ratePerSecond}. */
     public Optional<Duration> tryAcquire(String bucketKey, double capacity, double ratePerSecond, int cost) {
+        if (cost < 0) {
+            throw new IllegalArgumentException("cost must not be negative");
+        }
         if (cost > capacity) {
             return Optional.of(Duration.ofSeconds(60));
         }

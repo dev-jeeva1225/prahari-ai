@@ -90,6 +90,13 @@ public class DocsIndex {
             log.warn("Ask Prahari: could not read stored embeddings ({}); embedding every chunk", e.getClass().getSimpleName());
             stored = Map.of();
         }
+        // Stored vectors first, so one changed chunk does not keep the ones after it waiting.
+        for (int i = 0; i < corpus.size(); i++) {
+            float[] vector = stored.get(sha256(corpus.get(i).embeddingText()));
+            if (vector != null) {
+                vectors.set(i, vector);
+            }
+        }
         Set<String> used = new HashSet<>();
         int computed = 0;
         for (int i = 0; i < corpus.size() && !stopping; i++) {
@@ -114,6 +121,7 @@ public class DocsIndex {
         if (stopping) {
             return;
         }
+        vectors.finish();
         Set<String> unused = new HashSet<>(stored.keySet());
         unused.removeAll(used);
         try {

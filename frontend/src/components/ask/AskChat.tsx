@@ -90,6 +90,7 @@ export function AskChat({ onClose }: { onClose: () => void }) {
   }
 
   function retry(turn: Turn) {
+    if (busy) return // ask() would refuse, and the question would be gone
     setTurns((ts) => ts.filter((t) => t.id !== turn.id))
     void ask(turn.question)
   }
@@ -117,7 +118,7 @@ export function AskChat({ onClose }: { onClose: () => void }) {
         ) : (
           <div aria-live="polite" className="space-y-6 px-4 py-5">
             {turns.map((t) => (
-              <TurnView key={t.id} turn={t} answersOn={answersOn} chunks={status.data?.chunks} onRetry={() => retry(t)} />
+              <TurnView key={t.id} turn={t} answersOn={answersOn} chunks={status.data?.chunks} retryDisabled={busy} onRetry={() => retry(t)} />
             ))}
           </div>
         )}
@@ -168,7 +169,13 @@ function Welcome({ chunks, onPick }: { chunks: number | undefined; onPick: (q: s
   )
 }
 
-function TurnView({ turn, answersOn, chunks, onRetry }: { turn: Turn; answersOn: boolean; chunks: number | undefined; onRetry: () => void }) {
+function TurnView({ turn, answersOn, chunks, retryDisabled, onRetry }: {
+  turn: Turn
+  answersOn: boolean
+  chunks: number | undefined
+  retryDisabled: boolean
+  onRetry: () => void
+}) {
   return (
     <div data-turn={turn.id} className="scroll-mt-4 space-y-3">
       <div className="flex justify-end">
@@ -185,7 +192,7 @@ function TurnView({ turn, answersOn, chunks, onRetry }: { turn: Turn; answersOn:
           {turn.status === 'error' && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
               {turn.error}{' '}
-              <button type="button" onClick={onRetry} className="cursor-pointer font-medium underline underline-offset-2">
+              <button type="button" onClick={onRetry} disabled={retryDisabled} className="cursor-pointer font-medium underline underline-offset-2 disabled:cursor-default disabled:opacity-50">
                 Try again
               </button>
             </div>

@@ -717,7 +717,7 @@ Errors have the same shape as OpenAI errors, so your library already understands
 
 | Status and code | Why | What to do |
 |---|---|---|
-| `400 invalid_request` | The request has the wrong shape: broken JSON, no model, no messages, more than 200 messages, `n` above 1, or a wrong `x-prahari-pii-mode` value | Read `message` |
+| `400 invalid_request` | The request has the wrong shape: broken JSON, no model, no messages, more than 200 messages, `n` above 1, a `max_tokens` that is not a positive whole number, message content Prahari cannot read, or a wrong `x-prahari-pii-mode` value | Read `message` |
 | `400` or another `4xx`, `rejected` | The AI provider refused the request, for example for a setting it does not support. No backup is tried | Fix the request. The message does not say which setting was refused, so remove optional settings one by one |
 | `401 invalid_api_key` | The key is missing, wrong or revoked | Check the key in your app |
 | `403 pii_blocked` | The policy is **Block** and the request has personal data | Ask the customer to remove it. Check your system instructions and the chat history too |

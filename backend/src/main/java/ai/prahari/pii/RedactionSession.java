@@ -84,22 +84,25 @@ public final class RedactionSession {
             return text;
         }
         String safe = neutralizePlaceholders(text);
-        List<PiiDetector.Match> matches = PiiDetector.detect(json ? JsonText.breaksAsSpaces(safe) : safe, enabled, customTerms, names);
+        JsonText.Detectable source = json ? JsonText.detectable(safe) : new JsonText.Detectable(safe, null);
+        List<PiiDetector.Match> matches = PiiDetector.detect(source.text(), enabled, customTerms, names);
         if (matches.isEmpty()) {
             return safe;
         }
         StringBuilder out = new StringBuilder(safe.length());
         int cursor = 0;
         for (PiiDetector.Match m : matches) {
-            out.append(safe, cursor, m.start());
-            String value = safe.substring(m.start(), m.end());
+            int start = source.position(m.start());
+            int end = source.position(m.end());
+            out.append(safe, cursor, start);
+            String value = safe.substring(start, end);
             String plain = json ? JsonText.unescape(value) : value;
             String placeholder = placeholderFor(m.type(), plain != null ? plain : value);
             if (plain == null) {
                 jsonFragments.add(placeholder);
             }
             out.append(placeholder);
-            cursor = m.end();
+            cursor = end;
         }
         out.append(safe, cursor, safe.length());
         return out.toString();
