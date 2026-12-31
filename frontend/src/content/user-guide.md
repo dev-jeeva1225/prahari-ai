@@ -358,7 +358,7 @@ The ready-made `default` policy allows 120 requests and 200,000 tokens a minute.
 | IFSC | `HDFC0001234` | Capital letters only |
 | Phone | `+91 98765 43210` | Indian mobile numbers, written together or as 5 + 5 digits, with or without +91. Not landlines or foreign numbers |
 | Email | `ravi@example.com` | |
-| Bank account | `a/c no 123456789012` | 9 to 18 digits, right after words such as "a/c no" or "account number is" |
+| Bank account | `a/c no 123456789012` | 9 to 18 digits, right after words such as "a/c no", "Acc. No." or "account number is" |
 | Postal address | `Flat 302, MG Road, Pune 411001` | Needs a word such as road, nagar, sector or flat, and must end with a 6-digit PIN code |
 | Deny-list terms | `Project Orion` | Words you add yourself |
 | Passwords and keys | `password: Rain@2020` | Off by default: tick **Passwords and keys** in the policy. Finds passwords, API keys, tokens and private keys that have a label or a known format |

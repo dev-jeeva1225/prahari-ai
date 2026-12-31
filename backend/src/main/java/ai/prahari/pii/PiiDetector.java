@@ -36,6 +36,9 @@ public final class PiiDetector {
     /** PAN 4th character: the holder type (P person, C company, H HUF, F firm, ...). */
     private static final Set<Character> PAN_HOLDER_TYPES = Set.of('A', 'B', 'C', 'F', 'G', 'H', 'L', 'J', 'P', 'T');
 
+    /** A date in digits: "01-01-1990", "1/1/90", "1990-01-01". Next to an ID it is a separate value. */
+    static final String DATE = "(?:\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})(?!\\d)";
+
     /**
      * Built-in rule-based detectors. {@link PiiType#CUSTOM} and {@link PiiType#PERSON} are added
      * per call: one from the policy's terms, the other from the caller's {@link NameFinder}.
@@ -45,25 +48,34 @@ public final class PiiDetector {
                     Pattern.compile("(?<![\\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63}){0,20}\\.[A-Za-z]{2,24}\\b"),
                     v -> true),
             // A bank account number is only a run of digits, so it needs a label right before it:
-            // "a/c no. 1234...", "account number is ...", "acct #: ...", "khata number ...".
-            // Indian account numbers have 9 to 18 digits.
+            // "a/c no. 1234...", "Acc. No. ...", "account number is ...", "accountNumber": "...".
+            // Indian account numbers have 9 to 18 digits. When another number follows, the account
+            // is the groups before a date or a mobile number, or else the digits written together.
             new RegexDetector(PiiType.ACCOUNT,
-                    Pattern.compile("(?i)(?<![A-Za-z])(?:a/c|a\\.c\\.|acct|acc|account|khata)(?![A-Za-z])"
-                            + "(?:\\s*(?:no|num|number|#)\\.?)?(?:\\s*(?:is|:|-|#|=))?[\\s:.#-]{0,4}"
-                            + "(\\d(?:[ -]?\\d){8,17})(?![ -]?\\d)"),
+                    Pattern.compile("(?i)(?:(?<![A-Za-z])|(?-i:(?<=[a-z])(?=A)))(?:a/c|a\\.c\\.|acct|acc|account|khata)"
+                            + "(?=(?:no|num|number)?(?![A-Za-z]))\\.?(?:[\\s_-]*(?:no|num|number|#)(?![A-Za-z])\\.?)?"
+                            + "\\\\?[\"']?(?:\\s*(?:is|:|-|#|=))?[\\s:.#\"'\\\\-]{0,4}"
+                            + "(\\d(?:[ -]?\\d){8,17}(?= (?:" + DATE + "|[6-9]\\d{4} ?\\d{5}(?!\\d)))"
+                            + "|\\d(?:[ -]?\\d){8,17}(?![ -]?\\d)|\\d{9,18}(?!\\d))"),
                     v -> {
                         String d = digitsOnly(v);
                         return d.length() >= 9 && d.length() <= 18 && !d.chars().allMatch(c -> c == d.charAt(0));
                     }, 1),
             new RegexDetector(PiiType.AADHAAR,
-                    Pattern.compile("(?<!\\d[ -]?)[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?![ -]?\\d)"),
+                    // One or two more groups of four on either side make it part of a card or another
+                    // long number. A date, or three or more groups (a second ID), are separate values.
+                    Pattern.compile("(?<!\\d)(?:(?<=\\d[-/.]\\d{1,2}[-/.]\\d{4} )|(?<=(?<!\\d)(?:\\d{4}[ -]){3})|(?<!(?<!\\d)\\d{4}[ -]))"
+                            + "[2-9]\\d{3}[ -]?\\d{4}[ -]?\\d{4}(?!\\d)"
+                            + "(?:(?= " + DATE + ")|(?=(?:[ -]\\d{4}){3}(?!\\d))|(?![ -]\\d{4}(?!\\d)))"),
                     v -> Checksums.verhoeffValid(digitsOnly(v))),
             // A 12-digit number (or a 16-digit Aadhaar Virtual ID) that the text itself calls an
             // Aadhaar is masked even when its check digit is wrong: a mistyped or made-up number is
             // still meant as one, and the label makes a false match unlikely.
             new RegexDetector(PiiType.AADHAAR,
                     Pattern.compile("(?i)(?<![A-Za-z])(?:a{1,2}dh{1,2}a{1,2}r|uidai)(?![A-Za-z])[^\\d\\n]{0,25}?"
-                            + "(?<![\\d])(\\d{4}[ -]?\\d{4}[ -]?\\d{4}(?:[ -]?\\d{4})?)(?![ -]?\\d)"),
+                            + "(?<![\\d])(\\d{4}[ -]?\\d{4}[ -]?\\d{4}(?:[ -]?\\d{4})?)(?!\\d)"
+                            // A short group after it means another kind of number; a date, phone or PIN code does not.
+                            + "(?:(?= " + DATE + ")|(?![ -]\\d{1,4}(?!\\d)))"),
                     v -> true, 1),
             // A GSTIN embeds the holder's PAN (characters 3 to 12), so it is masked as PAN data.
             new RegexDetector(PiiType.PAN,
@@ -75,14 +87,10 @@ public final class PiiDetector {
                     v -> PAN_HOLDER_TYPES.contains(Character.toUpperCase(v.charAt(3)))),
             new RegexDetector(PiiType.CARD,
                     Pattern.compile("(?<![\\d])\\d(?:[ -]?\\d){12,18}(?![\\d])"),
-                    v -> {
-                        String d = digitsOnly(v);
-                        // "0000 0000 0000 0000" passes the Luhn check but is a dummy, never a card.
-                        return d.length() >= 13 && d.length() <= 19 && !d.chars().allMatch(c -> c == d.charAt(0))
-                                && Checksums.luhnValid(d);
-                    }),
+                    CardDetector::valid),
+            new CardDetector(),
             new RegexDetector(PiiType.UPI,
-                    Pattern.compile("(?<![\\w.@-])[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}(?![\\w@]|\\.[A-Za-z])"),
+                    Pattern.compile("(?<![\\w.@])(?<![\\w.@]-)[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}(?![\\w@]|\\.[A-Za-z])"),
                     v -> true),
             new RegexDetector(PiiType.IFSC,
                     Pattern.compile("\\b[A-Z]{4}0[A-Z0-9]{6}\\b"),
@@ -114,8 +122,8 @@ public final class PiiDetector {
 
     /**
      * Returns non-overlapping matches ordered by position. When matches overlap the longest
-     * wins; on equal length the type declared first in {@link PiiType} wins. A secret is never cut:
-     * it is merged with a match it partly overlaps. Runs in
+     * wins; on equal length the type declared first in {@link PiiType} wins. A deny-listed
+     * term and a secret are never cut: each is merged with a match it partly overlaps. Runs in
      * O(n log n) in the number of candidates, so dense input cannot make it quadratic.
      * {@code customTerms} are matched only when {@link PiiType#CUSTOM} is enabled, and
      * {@code nameFinder} is called only when {@link PiiType#PERSON} is. Names are settled after
@@ -155,7 +163,7 @@ public final class PiiDetector {
         // nearest one starting after it are the only ones that can overlap c.
         TreeMap<Integer, Match> accepted = new TreeMap<>();
         for (Match c : candidates) {
-            if (c.type() == PiiType.SECRET) {
+            if (c.type() == PiiType.SECRET || c.type() == PiiType.CUSTOM) {
                 continue;
             }
             Map.Entry<Integer, Match> before = accepted.floorEntry(c.start());
@@ -168,7 +176,8 @@ public final class PiiDetector {
             }
             accepted.put(c.start(), c);
         }
-        candidates.stream().filter(c -> c.type() == PiiType.SECRET).forEach(c -> addSecret(text, c, accepted));
+        candidates.stream().filter(c -> c.type() == PiiType.CUSTOM).forEach(c -> addWhole(text, c, accepted));
+        candidates.stream().filter(c -> c.type() == PiiType.SECRET).forEach(c -> addWhole(text, c, accepted));
         if (enabled.contains(PiiType.PERSON)) {
             List<Match> names = new ArrayList<>();
             new NameDetector(nameFinder).find(folded, text, names);
@@ -178,14 +187,15 @@ public final class PiiDetector {
     }
 
     /**
-     * Adds a secret after the other rule-based matches are settled. Inside a longer match it is
-     * already masked. Where it only partly overlaps one, both are masked as one secret: in
-     * "app:pa$$word1@db.example.com" the tail also reads as an email, and keeping only the longer
-     * match would send half the password.
+     * Adds a deny-listed term or a secret after the other rule-based matches are settled. Inside a
+     * longer match it is already masked. Where it only partly overlaps one, both are masked as one
+     * value of its type: in "app:pa$$word1@db.example.com" the tail also reads as an email, and
+     * keeping only the longer match would send half the password. In the same way an address that
+     * starts at "tower" would leave "acme" of the term "acme tower".
      */
-    private static void addSecret(String text, Match secret, TreeMap<Integer, Match> accepted) {
-        int start = secret.start();
-        int end = secret.end();
+    private static void addWhole(String text, Match whole, TreeMap<Integer, Match> accepted) {
+        int start = whole.start();
+        int end = whole.end();
         Map.Entry<Integer, Match> at = accepted.lowerEntry(end);
         while (at != null && at.getValue().end() > start) {
             Match m = at.getValue();
@@ -197,7 +207,7 @@ public final class PiiDetector {
             accepted.remove(at.getKey());
             at = accepted.lowerEntry(end);
         }
-        accepted.put(start, new Match(PiiType.SECRET, start, end, text.substring(start, end)));
+        accepted.put(start, new Match(whole.type(), start, end, text.substring(start, end)));
     }
 
     /** Removes digit matches that are only a piece of a UUID, such as a request ID. */

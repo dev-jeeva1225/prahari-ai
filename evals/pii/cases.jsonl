@@ -638,3 +638,88 @@
 {"id": 638, "text": "Account balance is 915873 rupees", "expected": [], "kind": "negative"}
 {"id": 639, "text": "Your account was created on 11/12/2025", "expected": [], "kind": "negative"}
 {"id": 640, "text": "Accounting code 2981582289 for Q4", "expected": [], "kind": "negative"}
+{"id": 641, "text": "card 5229809703810398 838", "expected": [{"type": "CARD", "value": "5229809703810398"}], "kind": "adjacent"}
+{"id": 642, "text": "card 5193 1187 8154 1236 12/27", "expected": [{"type": "CARD", "value": "5193 1187 8154 1236"}], "kind": "adjacent"}
+{"id": 643, "text": "card 6082 0632 7550 4054 06/31 617", "expected": [{"type": "CARD", "value": "6082 0632 7550 4054"}], "kind": "adjacent"}
+{"id": 644, "text": "card 5140 4858 4331 9289 04/29", "expected": [{"type": "CARD", "value": "5140 4858 4331 9289"}], "kind": "adjacent"}
+{"id": 645, "text": "card 6550-7517-7610-4647 08/28", "expected": [{"type": "CARD", "value": "6550-7517-7610-4647"}], "kind": "adjacent"}
+{"id": 646, "text": "card 4771274888909520 470", "expected": [{"type": "CARD", "value": "4771274888909520"}], "kind": "adjacent"}
+{"id": 647, "text": "card 6588732231546628 151", "expected": [{"type": "CARD", "value": "6588732231546628"}], "kind": "adjacent"}
+{"id": 648, "text": "card 6521694061412380 05/29", "expected": [{"type": "CARD", "value": "6521694061412380"}], "kind": "adjacent"}
+{"id": 649, "text": "card 5297-7119-6012-2672 05/30", "expected": [{"type": "CARD", "value": "5297-7119-6012-2672"}], "kind": "adjacent"}
+{"id": 650, "text": "card 6551 9161 3550 7264 04/30", "expected": [{"type": "CARD", "value": "6551 9161 3550 7264"}], "kind": "adjacent"}
+{"id": 651, "text": "card 6053-0940-9813-6001 11/31", "expected": [{"type": "CARD", "value": "6053-0940-9813-6001"}], "kind": "adjacent"}
+{"id": 652, "text": "card 4603082592539242 10/29 398", "expected": [{"type": "CARD", "value": "4603082592539242"}], "kind": "adjacent"}
+{"id": 653, "text": "card 5210912519943006 752", "expected": [{"type": "CARD", "value": "5210912519943006"}], "kind": "adjacent"}
+{"id": 654, "text": "card 6502504994512466 870", "expected": [{"type": "CARD", "value": "6502504994512466"}], "kind": "adjacent"}
+{"id": 655, "text": "card 4804090048730437 294", "expected": [{"type": "CARD", "value": "4804090048730437"}], "kind": "adjacent"}
+{"id": 656, "text": "Aadhaar 9752-8299-4944 28-04-1993", "expected": [{"type": "AADHAAR", "value": "9752-8299-4944"}], "kind": "adjacent"}
+{"id": 657, "text": "DOB 1963-11-05 995805732460", "expected": [{"type": "AADHAAR", "value": "995805732460"}], "kind": "adjacent"}
+{"id": 658, "text": "Aadhaar 608357030636 28/05/1963", "expected": [{"type": "AADHAAR", "value": "608357030636"}], "kind": "adjacent"}
+{"id": 659, "text": "Aadhaar 9000-9067-6633 6597711960", "expected": [{"type": "AADHAAR", "value": "9000-9067-6633"}, {"type": "PHONE", "value": "6597711960"}], "kind": "adjacent"}
+{"id": 660, "text": "Aadhaar 7292 3997 0160 8074371289", "expected": [{"type": "AADHAAR", "value": "7292 3997 0160"}, {"type": "PHONE", "value": "8074371289"}], "kind": "adjacent"}
+{"id": 661, "text": "Aadhaar 341526230136 8496464857", "expected": [{"type": "AADHAAR", "value": "341526230136"}, {"type": "PHONE", "value": "8496464857"}], "kind": "adjacent"}
+{"id": 662, "text": "Aadhaar 9846-8062-5315 9520938327", "expected": [{"type": "AADHAAR", "value": "9846-8062-5315"}, {"type": "PHONE", "value": "9520938327"}], "kind": "adjacent"}
+{"id": 663, "text": "Aadhaar 2998-5933-3837 6030825925", "expected": [{"type": "AADHAAR", "value": "2998-5933-3837"}, {"type": "PHONE", "value": "6030825925"}], "kind": "adjacent"}
+{"id": 664, "text": "Aadhaar 976107482554 7813428422", "expected": [{"type": "AADHAAR", "value": "976107482554"}, {"type": "PHONE", "value": "7813428422"}], "kind": "adjacent"}
+{"id": 665, "text": "Aadhaar 865946753135 6430050250", "expected": [{"type": "AADHAAR", "value": "865946753135"}, {"type": "PHONE", "value": "6430050250"}], "kind": "adjacent"}
+{"id": 666, "text": "Aadhaar 427396415644 9377170758", "expected": [{"type": "AADHAAR", "value": "427396415644"}, {"type": "PHONE", "value": "9377170758"}], "kind": "adjacent"}
+{"id": 667, "text": "DOB 2000-09-12 296834325573", "expected": [{"type": "AADHAAR", "value": "296834325573"}], "kind": "adjacent"}
+{"id": 668, "text": "Aadhaar 688579738817 9752829949", "expected": [{"type": "AADHAAR", "value": "688579738817"}, {"type": "PHONE", "value": "9752829949"}], "kind": "adjacent"}
+{"id": 669, "text": "Aadhaar 8288 7582 6642 9895805732", "expected": [{"type": "AADHAAR", "value": "8288 7582 6642"}, {"type": "PHONE", "value": "9895805732"}], "kind": "adjacent"}
+{"id": 670, "text": "Aadhaar 900894230529 7552466580", "expected": [{"type": "AADHAAR", "value": "900894230529"}, {"type": "PHONE", "value": "7552466580"}], "kind": "adjacent"}
+{"id": 671, "text": "a/c 7204673163176935 7239970168", "expected": [{"type": "ACCOUNT", "value": "7204673163176935"}, {"type": "PHONE", "value": "7239970168"}], "kind": "adjacent"}
+{"id": 672, "text": "a/c 21337848991450 8806253126", "expected": [{"type": "ACCOUNT", "value": "21337848991450"}, {"type": "PHONE", "value": "8806253126"}], "kind": "adjacent"}
+{"id": 673, "text": "a/c 785933383376107 9227473859", "expected": [{"type": "ACCOUNT", "value": "785933383376107"}, {"type": "PHONE", "value": "9227473859"}], "kind": "adjacent"}
+{"id": 674, "text": "a/c 762558101702860 9499683432", "expected": [{"type": "ACCOUNT", "value": "762558101702860"}, {"type": "PHONE", "value": "9499683432"}], "kind": "adjacent"}
+{"id": 675, "text": "a/c 990788579738815 8007782316", "expected": [{"type": "ACCOUNT", "value": "990788579738815"}, {"type": "PHONE", "value": "8007782316"}], "kind": "adjacent"}
+{"id": 676, "text": "a/c 54465814439 8695113597", "expected": [{"type": "ACCOUNT", "value": "54465814439"}, {"type": "PHONE", "value": "8695113597"}], "kind": "adjacent"}
+{"id": 677, "text": "a/c 8455212090801 8590536347", "expected": [{"type": "ACCOUNT", "value": "8455212090801"}, {"type": "PHONE", "value": "8590536347"}], "kind": "adjacent"}
+{"id": 678, "text": "a/c 98016211711 6062859413", "expected": [{"type": "ACCOUNT", "value": "98016211711"}, {"type": "PHONE", "value": "6062859413"}], "kind": "adjacent"}
+{"id": 679, "text": "a/c 9509764726089475 7242131271", "expected": [{"type": "ACCOUNT", "value": "9509764726089475"}, {"type": "PHONE", "value": "7242131271"}], "kind": "adjacent"}
+{"id": 680, "text": "a/c 95415450539637 7978305682", "expected": [{"type": "ACCOUNT", "value": "95415450539637"}, {"type": "PHONE", "value": "7978305682"}], "kind": "adjacent"}
+{"id": 681, "text": "\"account_number\": \"3440321552614\"", "expected": [{"type": "ACCOUNT", "value": "3440321552614"}], "kind": "single"}
+{"id": 682, "text": "\"account_number\": \"28717921069\"", "expected": [{"type": "ACCOUNT", "value": "28717921069"}], "kind": "single"}
+{"id": 683, "text": "\"accountNumber\": \"3178022809330442\"", "expected": [{"type": "ACCOUNT", "value": "3178022809330442"}], "kind": "single"}
+{"id": 684, "text": "A/c. No.: 993820695521264", "expected": [{"type": "ACCOUNT", "value": "993820695521264"}], "kind": "single"}
+{"id": 685, "text": "A/c. No.: 584016108896", "expected": [{"type": "ACCOUNT", "value": "584016108896"}], "kind": "single"}
+{"id": 686, "text": "A/c. No.: 589220959167", "expected": [{"type": "ACCOUNT", "value": "589220959167"}], "kind": "single"}
+{"id": 687, "text": "\"accountNumber\": \"224579221749000\"", "expected": [{"type": "ACCOUNT", "value": "224579221749000"}], "kind": "single"}
+{"id": 688, "text": "\"account_number\": \"83694708361881\"", "expected": [{"type": "ACCOUNT", "value": "83694708361881"}], "kind": "single"}
+{"id": 689, "text": "\"accountNumber\": \"287414501663\"", "expected": [{"type": "ACCOUNT", "value": "287414501663"}], "kind": "single"}
+{"id": 690, "text": "\"account_number\": \"49770595954319\"", "expected": [{"type": "ACCOUNT", "value": "49770595954319"}], "kind": "single"}
+{"id": 691, "text": "A/c. No.: 394764478547", "expected": [{"type": "ACCOUNT", "value": "394764478547"}], "kind": "single"}
+{"id": 692, "text": "\"accountNumber\": \"461960902088\"", "expected": [{"type": "ACCOUNT", "value": "461960902088"}], "kind": "single"}
+{"id": 693, "text": "\"account_number\": \"811520373543514\"", "expected": [{"type": "ACCOUNT", "value": "811520373543514"}], "kind": "single"}
+{"id": 694, "text": "Acc. No. 94110592223", "expected": [{"type": "ACCOUNT", "value": "94110592223"}], "kind": "single"}
+{"id": 695, "text": "Acc. No. 9529438558702", "expected": [{"type": "ACCOUNT", "value": "9529438558702"}], "kind": "single"}
+{"id": 696, "text": "UPI ID:-arjun_reddy@okhdfcbank", "expected": [{"type": "UPI", "value": "arjun_reddy@okhdfcbank"}], "kind": "single"}
+{"id": 697, "text": "UPI ID:-meera.reddy@upi", "expected": [{"type": "UPI", "value": "meera.reddy@upi"}], "kind": "single"}
+{"id": 698, "text": "UPI ID:-fatima_das@okhdfcbank", "expected": [{"type": "UPI", "value": "fatima_das@okhdfcbank"}], "kind": "single"}
+{"id": 699, "text": "UPI ID:-rahul24@oksbi", "expected": [{"type": "UPI", "value": "rahul24@oksbi"}], "kind": "single"}
+{"id": 700, "text": "UPI ID:-priya.iyer@paytm", "expected": [{"type": "UPI", "value": "priya.iyer@paytm"}], "kind": "single"}
+{"id": 701, "text": "Deliver to B-128, Road No 24, Jubilee Hills, Lucknow PIN: 226385", "expected": [{"type": "ADDRESS", "value": "B-128, Road No 24, Jubilee Hills, Lucknow PIN: 226385"}], "kind": "single"}
+{"id": 702, "text": "Deliver to Door No. 29-9, 4th Main Road, Jubilee Hills, Noida, PIN: 201784", "expected": [{"type": "ADDRESS", "value": "Door No. 29-9, 4th Main Road, Jubilee Hills, Noida, PIN: 201784"}], "kind": "single"}
+{"id": 703, "text": "Deliver to House 392, Sai Residency, Gomti Nagar, Lucknow, PIN: 226724", "expected": [{"type": "ADDRESS", "value": "House 392, Sai Residency, Gomti Nagar, Lucknow, PIN: 226724"}], "kind": "single"}
+{"id": 704, "text": "Deliver to House 216, Station Road, Anna Nagar, Mumbai PIN: 400252", "expected": [{"type": "ADDRESS", "value": "House 216, Station Road, Anna Nagar, Mumbai PIN: 400252"}], "kind": "single"}
+{"id": 705, "text": "Deliver to House 355, Sai Residency, Madhapur, Bengaluru, PIN: 560919", "expected": [{"type": "ADDRESS", "value": "House 355, Sai Residency, Madhapur, Bengaluru, PIN: 560919"}], "kind": "single"}
+{"id": 706, "text": "Deliver to Shop No 262, Station Road, Anna Nagar, Kolkata, Pin code 700132", "expected": [{"type": "ADDRESS", "value": "Shop No 262, Station Road, Anna Nagar, Kolkata, Pin code 700132"}], "kind": "single"}
+{"id": 707, "text": "Deliver to Flat 376, 4th Main Road, Indiranagar, Bengaluru PIN: 560679", "expected": [{"type": "ADDRESS", "value": "Flat 376, 4th Main Road, Indiranagar, Bengaluru PIN: 560679"}], "kind": "single"}
+{"id": 708, "text": "Deliver to Shop No 160, Station Road, Anna Nagar, Hyderabad PIN: 500431", "expected": [{"type": "ADDRESS", "value": "Shop No 160, Station Road, Anna Nagar, Hyderabad PIN: 500431"}], "kind": "single"}
+{"id": 709, "text": "Deliver to H.No 240-7-14, Nehru Colony, Madhapur, Hyderabad, pincode: 500913", "expected": [{"type": "ADDRESS", "value": "H.No 240-7-14, Nehru Colony, Madhapur, Hyderabad, pincode: 500913"}], "kind": "single"}
+{"id": 710, "text": "Deliver to H.No 216-5-41, Sector 7, Anna Nagar, Kolkata, PIN: 700302", "expected": [{"type": "ADDRESS", "value": "H.No 216-5-41, Sector 7, Anna Nagar, Kolkata, PIN: 700302"}], "kind": "single"}
+{"id": 711, "text": "Deliver to Flat 418, Sai Residency, Kothrud, Chennai, pincode: 600138", "expected": [{"type": "ADDRESS", "value": "Flat 418, Sai Residency, Kothrud, Chennai, pincode: 600138"}], "kind": "single"}
+{"id": 712, "text": "Deliver to House 14, 4th Main Road, Madhapur, Pune PIN: 411757", "expected": [{"type": "ADDRESS", "value": "House 14, 4th Main Road, Madhapur, Pune PIN: 411757"}], "kind": "single"}
+{"id": 713, "text": "Deliver to Plot 319, Station Road, Kothrud, Kolkata, PIN: 700681", "expected": [{"type": "ADDRESS", "value": "Plot 319, Station Road, Kothrud, Kolkata, PIN: 700681"}], "kind": "single"}
+{"id": 714, "text": "Deliver to House 342, Station Road, Gomti Nagar, Bengaluru PIN: 560652", "expected": [{"type": "ADDRESS", "value": "House 342, Station Road, Gomti Nagar, Bengaluru PIN: 560652"}], "kind": "single"}
+{"id": 715, "text": "Deliver to B-27, MG Road, Gomti Nagar, Chennai, PIN: 600188", "expected": [{"type": "ADDRESS", "value": "B-27, MG Road, Gomti Nagar, Chennai, PIN: 600188"}], "kind": "single"}
+{"id": 716, "text": "account_id: 180107251969, status active", "expected": [], "kind": "negative"}
+{"id": 717, "text": "Reset the building access PIN: 748845", "expected": [], "kind": "negative"}
+{"id": 718, "text": "account_id: 425396961715, status active", "expected": [], "kind": "negative"}
+{"id": 719, "text": "account_id: 153772042958, status active", "expected": [], "kind": "negative"}
+{"id": 720, "text": "Ref 6508 0138 4606 7516 06/32", "expected": [], "kind": "negative"}
+{"id": 721, "text": "Reset the building access PIN: 510225", "expected": [], "kind": "negative"}
+{"id": 722, "text": "Reset the building access PIN: 438103", "expected": [], "kind": "negative"}
+{"id": 723, "text": "account_id: 199803506808, status active", "expected": [], "kind": "negative"}
+{"id": 724, "text": "Ref 4969-0450-7906-2852 08/32", "expected": [], "kind": "negative"}
+{"id": 725, "text": "Ref 4135-5097-6472-6083 04/31", "expected": [], "kind": "negative"}

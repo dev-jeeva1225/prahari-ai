@@ -291,6 +291,61 @@ for _ in range(20):
 for _ in range(40):
     add(rng.choice(ACCOUNT_NEGATIVES + ADDRESS_NEGATIVES)(), [], "negative")
 
+# --- Values next to other numbers, and more label styles (added 2026-12-31) ----------------
+# Its own random generator again, so cases 1-640 stay byte-for-byte the same.
+random.seed(20261231)
+rng = random.Random(20261231)
+
+
+def date():
+    d, m, y = rng.randint(1, 28), rng.randint(1, 12), rng.randint(1960, 2005)
+    return rng.choice([f"{d:02d}-{m:02d}-{y}", f"{d:02d}/{m:02d}/{y}", f"{y}-{m:02d}-{d:02d}"])
+
+
+def mobile():
+    return str(rng.randint(6, 9)) + "".join(rng.choices(string.digits, k=9))
+
+
+def compact_account():
+    return str(rng.randint(1, 9)) + "".join(rng.choices(string.digits, k=rng.randint(10, 15)))
+
+
+def labelled_address():
+    head, pin = address().rsplit(" ", 1)
+    return head.removesuffix(" -") + rng.choice([", PIN: ", " PIN: ", ", Pin code ", ", pincode: "]) + pin
+
+
+for _ in range(15):
+    v = card()
+    tail = rng.choice([f"{rng.randint(1, 12):02d}/{rng.randint(27, 32)}", str(rng.randint(100, 999)),
+                       f"{rng.randint(1, 12):02d}/{rng.randint(27, 32)} {rng.randint(100, 999)}"])
+    add(f"card {v} {tail}", [{"type": "CARD", "value": v}], "adjacent")
+for _ in range(15):
+    v, p = aadhaar(), mobile()
+    if rng.random() < 0.5:
+        add(f"Aadhaar {v} {p}", [{"type": "AADHAAR", "value": v}, {"type": "PHONE", "value": p}], "adjacent")
+    else:
+        add(rng.choice(["Aadhaar {v} {d}", "DOB {d} {v}"]).format(v=v, d=date()), [{"type": "AADHAAR", "value": v}], "adjacent")
+for _ in range(10):
+    v, p = compact_account(), mobile()
+    add(f"a/c {v} {p}", [{"type": "ACCOUNT", "value": v}, {"type": "PHONE", "value": p}], "adjacent")
+for _ in range(15):
+    v = compact_account()
+    label = rng.choice(["Acc. No. {v}", "Acct. No. {v}", "A/c. No.: {v}", '"account_number": "{v}"', '"accountNumber": "{v}"'])
+    add(label.format(v=v), [{"type": "ACCOUNT", "value": v}], "single")
+for _ in range(5):
+    v = upi()
+    add(f"UPI ID:-{v}", [{"type": "UPI", "value": v}], "single")
+for _ in range(15):
+    v = labelled_address()
+    add(f"Deliver to {v}", [{"type": "ADDRESS", "value": v}], "single")
+for _ in range(10):
+    add(rng.choice([
+        lambda: f"Ref {card(valid=False)} {rng.randint(1, 12):02d}/{rng.randint(27, 32)}",
+        lambda: f"Reset the building access PIN: {rng.randint(110001, 855999)}",
+        lambda: f"account_id: {rng.randint(10**11, 5 * 10**11)}, status active",
+    ])(), [], "negative")
+
 with OUT.open("w", encoding="utf-8") as f:
     for c in cases:
         f.write(json.dumps(c, ensure_ascii=False) + "\n")

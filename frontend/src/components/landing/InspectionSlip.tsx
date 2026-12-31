@@ -52,7 +52,7 @@ const SLIPS: Slip[] = [
       { label: 'In the reply', value: 'restored' },
     ],
     verdict: ['Real number never left.', 'Logs keep the mask.'],
-    footer: '100% precision on 674 synthetic values',
+    footer: '99.9% precision on 770 synthetic values',
   },
   {
     gate: 'Gate 06 · routing',

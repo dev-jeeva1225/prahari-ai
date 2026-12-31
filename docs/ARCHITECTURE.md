@@ -136,13 +136,13 @@ Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most 
 | Aadhaar, labelled | 12 digits, or a 16-digit Virtual ID, within 25 characters after the word *Aadhaar* (`aadhar`, `adhaar`, any case) or *UIDAI* | None: the label is the evidence, so a mistyped or made-up number the customer calls an Aadhaar is still masked |
 | PAN inside a GSTIN | 15 characters: 2 digits, a PAN, an entity character (digit or letter), `Z`, a check character | PAN holder type and the GSTIN mod-36 check character; the whole GSTIN is masked as `PAN` |
 | PAN | 5 letters, 4 digits, 1 letter | 4th letter must be a valid holder type (P, C, H, F, A, T, B, L, J, G) |
-| Card | 13–19 digits with optional separators | Luhn checksum |
+| Card | 13–19 digits with optional separators. `CardDetector` also finds a card next to another number, such as an expiry date or CVV, when it is written 4-4-4-4, 4-6-5, 4-6-4 or without separators | Luhn checksum |
 | UPI | `handle@psp` | Not followed by a domain suffix (that is an email) |
 | IFSC | 4 letters, `0`, 6 alphanumerics | — |
 | Phone | Optional `+91`/`91`/`0`, starts 6–9, 10 digits | No digit or `+` immediately before, no digit after |
 | Email | Standard shape | — |
-| Bank account | 9–18 digits right after a label: `a/c`, `acct`, `acc`, `account` or `khata`, optionally `no`/`number`/`#` and `is`/`:`/`-` | Not one repeated digit. Without a label a digit run is never an account |
-| Address | Text ending in a 6-digit PIN code: the earliest of the short comma- or line-separated segments before it that holds an address word (road, nagar, sector, colony, ...) or a numbered unit (Flat 302, H.No 8-2-293), plus a short house number just before | No function words (to, the, grew, code, ...) between the start and the PIN code; stops at `:`, `;`, `?`, `!`, a blank line or a sentence end |
+| Bank account | 9–18 digits right after a label: `a/c`, `acct`, `acc`, `account` or `khata`, optionally a dot, `no`/`number`/`#` and `is`/`:`/`-`. JSON keys such as `account_number` and `accountNumber` count as labels | Not one repeated digit. Without a label a digit run is never an account |
+| Address | Text ending in a 6-digit PIN code: the earliest of the short comma- or line-separated segments before it that holds an address word (road, nagar, sector, colony, ...) or a numbered unit (Flat 302, H.No 8-2-293), plus a short house number just before | No function words (to, the, grew, code, ...) between the start and the PIN code; stops at `:`, `;`, `?`, `!`, a blank line or a sentence end. A label before the PIN code (`PIN:`, `Pin code`) is skipped |
 | Custom | The policy's deny-list terms, whole words, any case, longest first | Terms are quoted, never read as regular expressions |
 | Secret | Opt-in per policy (ADR-0017). A credential's own shape (JWT, PEM private key, vendor prefix, `Authorization` header, password in a URL), or a label such as `password`, `api_key` or `token` next to the value | The weaker the separator, the more the value must look like a secret; variables, calls, masks and placeholders are not values |
 | Person | Names found by distilbert-NER (int8 ONNX), opt-in: the server needs `PRAHARI_PII_NAMES_ENABLED=true` and the policy needs `PERSON` | Honorifics, greetings, Hinglish particles, punctuation and a possessive `'s` trimmed; spans under two letters dropped. All-lowercase text is capitalised for the model only |
@@ -155,7 +155,9 @@ Each type is one or more `Detector`s in `PiiDetector.BUILT_IN` (ADR-0013). Most 
 
 Matching runs on a **folded** copy of the text of the same length: Unicode digits (for example Devanagari) become ASCII digits, non-breaking and other special spaces become spaces, Unicode dashes become `-`, and fullwidth characters become ASCII. Positions therefore stay valid in the original, and the original value is what gets masked.
 
-Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, SECRET`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Aadhaar, card and phone matches inside a UUID are dropped first. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input). Names (`PERSON`) are settled after all of these: a rule match wins any overlap, and the parts of a name outside every rule match are still masked.
+A number next to an ID does not hide it: a date, phone number or PIN code after an Aadhaar, account or address is read as a separate value. A short digit group that continues the same number still rejects the match.
+
+Matches that overlap are resolved by length (longest wins), then by type order (`EMAIL, ACCOUNT, AADHAAR, PAN, CARD, UPI, IFSC, PHONE, ADDRESS, CUSTOM, SECRET`, so a labelled account number wins over the same digits read as an Aadhaar), then position. Aadhaar, card and phone matches inside a UUID are dropped first. Accepted matches are kept in a sorted map, so each candidate is checked only against its two neighbours (O(n log n) even on dense input). A deny-list term or secret that only partly overlaps another match is merged with it, so no part of it stays visible. Names (`PERSON`) are settled after all of these: a rule match wins any overlap, and the parts of a name outside every rule match are still masked.
 
 ### Redaction and restore (`RedactionSession`)
 

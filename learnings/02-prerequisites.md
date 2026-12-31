@@ -374,7 +374,7 @@ the mapping exists only in memory for that request. (The code calls it redaction
 `…/prahari/pii/Checksums.java`, the per-request placeholder map in
 `…/prahari/pii/RedactionSession.java`, and streaming restore in
 `…/prahari/pii/StreamingRestorer.java`. The PII eval (`evals/results/pii-eval.md`) measured 100%
-precision and recall on 674 synthetic entities and 0 false detections on 150 look-alikes, and
+precision and recall on 770 synthetic entities and 0 false detections on 160 look-alikes, and
 100% precision and 96.8% recall on a small hand-written held-out set for accounts and addresses.
 
 ### Names and NER (named-entity recognition)
@@ -778,9 +778,9 @@ tests** (several parts plus a real database), and a few **end-to-end** checks.
 **Why it matters in Prahari:** tests live in `backend/src/test/java/ai/prahari/`. Integration
 tests extend `integration/IntegrationTestBase`; evals are `evals/CacheEvalTest`,
 `evals/PiiEvalTest`, `evals/NameEvalTest` and `evals/AskEvalTest` (run with `PRAHARI_EVALS=true`); the load test is `loadtest/gateway.js` with
-results in `loadtest/results/local-2026-12-10.md`. The suite has 763 backend (300 are
+results in `loadtest/results/local-2026-12-10.md`. The suite has 808 backend (300 are
 randomised repeats of the streaming output-guard tests), 80 frontend and 38 chatbot tests plus
-5 eval suites, and 92.8% line coverage of the core packages (90.6% overall).
+5 eval suites, and 92.9% line coverage of the core packages (91.7% overall).
 
 ### Key takeaways
 
@@ -2095,8 +2095,8 @@ cut points, restoring chunk by chunk equals restoring the whole text.
 **3. Core concepts.** Agent instruments classes during tests; report in `verify`; line and branch coverage.
 
 **4. How Prahari uses it.** `jacoco-maven-plugin` in `pom.xml`; HTML report in
-`backend/target/site/jacoco/`, uploaded by CI. The README reports 92.8% line coverage of the core
-packages and 90.6% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
+`backend/target/site/jacoco/`, uploaded by CI. The README reports 92.9% line coverage of the core
+packages and 91.7% overall (both rounded to one decimal from `jacoco.csv`). No coverage gate fails the build.
 
 **5. Commands.** `./mvnw -B verify`, then open `backend/target/site/jacoco/index.html`.
 

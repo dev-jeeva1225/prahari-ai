@@ -220,21 +220,21 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and [docs/a
 
 ## Measured results
 
-> Cache eval measured on 2026-12-11, PII and secret evals on 2026-12-28, person-name eval on 2026-12-15, docs-search eval on 2026-12-28, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
+> Cache eval measured on 2026-12-11, PII and secret evals on 2026-12-31, person-name eval on 2026-12-15, docs-search eval on 2026-12-31, load test on 2026-12-10. Evals: `evals/results/`. Load test: `loadtest/results/local-2026-12-10.md` (one laptop, simulated provider; read overhead, not totals).
 
 | What | Result | How it was measured |
 |---|---|---|
 | Semantic cache false-hit rate, **without** entity guard | 48.1% at 0.90 (104 wrong answers / 216 negatives) | `evals/` labelled prompt pairs |
 | Semantic cache false-hit rate, **with** entity guard | 0% on 216 negatives (incl. lakh vs crore, swapped names, DD/MM vs MM/DD, shipping vs return policy); 4.8% (1/21) on a held-out set never used for tuning | same dataset |
 | Semantic cache hit rate on true paraphrases | 71.4% at 0.90 (74.6% without guard); 60.0% on the held-out set | same dataset |
-| PII precision / recall (per type) | 100% / 100% on 674 synthetic entities across 9 types, 0/150 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
+| PII precision / recall (per type) | 99.9% / 99.9% on 770 synthetic entities across 9 types, 0/160 false detections on look-alikes (dev set); on a 40-case hand-written held-out set for bank accounts and addresses, 100% precision and 96.8% recall (30 of 31), 0/12 false detections | `evals/` PII sets |
 | Passwords and keys (opt-in) | 100% precision and recall on a 42-case held-out set (25 secrets, 17 look-alikes) committed before the detector; same author, so a sanity check, not a benchmark: later code reviews still found missed forms | `evals/` secret sets |
 | Person names (opt-in model) | 96.6% precision, 90.3% recall (28 of 31 names), 1 false detection, on a 40-case held-out set written before any model was tried; 95.1% / 86.7% on the dev set | `evals/` name sets |
-| Ask Prahari search: a section holding the answer in the top 5 | 83.3% (25 of 30) on a held-out set written before the search code, MRR@10 0.664; 90.9% on the dev set | `evals/` docs questions |
+| Ask Prahari search: a section holding the answer in the top 5 | 80.0% (24 of 30) on a held-out set written before the search code, MRR@10 0.646; 90.9% on the dev set | `evals/` docs questions |
 | Throughput (simulated provider) | 218 req/s average, 41,723 requests, 0 errors | k6, `loadtest/` |
 | Gateway overhead p95 (cache miss) | 207 ms (p50 61 ms) under 40 concurrent users on a laptop | k6 vs provider latency |
 | Cache hit latency p95 | 33 ms (p50 13 ms) vs ~700 ms provider call | k6 |
-| Automated tests / line coverage | 763 backend (300 are randomised repeats of the streaming output-guard tests) + 80 frontend + 38 chatbot, plus 5 eval suites / 92.8% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 90.6% overall | `./mvnw verify`, JaCoCo |
+| Automated tests / line coverage | 808 backend (300 are randomised repeats of the streaming output-guard tests) + 80 frontend + 38 chatbot, plus 5 eval suites / 92.9% of the core packages (gateway, gateway.web, cache, pii, budget, provider, ratelimit), 91.7% overall | `./mvnw verify`, JaCoCo |
 
 ## Quickstart (local)
 

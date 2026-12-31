@@ -26,8 +26,17 @@ import java.util.regex.Pattern;
  */
 final class AddressDetector implements Detector {
 
-    /** A PIN code: six digits, optionally "560 038", not part of a longer number. */
-    private static final Pattern PIN = Pattern.compile("(?<!\\d[ -]?)[1-9]\\d{2} ?\\d{3}(?![ -]?\\d)");
+    /**
+     * A PIN code: six digits, optionally "560 038", not part of a longer number. A short group after
+     * it continues the number; a date or a phone number does not.
+     */
+    private static final Pattern PIN = Pattern.compile("(?<!\\d[ -]?)[1-9]\\d{2} ?\\d{3}(?!\\d)"
+            + "(?:(?= " + PiiDetector.DATE + ")|(?![ -]\\d{1,4}(?!\\d)))");
+
+    /** A label between the place name and the PIN code: "Hyderabad, PIN: 500081", "Pin code - 500081". */
+    private static final Pattern PIN_LABEL = Pattern.compile("(?i)(?<![\\p{L}\\p{N}])(?:"
+            + "pin[ -]?code|postal[ -]?code|zip[ -]?code|(pin))(?: ?no\\.?)? {0,2}[:=.-]{0,2} {0,2}\\z");
+    private static final int MAX_PIN_LABEL = 24;
 
     private static final Pattern WORD_CUE = Pattern.compile("(?i)(?<![\\p{L}\\p{N}])(?:"
             + "road|rd|street|lane|marg|nagar|colony|layout|sector|enclave|residency|apartments?|apts|society"
@@ -52,6 +61,8 @@ final class AddressDetector implements Detector {
     private static final int MAX_SEGMENT = 60;
     /** Longest house number taken from the segment before the first address word. */
     private static final int MAX_HOUSE_NUMBER = 12;
+    /** More digits than this with nothing else are the end of a phone or another ID, not a house number. */
+    private static final int MAX_HOUSE_DIGITS = 4;
 
     @Override
     public PiiType type() {
@@ -63,10 +74,38 @@ final class AddressDetector implements Detector {
         Matcher pin = PIN.matcher(folded);
         while (pin.find()) {
             int start = addressStart(folded, pin.start());
+            if (start < 0) {
+                start = labelledStart(folded, pin.start());
+            }
             if (start >= 0) {
                 out.add(new PiiDetector.Match(PiiType.ADDRESS, start, pin.end(), original.substring(start, pin.end())));
             }
         }
+    }
+
+    /**
+     * Where the address before a labelled PIN code begins, or -1. A bare "PIN" can also be a secret
+     * number ("the building access PIN: 123456"), so the words between it and the last comma must
+     * then be missing or start like a place name.
+     */
+    private static int labelledStart(String text, int pinStart) {
+        Matcher label = PIN_LABEL.matcher(text).region(Math.max(0, pinStart - MAX_PIN_LABEL), pinStart);
+        label.useTransparentBounds(true);
+        if (!label.find()) {
+            return -1;
+        }
+        int end = label.start();
+        if (label.group(1) != null) {
+            int sep = lastSeparator(text, Math.max(0, end - MAX_SEGMENT), end);
+            if (sep < 0) {
+                return -1;
+            }
+            int word = firstNonSpace(text, sep + 1, end);
+            if (word < end && !Character.isUpperCase(text.charAt(word))) {
+                return -1;
+            }
+        }
+        return addressStart(text, end);
     }
 
     /** Where the address that ends with the PIN code at {@code pinStart} begins, or -1 if there is none. */
@@ -211,6 +250,9 @@ final class AddressDetector implements Detector {
             begin--;
         }
         String word = text.substring(begin, end);
+        if (word.length() > MAX_HOUSE_DIGITS && word.chars().allMatch(Character::isDigit)) {
+            return -1;
+        }
         return !word.isEmpty() && word.length() <= MAX_HOUSE_NUMBER && hasDigit(word) ? begin : -1;
     }
 
