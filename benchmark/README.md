@@ -20,6 +20,14 @@ docker run --rm --network none -v "$PWD/io:/data" prahari-mask --input /data/in.
 
 `prahari-mask /data/in.txt /data/out.txt` does the same. A failure exits with a non-zero code and writes no output file. `benchmark/test-image.sh` checks these calls, also with files that belong to another user.
 
+A container cannot open host paths that are not mounted. If a runner puts the full host paths of the two files into the command, let the host shell open them. This needs no mount, and the output file does not have to exist:
+
+```bash
+sh -c 'docker run --rm -i --network none prahari-mask < "$1" > "$2"' sh {input} {output}
+```
+
+The runner replaces `{input}` and `{output}`; the harness's `--command` option does this. A failure exits with a non-zero code but can leave an empty output file.
+
 The container runs as root so that it can open files owned by any user of the host. To have the output belong to you, add `--user "$(id -u):$(id -g)"`.
 
 The build downloads the benchmark harness from GitHub. To build the masking part alone, add `--target mask`.

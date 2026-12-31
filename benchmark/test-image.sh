@@ -5,7 +5,8 @@
 set -eu
 image="${1:-prahari-mask}"
 volume=$(docker volume create)
-trap 'docker volume rm "$volume" >/dev/null' EXIT
+host=$(mktemp -d)
+trap 'docker volume rm "$volume" >/dev/null; rm -rf "$host"' EXIT
 
 mask() { docker run --rm -i --network none -v "$volume:/data" "$@"; }
 files() { mask --user 0 --entrypoint sh "$image" -c "$1"; }
@@ -29,5 +30,9 @@ check "two plain paths" "$want" "$(files 'cat /data/plain.txt')"
 mask --user 1000:1000 --read-only --cpus 0.5 --memory 256m "$image" /data/in.txt /data/user.txt
 check "ordinary user, read-only, half a CPU" "$want" "$(files 'cat /data/user.txt')"
 check "the host user can read the result" "$want" "$(mask --user 1000:1000 --entrypoint cat "$image" /data/plain.txt)"
+# Full host paths and no mount: the host shell opens the files, as benchmark/README.md shows.
+files 'cat /data/in.txt' > "$host/input.txt"
+sh -c 'docker run --rm -i --network none "$0" < "$1" > "$2"' "$image" "$host/input.txt" "$host/output.txt"
+check "host paths without a mount" "$want" "$(cat "$host/output.txt")"
 if mask "$image" /data/missing.txt /data/none.txt 2>/dev/null; then check "a missing input fails" failure success; fi
 check "a missing input leaves no output" absent "$(files 'test -e /data/none.txt && echo present || echo absent')"
